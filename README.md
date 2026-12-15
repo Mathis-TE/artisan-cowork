@@ -3,7 +3,7 @@
 - `frontend/` : application React (voir `frontend/README.md`)
 - `scripts/generer_donnees_demo.py` : lit les fichiers bruts de `data/` et produit `frontend/src/data/demo.json` (tout ce que l'API ne fournit pas encore)
 - `backend/` : API FastAPI + SQLite (voir `backend/README.md`)
-- `docs/` : cahier des charges, modélisation, charte graphique
+- `docs/` : cahier des charges, modélisation, charte graphique, [ontologie du graphe Neo4j](docs/ontologie_graphe.md)
 
 ## Lancer tout le projet avec Docker
 
@@ -18,6 +18,7 @@ docker compose up -d --build
 | Application (front) | http://localhost:3000 |
 | API | http://localhost:8000/api/health |
 | Documentation interactive de l'API | http://localhost:8000/docs |
+| Graphe de connaissances (Neo4j Browser, « No authentication ») | http://localhost:7474 |
 
 Le front relaie `/api` vers le backend : http://localhost:3000/api/produits renvoie le catalogue. Le badge **« API connectée »** en haut à droite de l'application confirme que les deux communiquent.
 
@@ -41,7 +42,7 @@ Dans http://localhost:8000/docs, chaque route se teste avec « Try it out », pa
 
 ```bash
 docker compose down        # arrête les conteneurs (la base SQLite est conservée)
-docker compose down -v     # arrête et efface la base (elle sera rechargée depuis l'Excel au prochain lancement)
+docker compose down -v     # arrête et efface la base SQL et le graphe (rechargés depuis l'Excel au prochain lancement)
 ```
 
 ## Données des fichiers sources

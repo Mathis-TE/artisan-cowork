@@ -15,7 +15,8 @@ uvicorn app.main:app --reload    # http://localhost:8000
 
 - Documentation interactive : http://localhost:8000/docs
 - Au premier lancement, la base SQLite (`backend/data/app.db`) est créée et remplie depuis `data/2-Referentiels-Ateliers-Michel (1).xlsx`.
-- Tests : `python -m pytest -q`
+- Tests : `python -m pytest -q` (les tests Neo4j sont ignorés sans `NEO4J_TEST_URI`, voir `tests/test_graphe_neo4j.py`)
+- Graphe : `NEO4J_URI=bolt://localhost:7687 python -m app.graph.charger` recharge le référentiel dans Neo4j (voir `docs/ontologie_graphe.md`)
 
 ## Routes (préfixe `/api`)
 
@@ -42,6 +43,7 @@ app/
   schemas.py      contrat d'API (Pydantic) — miroir de frontend/src/data/types.ts
   routes.py       endpoints
   seed.py         chargement du référentiel Excel
+  graph/          graphe Neo4j : ontologie.py (savoir explicité) · extraction.py (Excel -> nœuds) · charger.py (script de chargement)
   engine/         pricing.py (prix, pose, TVA, arrondis) · tva.py (règles RGE) · alerts.py (accords)
 tests/            moteur de calcul + API
 ```
