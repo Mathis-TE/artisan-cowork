@@ -167,6 +167,60 @@ def _devis_ou_404(numero: str, db: Session) -> Devis:
     return d
 
 
+@router.get("/devis/{numero}", response_model=schemas.DevisDetailOut, tags=["Devis"])
+def detail_devis(numero: str, db: Session = Depends(get_db)):
+    """Devis complet (lignes, ventilation TVA, mentions) pour éditer le document client."""
+    d = db.scalar(
+        select(Devis).where(Devis.numero == numero)
+        .options(joinedload(Devis.lignes).joinedload(DevisLigne.produit))
+    )
+    if not d:
+        raise HTTPException(404, f"Devis introuvable : {numero}")
+    regles = {r.code: r for r in db.scalars(select(Regle))}
+    lignes_calc, lignes_out, mentions = [], [], []
+    for l in sorted(d.lignes, key=lambda x: x.id):
+        p = l.produit
+        taux_h = Decimal(str(p.taux_horaire_pose))
+        heures_base = Decimal(str(p.temps_pose_h)) * l.quantite
+        heures = Decimal(str(l.heures_pose))
+        total_pose = pricing.arrondi(Decimal(str(l.total_pose_ht)))
+        codes = [c for c in l.majorations.split(",") if c]
+        majoration = None
+        if codes and heures > heures_base:
+            pose_base = pricing.arrondi(heures_base * taux_h)
+            majoration = schemas.MajorationLigneOut(
+                codes=codes,
+                libelle=" · ".join(regles[c].condition if c in regles else c for c in codes),
+                pct=sum((Decimal(str(regles[c].majoration_pose_pct)) for c in codes if c in regles), Decimal(0)),
+                heures=heures - heures_base,
+                montant_ht=total_pose - pose_base,  # la somme des deux lignes retombe sur le total stocké
+            )
+        else:
+            pose_base, heures_base = total_pose, heures
+        taux_tva = Decimal(str(l.taux_tva))
+        lignes_out.append(schemas.LigneDevisOut(
+            ref_produit=p.ref, designation=p.designation, categorie=p.categorie, dimensions=p.dimensions,
+            uw=p.uw, quantite=l.quantite, pu_vente_ht=l.pu_vente_ht, total_fourniture_ht=l.total_fourniture_ht,
+            taux_horaire_pose=taux_h, heures_base=heures_base, montant_pose_base_ht=pose_base,
+            majoration=majoration, heures_pose=heures, total_pose_ht=total_pose,
+            taux_tva=taux_tva, code_regle_tva=l.code_regle_tva,
+        ))
+        lignes_calc.append(pricing.LigneCalculee(
+            ref=p.ref, quantite=l.quantite, pu_vente_ht=Decimal(str(l.pu_vente_ht)),
+            total_fourniture_ht=pricing.arrondi(Decimal(str(l.total_fourniture_ht))), heures_base=heures_base,
+            heures_totales=heures, total_pose_ht=total_pose, taux_tva=taux_tva, code_regle_tva=l.code_regle_tva,
+        ))
+        regle = regles.get(l.code_regle_tva)
+        if regle and taux_tva == Decimal("5.5") and regle.mention_obligatoire not in mentions:
+            mentions.append(regle.mention_obligatoire)
+    t = pricing.totaux(lignes_calc)
+    base = schemas.DevisOut.model_validate(d).model_dump()
+    return schemas.DevisDetailOut(
+        **base, lignes=lignes_out, fourniture_ht=t["fourniture_ht"], pose_ht=t["pose_ht"], heures=t["heures"],
+        tva=[schemas.TvaVentilee(**x) for x in t["tva"]], mentions_obligatoires=mentions,
+    )
+
+
 @router.post("/devis/{numero}/valider", response_model=schemas.DevisOut, tags=["Devis"])
 def valider_devis(numero: str, db: Session = Depends(get_db)):
     """Validation humaine par Bruno (garde-fou obligatoire avant tout envoi)."""

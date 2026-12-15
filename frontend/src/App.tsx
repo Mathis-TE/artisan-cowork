@@ -6,6 +6,7 @@ import { Partenariats } from './pages/Partenariats'
 import { Comptabilite } from './pages/Comptabilite'
 import { Alertes } from './pages/Alertes'
 import { Charte } from './pages/Charte'
+import { DevisDocument } from './pages/DevisDocument'
 
 export default function App() {
   return (
@@ -19,6 +20,8 @@ export default function App() {
           <Route path="alertes" element={<Alertes />} />
           <Route path="charte" element={<Charte />} />
         </Route>
+        {/* Hors de la mise en page de l'appli : le document s'imprime seul. */}
+        <Route path="devis/:numero" element={<DevisDocument />} />
       </Routes>
     </BrowserRouter>
   )

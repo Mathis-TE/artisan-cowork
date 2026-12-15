@@ -64,3 +64,19 @@ def test_garde_fou_validation_avant_envoi(client):
     assert client.patch(f"/api/devis/{numero}/statut", json={"statut": "envoye"}).status_code == 409
     assert client.post(f"/api/devis/{numero}/valider").json()["valide_par_bruno"] is True
     assert client.patch(f"/api/devis/{numero}/statut", json={"statut": "envoye"}).json()["statut"] == "envoye"
+
+
+def test_detail_devis_pour_document(client):
+    c = client.post("/api/devis", json={"client": "Mme Dupont", "ville": "Angers", "objet": "Baie", "pre_devis": {
+        "lignes": [{"ref_produit": "KL-BAIE-ALU-02", "quantite": 1}],
+        "majorations_chantier": ["MAJ-CHNT-ACCES-08"]}}).json()
+    d = client.get(f"/api/devis/{c['numero']}").json()
+    assert d["client"] == "Mme Dupont" and len(d["lignes"]) == 1
+    l = d["lignes"][0]
+    assert l["majoration"]["codes"] == ["MAJ-CHNT-ACCES-08"]
+    # pose de base + majoration = pose totale ; totaux identiques au devis enregistré
+    assert float(l["montant_pose_base_ht"]) + float(l["majoration"]["montant_ht"]) == float(l["total_pose_ht"])
+    assert d["total_ttc"] == c["total_ttc"]
+    assert sum(float(t["base"]) for t in d["tva"]) == float(d["total_ht"])
+    assert d["mentions_obligatoires"]
+    assert client.get("/api/devis/INCONNU").status_code == 404

@@ -1,0 +1,300 @@
+/* ==========================================================================
+   Document devis — reproduit la mise en page A4 des devis papier.
+   Imprimable : « Imprimer / PDF » (window.print) donne un PDF de 3 pages.
+   ========================================================================== */
+
+.doc-viewer {
+  min-height: 100vh;
+  background: var(--color-surface-muted);
+  padding-bottom: var(--space-8);
+}
+
+.doc-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.doc-toolbar__title { flex: 1; font-weight: 600; }
+
+.doc {
+  --doc-pad: 12mm 14mm 9mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  padding-top: var(--space-6);
+  color: var(--doc-ink);
+  font-family: var(--font-sans);
+  font-size: 9pt;
+  line-height: 1.4;
+}
+.doc h1, .doc h2, .doc h3 { font-family: var(--font-sans); }
+
+.doc-page {
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  padding: var(--doc-pad);
+  background: #fff;
+  box-shadow: var(--shadow-md, 0 4px 16px rgb(0 0 0 / 0.12));
+  border-top: 2.2mm solid var(--doc-accent);
+  display: flex;
+  flex-direction: column;
+}
+.doc-page__body { flex: 1; display: flex; flex-direction: column; gap: 3.5mm; }
+.doc-page__body p { margin: 0; }
+
+.doc-page__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 3mm;
+  margin-bottom: 4mm;
+  border-bottom: 1px solid var(--doc-line);
+}
+.doc-page__head h2 { margin: 0; font-size: 14pt; font-weight: 700; }
+.doc-page__head span { color: var(--doc-muted); font-size: 8.5pt; }
+
+.doc-page__foot {
+  display: flex;
+  gap: 6mm;
+  align-items: flex-end;
+  margin-top: 4mm;
+  padding-top: 2mm;
+  border-top: 1px solid var(--doc-line);
+  color: var(--doc-muted);
+  font-size: 6.5pt;
+  line-height: 1.35;
+}
+.doc-page__foot strong { color: var(--doc-accent); white-space: nowrap; }
+
+.doc-accent { color: var(--doc-accent); }
+.doc-muted { color: var(--doc-muted); font-size: 8.5pt; }
+.doc-label {
+  display: block;
+  margin-bottom: 2mm;
+  color: var(--doc-accent);
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ---------- En-tête ---------- */
+.doc-head { display: flex; justify-content: space-between; gap: 8mm; }
+.doc-head__brand p { margin: 2mm 0 0; font-size: 8.5pt; }
+.doc-head__labels {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1.5mm;
+  color: var(--doc-muted);
+  font-size: 8.5pt;
+}
+.doc-head__labels > div { display: flex; gap: 2mm; }
+.doc-tag {
+  padding: 1mm 2.5mm;
+  border: 1px solid var(--doc-accent);
+  border-radius: 1mm;
+  color: var(--doc-accent);
+  font-size: 7.5pt;
+  font-weight: 700;
+}
+
+.doc-logo { display: inline-flex; align-items: center; gap: 3mm; }
+.doc-logo__mark {
+  width: 12mm;
+  height: 15mm;
+  background: linear-gradient(135deg, var(--doc-ink) 0 50%, var(--doc-accent) 50% 100%);
+  clip-path: polygon(55% 0, 100% 0, 100% 100%, 0 100%, 0 70%);
+}
+.doc-logo__text {
+  display: flex;
+  flex-direction: column;
+  font-size: 17pt;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.doc-logo__text small {
+  align-self: flex-start;
+  padding: 0 1mm;
+  background: var(--doc-accent);
+  color: #fff;
+  font-size: 6.5pt;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.doc-logo__text em {
+  color: var(--doc-accent);
+  font-size: 9pt;
+  font-style: normal;
+  letter-spacing: 0.55em;
+}
+
+/* ---------- Titre, infos, client ---------- */
+.doc-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6mm;
+  margin-top: 2mm;
+  padding-bottom: 2mm;
+  border-bottom: 1px solid var(--doc-line);
+}
+.doc-title h1 { margin: 0; font-size: 18pt; font-weight: 800; letter-spacing: 0.01em; }
+.doc-title span { color: var(--doc-muted); font-size: 8.5pt; white-space: nowrap; }
+.doc-title strong { color: var(--doc-ink); }
+
+.doc-infos { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8mm; align-items: start; }
+.doc-infos dl {
+  display: grid;
+  grid-template-columns: 34mm 1fr;
+  gap: 1mm 3mm;
+  margin: 0;
+}
+.doc-infos dt { color: var(--doc-muted); }
+.doc-infos dd { margin: 0; font-weight: 600; }
+
+.doc-client {
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+  align-self: stretch;
+  padding: 1mm 0 1mm 5mm;
+  border-left: 1.2mm solid var(--doc-accent);
+}
+.doc-client strong { font-size: 13pt; }
+
+.doc-nature { font-size: 9.5pt; }
+
+/* ---------- Tableau des articles ---------- */
+.doc-table { width: 100%; border-collapse: collapse; }
+.doc-table th {
+  padding: 2mm 3mm;
+  background: var(--doc-ink);
+  color: #fff;
+  font-size: 8.5pt;
+  font-weight: 700;
+  text-align: left;
+}
+.doc-table td {
+  padding: 1.8mm 3mm;
+  border-bottom: 1px solid var(--doc-line);
+  vertical-align: top;
+}
+.doc-table .center { text-align: center; }
+.doc-table .right { text-align: right; white-space: nowrap; }
+.doc-table th:nth-child(1) { width: 52%; }
+.doc-table__section td {
+  padding: 1.5mm 3mm;
+  background: var(--doc-accent-50);
+  color: var(--doc-accent);
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.doc-table__designation { display: flex; gap: 3mm; }
+.doc-table__designation strong { display: block; font-size: 9pt; }
+.doc-table__designation small { display: block; color: var(--doc-muted); font-size: 7.5pt; }
+.doc-table__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 8mm;
+  height: 8mm;
+  border: 1px solid var(--doc-line);
+  border-radius: 1mm;
+}
+.doc-table__icon svg { width: 5mm; height: 5mm; stroke-width: 1.5; }
+.doc-table tr { break-inside: avoid; }
+
+/* ---------- Page 2 ---------- */
+.doc-recap { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; }
+
+.doc-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  padding: 3mm 4.5mm;
+  border: 1px solid var(--doc-line);
+}
+.doc-box ul { margin: 0; padding-left: 5mm; }
+.doc-box li + li { margin-top: 0.5mm; }
+.doc-box--muted { background: var(--doc-shade); border-color: var(--doc-shade); }
+.doc-box--accent { border-color: var(--doc-accent); }
+
+.doc-totaux {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 0;
+}
+.doc-totaux dt, .doc-totaux dd { margin: 0; padding: 1.8mm 3mm; border-bottom: 1px solid var(--doc-line); }
+.doc-totaux dd { text-align: right; white-space: nowrap; }
+.doc-totaux small { color: var(--doc-muted); }
+.doc-totaux__strong { font-weight: 700; }
+.doc-totaux .doc-totaux__ttc {
+  padding: 3.5mm 3mm;
+  background: var(--doc-ink);
+  color: #fff;
+  font-size: 12pt;
+  font-weight: 800;
+  border: 0;
+}
+
+.doc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.doc-infos-comp { display: flex; flex-direction: column; gap: 1.5mm; font-size: 8.5pt; }
+
+/* ---------- Page 3 ---------- */
+.doc-check {
+  display: inline-block;
+  width: 3mm;
+  height: 3mm;
+  margin-left: 2mm;
+  border: 1px solid var(--doc-ink);
+  vertical-align: -0.3mm;
+}
+.doc-blank {
+  display: inline-block;
+  min-width: 28mm;
+  border-bottom: 1px dashed var(--doc-ink);
+}
+.doc-sign { height: 16mm; border-bottom: 1px dashed var(--doc-line); }
+
+.doc-accord {
+  padding: 4mm 5mm;
+  border: 0.6mm solid var(--doc-ink);
+}
+.doc-accord h3 { margin: 0 0 3mm; color: var(--doc-accent); font-size: 12pt; }
+
+.doc-retractation {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  padding-top: 3mm;
+  border-top: 1px dashed var(--doc-line);
+}
+
+/* ---------- Impression ---------- */
+@page { size: A4; margin: 0; }
+
+@media print {
+  html, body { background: #fff; }
+  .doc-toolbar { display: none; }
+  .doc-viewer { padding: 0; background: #fff; min-height: 0; }
+  .doc { gap: 0; padding: 0; }
+  .doc-page {
+    box-shadow: none;
+    min-height: 297mm;
+    break-after: page;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .doc-page:last-child { break-after: auto; }
+}

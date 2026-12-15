@@ -121,5 +121,42 @@ class DevisOut(BaseModel):
     valide_par_bruno: bool
 
 
+class MajorationLigneOut(BaseModel):
+    codes: list[str]
+    libelle: str
+    pct: Decimal
+    heures: Decimal
+    montant_ht: Decimal
+
+
+class LigneDevisOut(BaseModel):
+    ref_produit: str
+    designation: str
+    categorie: str
+    dimensions: str
+    uw: Decimal | None
+    quantite: int
+    pu_vente_ht: Decimal
+    total_fourniture_ht: Decimal
+    taux_horaire_pose: Decimal
+    heures_base: Decimal  # temps catalogue x quantité, hors majorations
+    montant_pose_base_ht: Decimal
+    majoration: MajorationLigneOut | None  # surcoût de pose lié aux majorations (accès, dépose…)
+    heures_pose: Decimal
+    total_pose_ht: Decimal
+    taux_tva: Decimal
+    code_regle_tva: str
+
+
+class DevisDetailOut(DevisOut):
+    """Devis enregistré avec ses lignes : de quoi éditer le document client."""
+    lignes: list[LigneDevisOut]
+    fourniture_ht: Decimal
+    pose_ht: Decimal
+    heures: Decimal
+    tva: list[TvaVentilee]
+    mentions_obligatoires: list[str]
+
+
 class StatutIn(BaseModel):
     statut: StatutDevis
