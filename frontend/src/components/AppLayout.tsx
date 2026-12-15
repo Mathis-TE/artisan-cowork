@@ -5,6 +5,7 @@ import {
   FileSignature,
   Handshake,
   LayoutDashboard,
+  MessageSquare,
   Palette,
   Search,
 } from 'lucide-react'
@@ -18,6 +19,7 @@ import { formatDateLongue } from '../lib/format'
 const liens = [
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
   { to: '/pre-devis', label: 'Pré-devis', icon: FileSignature },
+  { to: '/question', label: 'Question au référentiel', icon: MessageSquare },
   { to: '/partenariats', label: 'Référentiel & partenaires', icon: Handshake },
   { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
   { to: '/alertes', label: 'Alertes & brief', icon: Bell, critiques: true },

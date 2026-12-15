@@ -1,12 +1,16 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from neo4j.exceptions import ServiceUnavailable
 
 from . import models  # noqa: F401  (enregistre les tables)
 from .database import Base, SessionLocal, engine
+from .graph.connexion import creer_driver
 from .routes import router
+from .routes_copilote import router as router_copilote
 from .seed import seed_referentiel
 
 
@@ -15,7 +19,10 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed_referentiel(db)
+    # le driver ne se connecte qu'à la première requête : l'API démarre même si Neo4j est absent
+    app.state.graphe = creer_driver()
     yield
+    app.state.graphe.close()
 
 
 app = FastAPI(
@@ -31,6 +38,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(router, prefix="/api")
+app.include_router(router_copilote, prefix="/api")
+
+
+@app.exception_handler(ServiceUnavailable)
+def graphe_injoignable(request: Request, exc: ServiceUnavailable):
+    return JSONResponse(status_code=503, content={"detail": "Graphe de connaissances (Neo4j) injoignable."})
 
 
 @app.get("/api/health", tags=["Technique"])

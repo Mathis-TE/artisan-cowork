@@ -166,6 +166,31 @@ export interface PreDevisDemande {
   local_pro?: boolean
 }
 
+// ---------- Copilote (question au référentiel) ----------
+
+export interface MessageCopilote {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface AppelOutil {
+  nom: string
+  arguments: Record<string, unknown>
+  resultat: Record<string, unknown> | null
+  erreur: string | null
+}
+
+export interface ReponseCopilote {
+  reponse: string
+  /** Sources renvoyées par les outils réellement appelés (pas recopiées du texte du LLM). */
+  sources: string[]
+  outils: AppelOutil[]
+  modele: string
+  jetons: number
+  /** Garde-fou serveur : ce que le texte affirme sans appui dans le graphe (règle inventée…). */
+  alertes: string[]
+}
+
 // ---------- Conversions ----------
 
 const versProduit = (p: ProduitApi): Produit => ({
@@ -247,6 +272,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ client, ville, objet, pre_devis }),
     }).then(versDevis),
+  questionCopilote: (question: string, historique: MessageCopilote[]) =>
+    requete<ReponseCopilote>(`/copilote/question?${DATE_DEMO}`, {
+      method: 'POST',
+      body: JSON.stringify({ question, historique }),
+    }),
   validerDevis: (numero: string) =>
     requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/valider`, { method: 'POST' }).then(versDevis),
 }

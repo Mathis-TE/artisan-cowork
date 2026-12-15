@@ -8,6 +8,7 @@ La décision suit uniquement les relations du graphe :
 Chaque réponse rend le chemin suivi (justification) et les sources à citer.
 """
 from dataclasses import dataclass
+from datetime import date
 
 from neo4j import Driver
 
@@ -74,3 +75,69 @@ def majorations_pour(driver: Driver, contraintes: set[str]) -> list[dict]:
                r.mention_obligatoire AS mention_obligatoire, r.source_reglementaire AS source_reglementaire
         ORDER BY code""", contraintes=sorted(contraintes))
     return [dict(r) for r in records]
+
+
+def catalogue(driver: Driver) -> list[dict]:
+    """Liste courte des produits, pour retrouver une référence à partir d'une description (« la baie alu »)."""
+    records, _, _ = driver.execute_query("""
+        MATCH (p:Produit)-[:APPARTIENT_A]->(c:Categorie)-[:FAIT_PARTIE_DE]->(f:Famille),
+              (p)-[:FOURNI_PAR]->(fo:Fournisseur)
+        RETURN p.ref AS ref, p.designation AS designation, c.nom AS categorie, f.nom AS famille,
+               fo.nom AS fournisseur
+        ORDER BY ref""")
+    return [dict(r) for r in records]
+
+
+_ACCORD = """
+    a {.remise_pct, .note, actif_excel: a.actif, date_fin: toString(a.date_fin),
+       en_vigueur: a.actif AND a.date_fin >= $jour,
+       jours_restants: duration.inDays($jour, a.date_fin).days, source: a.source_referentiel}
+"""
+
+
+def fiche_produit(driver: Driver, ref_produit: str, aujourdhui: date) -> dict:
+    records, _, _ = driver.execute_query(f"""
+        MATCH (p:Produit {{ref: $ref}})-[:APPARTIENT_A]->(c:Categorie)-[:FAIT_PARTIE_DE]->(f:Famille),
+              (p)-[:FOURNI_PAR]->(fo:Fournisseur)
+        OPTIONAL MATCH (fo)-[:A_NEGOCIE]->(a:Accord)
+        RETURN p {{.ref, .designation, .dimensions, .prix_achat_ht, .coef_marge, .prix_vente_base_ht,
+                  .temps_pose_h, .taux_horaire_pose_ht, .grandeur_thermique, .coef_thermique,
+                  .source_catalogue, categorie: c.nom, famille: f.nom, fournisseur: fo.nom}} AS produit,
+               [(p)-[e:ELIGIBLE_A|NON_ELIGIBLE_A]->(r:Regle) |
+                  {{regle: r.code, eligible: type(e) = 'ELIGIBLE_A', justification: e.justification,
+                   reserves: coalesce(e.reserves, [])}}] AS eligibilites,
+               CASE WHEN a IS NULL THEN null ELSE {_ACCORD} END AS accord,
+               p.source_referentiel AS source""", ref=ref_produit, jour=aujourdhui)
+    if not records:
+        raise KeyError(f"Produit inconnu du référentiel : {ref_produit}")
+    r = records[0]
+    sources = [r["source"]]
+    if r["produit"]["source_catalogue"]:
+        sources.append(r["produit"]["source_catalogue"])
+    if r["accord"]:
+        sources.append(r["accord"]["source"])
+    return {"produit": r["produit"], "eligibilites": r["eligibilites"], "accord": r["accord"], "sources": sources}
+
+
+def accords(driver: Driver, aujourdhui: date) -> list[dict]:
+    """Accords fournisseurs. `en_vigueur` = actif dans l'Excel ET date de fin non dépassée à `aujourdhui`."""
+    records, _, _ = driver.execute_query(f"""
+        MATCH (fo:Fournisseur)-[:A_NEGOCIE]->(a:Accord)
+        RETURN fo.nom AS fournisseur, {_ACCORD} AS accord
+        ORDER BY fournisseur""", jour=aujourdhui)
+    return [{"fournisseur": r["fournisseur"], **r["accord"]} for r in records]
+
+
+def regle(driver: Driver, code: str) -> dict:
+    records, _, _ = driver.execute_query("""
+        MATCH (r:Regle {code: $code})
+        RETURN r {.code, .libelle, .type, .condition, .seuil_texte, .taux_tva, .majoration_pose_pct,
+                  .mention_obligatoire, .source_reglementaire, .source_referentiel, .conditions_non_verifiables,
+                  familles: [(r)-[:S_APPLIQUE_A]->(f:Famille) | f.nom],
+                  exige: [(r)-[x:EXIGE]->(c:Contexte) | {contexte: c.libelle, origine: x.origine}],
+                  imposee_par: [(c:Contexte)-[:IMPOSE]->(r) | c.libelle],
+                  declenchee_par: [(c:Contrainte)-[:DECLENCHE]->(r) | c.libelle],
+                  sinon: [(r)-[:SINON]->(s:Regle) | s.code]} AS regle""", code=code)
+    if not records:
+        raise KeyError(f"Règle inconnue du référentiel : {code}")
+    return records[0]["regle"]

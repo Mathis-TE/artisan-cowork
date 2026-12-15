@@ -7,11 +7,15 @@
 
 ## Lancer tout le projet avec Docker
 
-Prérequis : Docker Desktop démarré.
+Prérequis : Docker Desktop démarré. Pour le copilote (question au référentiel), un modèle local servi par [Ollama](https://ollama.com), installé sur la machine (hors Docker, pour profiter du GPU) :
 
 ```bash
+ollama pull qwen3:8b              # environ 5 Go, une seule fois
+cp .env.example .env              # LLM_FOURNISSEUR=ollama par défaut ; groq + GROQ_API_KEY en option
 docker compose up -d --build
 ```
+
+Sans clé, tout fonctionne sauf la page « Question au référentiel », qui l'indique.
 
 | Quoi | Adresse |
 | :--- | :--- |
@@ -44,6 +48,11 @@ Dans http://localhost:8000/docs, chaque route se teste avec « Try it out », pa
 docker compose down        # arrête les conteneurs (la base SQLite est conservée)
 docker compose down -v     # arrête et efface la base SQL et le graphe (rechargés depuis l'Excel au prochain lancement)
 ```
+
+## Copilote et graphe de connaissances
+
+- Graphe Neo4j du référentiel et règles explicitées : [docs/ontologie_graphe.md](docs/ontologie_graphe.md)
+- Copilote (Ollama en local ou Groq, outils sur le graphe) et banc d'essai des 10 questions de Bruno : [docs/copilote.md](docs/copilote.md)
 
 ## Données des fichiers sources
 

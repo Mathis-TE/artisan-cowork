@@ -6,7 +6,7 @@ Le référentiel de Bruno (`2-Referentiels-Ateliers-Michel.xlsx` : 14 produits, 
 | :--- | :--- |
 | 1. Construire : concepts, relations, chargement par script | **fait** |
 | 2. Expliciter : règles cachées sous forme de relations | **fait** |
-| 3. Brancher : le graphe comme outil de l'API, 10 questions de Bruno | à faire |
+| 3. Brancher : le graphe comme outil de l'API, 10 questions de Bruno | **fait** : voir [copilote.md](copilote.md) |
 
 ## Ontologie
 
@@ -126,4 +126,4 @@ En local, Neo4j tourne sans authentification et n'écoute que sur cette machine.
 - **Le contexte se résume à trois cas** : logement de plus de 2 ans, de moins de 2 ans, local pro. Les cas mixtes (local pro avec partie habitation) ne sont pas modélisés.
 - **`Accord.actif` reprend la colonne de l'Excel telle quelle.** Il faut aussi tester `date_fin` dans la requête. Quatre accords expirent le 2026-12-31.
 - **« Somfy / Bubendorff » est gardé comme un seul fournisseur**, comme dans l'Excel.
-- **Le référentiel existe en double**, dans SQLite et dans Neo4j, et l'API utilise encore le moteur Python. À l'étape 3, l'API devra interroger le graphe (`raisonnement.py`), et le graphe devenir la source de vérité du référentiel.
+- **Le référentiel existe en double**, dans SQLite et dans Neo4j. Le copilote interroge le graphe, mais le pré-devis utilise encore le moteur Python. Le test de parité garantit que les deux tranchent pareil ; à terme, le graphe doit devenir la seule source du référentiel.

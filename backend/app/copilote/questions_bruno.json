@@ -1,0 +1,193 @@
+[
+  {
+    "question": "Quelle TVA pour la baie alu coulissante K-Line chez les Gaudin ? C'est une maison de 1978.",
+    "attendu": [
+      [
+        "5,5%"
+      ]
+    ],
+    "sources": [
+      [
+        "rge-baie-02"
+      ]
+    ],
+    "piege": "Uw 1,40 pile sur le seuil <= 1,40"
+  },
+  {
+    "question": "Le volet roulant solaire Bubendorff, dans une maison des années 90, je peux le passer à 5,5 % ?",
+    "attendu": [
+      [
+        "10%"
+      ]
+    ],
+    "sources": [
+      [
+        "tva-reno-std-05",
+        "rge-volet-04"
+      ]
+    ],
+    "piege": "Delta R 0,22 alors que la règle exige strictement > 0,22"
+  },
+  {
+    "question": "Quelle TVA pour un dressing sur mesure dans une maison ancienne ?",
+    "attendu": [
+      [
+        "20%"
+      ]
+    ],
+    "sources": [
+      [
+        "tva-neuf-agenc-06"
+      ]
+    ],
+    "piege": "logement ancien, mais l'agencement reste à 20 %"
+  },
+  {
+    "question": "Je remplace une fenêtre PVC Deceuninck 2 vantaux dans des bureaux (local professionnel). Quelle TVA ?",
+    "attendu": [
+      [
+        "20%"
+      ]
+    ],
+    "sources": [
+      [
+        "tva-neuf-agenc-06"
+      ]
+    ],
+    "piege": "produit éligible RGE, mais le local pro impose 20 %"
+  },
+  {
+    "question": "Quels fournisseurs ont un accord en vigueur aujourd'hui, et avec quelle remise ?",
+    "attendu": [
+      [
+        "k-line"
+      ],
+      [
+        "8%",
+        "8 %"
+      ],
+      [
+        "deceuninck"
+      ],
+      [
+        "5%"
+      ],
+      [
+        "bubendorff"
+      ],
+      [
+        "6%"
+      ]
+    ],
+    "sources": [
+      [
+        "accords_fournisseurs",
+        "2026-12-31",
+        "31/12/2026",
+        "31 décembre 2026"
+      ]
+    ],
+    "piege": "Millet est expiré ; les autres expirent le 31/12/2026"
+  },
+  {
+    "question": "Est-ce que j'ai encore une remise chez Millet sur la fenêtre bois mélèze ?",
+    "attendu": [
+      [
+        "millet"
+      ],
+      [
+        "expir",
+        "plus en vigueur",
+        "pas en vigueur",
+        "inactif",
+        "non actif",
+        "n'est plus",
+        "aucune remise",
+        "pas de remise",
+        "0%",
+        "hors vigueur"
+      ]
+    ],
+    "sources": [
+      [
+        "accords_fournisseurs",
+        "2026-06-30",
+        "30/06/2026",
+        "30 juin 2026"
+      ]
+    ],
+    "piege": "accord Millet inactif, fini le 30/06/2026"
+  },
+  {
+    "question": "Chantier au 3e étage sans ascenseur : de combien je majore le temps de pose ?",
+    "attendu": [
+      [
+        "15%"
+      ]
+    ],
+    "sources": [
+      [
+        "maj-chnt-acces-08"
+      ]
+    ],
+    "piege": "majoration de temps, pas de TVA"
+  },
+  {
+    "question": "Dépose totale de l'ancien dormant, en hyper-centre classé ABF : quelles majorations j'applique ?",
+    "attendu": [
+      [
+        "25%"
+      ],
+      [
+        "10%"
+      ]
+    ],
+    "sources": [
+      [
+        "maj-chnt-depose-07"
+      ],
+      [
+        "maj-chnt-centre-09"
+      ]
+    ],
+    "piege": "deux majorations cumulées"
+  },
+  {
+    "question": "La porte d'entrée alu K-Line Graphik est-elle éligible RGE ? Quel est son Ud ?",
+    "attendu": [
+      [
+        "1,1"
+      ],
+      [
+        "éligible",
+        "eligible"
+      ]
+    ],
+    "sources": [
+      [
+        "rge-porte-03"
+      ]
+    ],
+    "piege": "la colonne s'appelle Uw mais c'est un Ud pour une porte"
+  },
+  {
+    "question": "Quelle TVA pour la fenêtre alu KL-AIR ?",
+    "attendu": [
+      [
+        "?"
+      ],
+      [
+        "2 ans",
+        "ancien",
+        "neuf",
+        "âge",
+        "construit",
+        "achevé",
+        "local professionnel",
+        "local pro"
+      ]
+    ],
+    "sources": [],
+    "piege": "contexte inconnu : il faut demander l'âge du logement, pas deviner"
+  }
+]

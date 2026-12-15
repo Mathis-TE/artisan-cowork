@@ -31,6 +31,10 @@ uvicorn app.main:app --reload    # http://localhost:8000
 | GET / POST | `/devis` | Lister / enregistrer un devis (créé en **brouillon**) |
 | POST | `/devis/{numero}/valider` | Validation humaine de Bruno |
 | PATCH | `/devis/{numero}/statut` | Changer le statut — **bloqué (409) tant que le devis n'est pas validé** |
+| GET | `/graphe/catalogue` · `/graphe/produits/{ref}` · `/graphe/regles/{code}` | Référentiel lu dans le graphe Neo4j, avec sources |
+| GET | `/graphe/tva?ref=…&contextes=logement_plus_2_ans` | TVA décidée par le graphe : règle, justification, sources |
+| GET | `/graphe/majorations?contraintes=…` · `/graphe/accords` | Majorations de pose, accords en vigueur |
+| POST | `/copilote/question` | Question en français : agent LangChain/LangGraph (Ollama en local ou Groq) qui appelle le graphe comme outil (voir `docs/copilote.md`) |
 
 Le paramètre optionnel `?aujourdhui=2026-12-15` permet de rejouer les alertes à une date donnée (démo).
 
@@ -44,6 +48,8 @@ app/
   routes.py       endpoints
   seed.py         chargement du référentiel Excel
   graph/          graphe Neo4j : ontologie.py (savoir explicité) · extraction.py (Excel -> nœuds) · charger.py (script de chargement) · deriver.py (éligibilités calculées) · raisonnement.py (décision TVA sourcée)
+  copilote/       outils.py (outils LangChain sur le graphe) · agent.py (agent LangGraph) · llm.py (ChatOllama ou ChatGroq, schéma Neo4jGraph) · evaluer.py (banc d'essai)
+  routes_copilote.py  routes /graphe et /copilote
   engine/         pricing.py (prix, pose, TVA, arrondis) · tva.py (règles RGE) · alerts.py (accords)
 tests/            moteur de calcul + API
 ```
