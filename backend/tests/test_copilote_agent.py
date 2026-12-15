@@ -3,7 +3,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from app.copilote.agent import RAPPEL_ERREUR, RAPPEL_OUTIL, compacter, repondre
+from app.copilote.agent import (RAPPEL_ERREUR, RAPPEL_OUTIL, RAPPEL_TVA, AppelOutil, compacter, repondre,
+                                verifier)
 from app.copilote.outils import outils_langchain
 
 
@@ -54,8 +55,8 @@ class FauxOutils:
         return {"code": "RGE-BAIE-02", "taux_tva": 5.5, "sources": ["RGE-BAIE-02 · Arrêté du 17 novembre 2020"]}
 
 
-def _repondre(chat, question="?", **kw):
-    executeur = FauxOutils()
+def _repondre(chat, question="?", executeur=None, **kw):
+    executeur = executeur or FauxOutils()
     return repondre(question, chat, outils_langchain(executeur), executeur, **kw), executeur
 
 
@@ -141,7 +142,70 @@ def test_pourcentage_absent_des_resultats_signale_meme_si_un_outil_a_repondu():
     chat = _chat(_tour_mixte(), AIMessage(content="TVA 10 %, majoration 15 %."),
                  AIMessage(content="La TVA est à 10 % et la majoration de 15 %."))
     r, _ = _repondre(chat)
-    assert r.alertes == ["Chiffre absent des résultats du graphe : 10 %. À vérifier avant de l'utiliser."]
+    assert r.alertes == ["Chiffre absent des résultats du graphe : 10 %. À vérifier avant de l'utiliser.",
+                         "Taux de TVA donné sans le calcul du graphe : à vérifier avant de l'utiliser."]
+
+
+class FauxOutilsCabinet(FauxOutils):
+    """Données réelles du cas « fenêtre PVC Deceuninck dans un cabinet médical » (local professionnel)."""
+
+    def codes_regles(self):
+        return {"RGE-FEN-01", "TVA-NEUF-AGENC-06"}
+
+    def executer(self, nom, arguments):
+        self.appels.append((nom, arguments))
+        if nom == "catalogue":
+            return {"produits": [{"ref": "AGENC-DRESSING-10", "designation": "Dressing sur mesure"},
+                                 {"ref": "PVC-FEN-CONF-04", "designation": "Fenêtre PVC 2 vantaux"}],
+                    "sources": ["2-Referentiels-Ateliers-Michel.xlsx › Grille_Tarifs_Fournisseurs"]}
+        if nom == "fiche_produit":
+            return {"produit": {"ref": "PVC-FEN-CONF-04", "fournisseur": "Deceuninck"},
+                    "eligibilites": [{"regle": "RGE-FEN-01", "eligible": True}],
+                    "accord": {"remise_pct": 5.0, "en_vigueur": True, "date_fin": "2026-12-31"},
+                    "sources": ["2-Referentiels-Ateliers-Michel.xlsx › Accords_Fournisseurs › ligne 3"]}
+        if nom == "regle_tva":
+            return {"code": "TVA-NEUF-AGENC-06", "taux_tva": 20.0,
+                    "sources": ["TVA-NEUF-AGENC-06 · CGI Art. 256 et 278"]}
+        raise KeyError(nom)
+
+
+def _cabinet_sans_regle_tva():
+    """Trace réelle (qwen3:8b) : catalogue puis fiche produit, et une TVA de 10 % sans jamais appeler regle_tva."""
+    return [_appel("catalogue", {}), _appel("fiche_produit", {"ref": "PVC-FEN-CONF-04"}, id_="c2"),
+            AIMessage(content="La TVA est à 10 % (local professionnel). La remise de 5 % est en vigueur.")]
+
+
+def test_taux_de_tva_sans_regle_tva_relance_le_llm():
+    chat = _chat(*_cabinet_sans_regle_tva(),
+                 _appel("regle_tva", {"ref": "PVC-FEN-CONF-04", "contextes": ["local_professionnel"]}, id_="c3"),
+                 AIMessage(content="TVA 20 % (TVA-NEUF-AGENC-06). La remise de 5 % est en vigueur."))
+    r, executeur = _repondre(chat, executeur=FauxOutilsCabinet())
+    assert chat.recus[3][-1].content == RAPPEL_TVA
+    assert [nom for nom, _ in executeur.appels] == ["catalogue", "fiche_produit", "regle_tva"]
+    assert r.reponse == "TVA 20 % (TVA-NEUF-AGENC-06). La remise de 5 % est en vigueur."
+    assert r.alertes == []
+
+
+def test_relance_tva_ignoree_le_garde_fou_signale_le_taux():
+    chat = _chat(*_cabinet_sans_regle_tva(),
+                 AIMessage(content="La TVA est à 10 % (local professionnel). La remise de 5 % est en vigueur."))
+    r, _ = _repondre(chat, executeur=FauxOutilsCabinet())
+    assert r.alertes == ["Chiffre absent des résultats du graphe : 10 %. À vérifier avant de l'utiliser.",
+                         "Taux de TVA donné sans le calcul du graphe : à vérifier avant de l'utiliser."]
+
+
+def test_nombre_dans_une_reference_ne_couvre_pas_un_pourcentage():
+    """Le « 10 » de AGENC-DRESSING-10 ou d'un numéro de ligne n'appuie pas un « 10 % » ;
+    un pourcentage écrit dans un texte (« +15% temps MO ») ou une valeur numérique, si."""
+    appels = [
+        AppelOutil("catalogue", {}, {"produits": [{"ref": "AGENC-DRESSING-10"}],
+                                     "sources": ["Grille_Tarifs_Fournisseurs › ligne 10"]}),
+        AppelOutil("regle_tva", {}, {"code": "TVA-NEUF-AGENC-06", "taux_tva": 20.0, "sources": []}),
+        AppelOutil("majorations", {}, {"majorations": [{"mention_obligatoire": "Supplément étage (+15% temps MO)"}],
+                                       "sources": []}),
+    ]
+    alertes = verifier("TVA 20 %, majoration 15 %, remise 10 %.", appels, FauxOutilsCabinet())
+    assert alertes == ["Chiffre absent des résultats du graphe : 10 %. À vérifier avant de l'utiliser."]
 
 
 def test_erreur_d_outil_renvoyee_au_llm_sans_planter():

@@ -86,7 +86,12 @@ RAPPEL_ERREUR = ("Ton dernier appel d'outil a échoué. Corrige-le (par exemple 
                  "seul Bruno connaît, pose-lui la question.")
 
 
-def _rappel(messages: list[BaseMessage], deja_consulte: bool) -> str | None:
+RAPPEL_TVA = ("Tu donnes un taux de TVA sans l'avoir demandé au graphe. Appelle regle_tva avec la référence du "
+              "produit et le contexte du logement, puis réponds uniquement à partir de son résultat.")
+
+
+def _rappel(messages: list[BaseMessage], deja_consulte: bool, texte: str) -> str | None:
+    """`messages` : ceux produits depuis la question ; `texte` : la réponse que le LLM s'apprête à donner."""
     if not deja_consulte:
         return RAPPEL_OUTIL
     derniers = []
@@ -97,7 +102,22 @@ def _rappel(messages: list[BaseMessage], deja_consulte: bool) -> str | None:
     # un seul appel en erreur suffit : un appel réussi dans le même tour ne doit pas le masquer
     if any(m.status == "error" for m in derniers):
         return RAPPEL_ERREUR
+    tva_calculee = any(m.name == "regle_tva" and m.status != "error" for m in messages if isinstance(m, ToolMessage))
+    if _donne_un_taux_de_tva(texte) and not tva_calculee:
+        return RAPPEL_TVA
     return None
+
+
+_TVA = re.compile(r"\bTVA\b", re.IGNORECASE)
+
+
+def _donne_un_taux_de_tva(texte: str) -> bool:
+    """Seul regle_tva tranche un taux de TVA : la fiche produit ne dit que l'éligibilité RGE."""
+    return bool(_TVA.search(texte) and _POURCENTAGE.search(texte))
+
+
+def _texte(message: AIMessage) -> str:
+    return message.content if isinstance(message.content, str) else message.text
 
 
 def _message_erreur(e: Exception) -> str:
@@ -116,10 +136,12 @@ def construire_agent(chat: BaseChatModel, outils: list[BaseTool], systeme: str):
         lie = chat.bind_tools(outils, tool_choice="auto" if deja_consulte else "required")
         entree = [SystemMessage(systeme), *etat["messages"]]
         reponse = lie.invoke(entree)
-        if not reponse.tool_calls and (rappel := _rappel(etat["messages"], deja_consulte)):
-            # Un petit modèle répond trop tôt : sans avoir consulté le graphe (Ollama ignore tool_choice), ou juste
-            # après un appel en erreur dont il a pourtant trouvé la correction. On le relance une fois avec un
-            # rappel explicite, qui n'entre pas dans l'historique.
+        if not reponse.tool_calls and (
+                rappel := _rappel(_depuis_la_question(etat["messages"]), deja_consulte, _texte(reponse))):
+            # Un petit modèle répond trop tôt : sans avoir consulté le graphe (Ollama ignore tool_choice), juste
+            # après un appel en erreur dont il a pourtant trouvé la correction, ou avec un taux de TVA que
+            # regle_tva n'a pas calculé. On le relance une fois avec un rappel explicite, qui n'entre pas dans
+            # l'historique.
             reponse = lie.invoke([*entree, reponse, HumanMessage(rappel)])
         return {"messages": [reponse]}
 
@@ -208,10 +230,14 @@ def verifier(texte: str, appels: list[AppelOutil], executeur) -> list[str]:
     if absents:
         alertes.append(f"Chiffre absent des résultats du graphe : {', '.join(absents)}. "
                        "À vérifier avant de l'utiliser.")
+    if _donne_un_taux_de_tva(texte) and not any(a.nom == "regle_tva" and a.resultat for a in appels):
+        alertes.append("Taux de TVA donné sans le calcul du graphe : à vérifier avant de l'utiliser.")
     return alertes
 
 
-_NOMBRE = re.compile(r"\d+(?:[.,]\d+)?")
+# Dans un texte, seul un nombre suivi de « % » compte (« +15% temps MO ») : le 10 de AGENC-DRESSING-10
+# ou d'un numéro de ligne n'appuie pas un « 10 % » inventé.
+_NOMBRE_POURCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 
 
 def _en_nombre(texte: str) -> float:
@@ -219,13 +245,13 @@ def _en_nombre(texte: str) -> float:
 
 
 def _nombres(valeur, vus: set[float]) -> None:
-    """Tous les nombres d'un résultat d'outil, y compris ceux écrits dans un texte (« +15% temps MO »)."""
+    """Les valeurs numériques d'un résultat d'outil, et les pourcentages écrits dans ses textes."""
     if isinstance(valeur, bool):
         return
     if isinstance(valeur, (int, float)):
         vus.add(float(valeur))
     elif isinstance(valeur, str):
-        vus.update(_en_nombre(n) for n in _NOMBRE.findall(valeur))
+        vus.update(_en_nombre(n) for n in _NOMBRE_POURCENT.findall(valeur))
     elif isinstance(valeur, dict):
         for v in valeur.values():
             _nombres(v, vus)
