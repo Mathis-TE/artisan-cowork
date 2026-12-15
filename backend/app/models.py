@@ -1,0 +1,88 @@
+"""Modèle relationnel (inspiré de docs/modelisation_et_architecture.md, version MVP)."""
+from datetime import date
+
+from sqlalchemy import Boolean, Date, Float, ForeignKey, Integer, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .database import Base
+
+
+class Fournisseur(Base):
+    __tablename__ = "fournisseurs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nom: Mapped[str] = mapped_column(String, unique=True)
+    interne: Mapped[bool] = mapped_column(Boolean, default=False)  # fabrication Atelier Michel : pas d'accord
+    accords: Mapped[list["Accord"]] = relationship(back_populates="fournisseur")
+    produits: Mapped[list["Produit"]] = relationship(back_populates="fournisseur")
+
+
+class Accord(Base):
+    __tablename__ = "accords_fournisseurs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fournisseur_id: Mapped[int] = mapped_column(ForeignKey("fournisseurs.id"))
+    accord_actif: Mapped[bool] = mapped_column(Boolean)
+    remise_pct: Mapped[float] = mapped_column(Float, default=0)
+    date_fin: Mapped[date | None] = mapped_column(Date, nullable=True)
+    note: Mapped[str | None] = mapped_column(String, nullable=True)
+    fournisseur: Mapped[Fournisseur] = relationship(back_populates="accords")
+
+
+class Produit(Base):
+    __tablename__ = "produits_referentiel"
+    ref: Mapped[str] = mapped_column(String, primary_key=True)
+    fournisseur_id: Mapped[int] = mapped_column(ForeignKey("fournisseurs.id"))
+    categorie: Mapped[str] = mapped_column(String)
+    designation: Mapped[str] = mapped_column(String)
+    dimensions: Mapped[str] = mapped_column(String)
+    prix_achat_ht: Mapped[float] = mapped_column(Numeric(10, 2))
+    coef_marge: Mapped[float] = mapped_column(Numeric(6, 3))
+    temps_pose_h: Mapped[float] = mapped_column(Numeric(6, 2))
+    taux_horaire_pose: Mapped[float] = mapped_column(Numeric(8, 2))
+    uw: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
+    source: Mapped[str] = mapped_column(String)
+    fournisseur: Mapped[Fournisseur] = relationship(back_populates="produits")
+
+
+class Regle(Base):
+    __tablename__ = "regles"
+    code: Mapped[str] = mapped_column(String, primary_key=True)  # ex. RGE-FEN-01, MAJ-CHNT-ACCES-08
+    categorie: Mapped[str] = mapped_column(String)
+    condition: Mapped[str] = mapped_column(String)
+    seuil_technique: Mapped[str] = mapped_column(String)
+    taux_tva: Mapped[float] = mapped_column(Float)
+    majoration_pose_pct: Mapped[float] = mapped_column(Float, default=0)
+    mention_obligatoire: Mapped[str] = mapped_column(String)
+    source_reglementaire: Mapped[str] = mapped_column(String)
+
+
+class Devis(Base):
+    __tablename__ = "devis"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    numero: Mapped[str] = mapped_column(String, unique=True)
+    date_emission: Mapped[date] = mapped_column(Date)
+    client: Mapped[str] = mapped_column(String)
+    ville: Mapped[str] = mapped_column(String, default="")
+    objet: Mapped[str] = mapped_column(String, default="")
+    statut: Mapped[str] = mapped_column(String, default="brouillon")
+    nb_relances: Mapped[int] = mapped_column(Integer, default=0)
+    attestation_tva: Mapped[str] = mapped_column(String, default="non_applicable")
+    total_ht: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    total_ttc: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    valide_par_bruno: Mapped[bool] = mapped_column(Boolean, default=False)
+    lignes: Mapped[list["DevisLigne"]] = relationship(back_populates="devis", cascade="all, delete-orphan")
+
+
+class DevisLigne(Base):
+    __tablename__ = "devis_lignes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    devis_id: Mapped[int] = mapped_column(ForeignKey("devis.id"))
+    produit_ref: Mapped[str] = mapped_column(ForeignKey("produits_referentiel.ref"))
+    quantite: Mapped[int] = mapped_column(Integer)
+    pu_vente_ht: Mapped[float] = mapped_column(Numeric(10, 2))
+    total_fourniture_ht: Mapped[float] = mapped_column(Numeric(12, 2))
+    heures_pose: Mapped[float] = mapped_column(Numeric(8, 2))
+    total_pose_ht: Mapped[float] = mapped_column(Numeric(12, 2))
+    taux_tva: Mapped[float] = mapped_column(Float)
+    code_regle_tva: Mapped[str] = mapped_column(String)
+    majorations: Mapped[str] = mapped_column(String, default="")  # codes séparés par des virgules
+    devis: Mapped[Devis] = relationship(back_populates="lignes")

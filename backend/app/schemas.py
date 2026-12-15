@@ -1,0 +1,125 @@
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+StatutDevis = Literal["brouillon", "a_refaire", "envoye", "en_attente", "relance", "signe", "perdu"]
+Attestation = Literal["a_fournir", "fournie", "non_fournie", "non_applicable"]
+
+
+class ProduitOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    ref: str
+    categorie: str
+    fournisseur: str
+    designation: str
+    dimensions: str
+    prix_achat_ht: Decimal
+    coef_marge: Decimal
+    temps_pose_h: Decimal
+    taux_horaire_pose: Decimal
+    uw: Decimal | None
+    source: str
+
+
+class AccordOut(BaseModel):
+    fournisseur: str
+    actif: bool  # vrai seulement si l'accord est actif ET non expiré à la date du jour
+    remise_pct: float
+    date_fin: date | None
+    produits: int
+    note: str | None = None
+
+
+class RegleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    code: str
+    categorie: str
+    condition: str
+    seuil_technique: str
+    taux_tva: float
+    majoration_pose_pct: float
+    mention_obligatoire: str
+    source_reglementaire: str
+
+
+class AlerteOut(BaseModel):
+    id: str
+    severite: Literal["critique", "moderee", "info"]
+    module: str
+    titre: str
+    detail: str
+    source: str
+
+
+class LigneIn(BaseModel):
+    ref_produit: str
+    quantite: int = Field(gt=0, le=1000)
+    majorations: list[str] = []  # codes MAJ-CHNT-xxx
+
+
+class PreDevisIn(BaseModel):
+    lignes: list[LigneIn] = Field(min_length=1)
+    majorations_chantier: list[str] = []  # appliquées à toutes les lignes de pose
+    logement_plus_2ans: bool = True
+    local_pro: bool = False
+
+
+class LigneOut(BaseModel):
+    ref_produit: str
+    designation: str
+    quantite: int
+    pu_vente_ht: Decimal
+    total_fourniture_ht: Decimal
+    heures_pose: Decimal
+    total_pose_ht: Decimal
+    taux_tva: Decimal
+    code_regle_tva: str
+    explication_tva: str
+    majorations: list[str]
+    source_catalogue: str
+
+
+class TvaVentilee(BaseModel):
+    taux: Decimal
+    base: Decimal
+    montant: Decimal
+
+
+class PreDevisOut(BaseModel):
+    lignes: list[LigneOut]
+    fourniture_ht: Decimal
+    pose_ht: Decimal
+    heures: Decimal
+    total_ht: Decimal
+    tva: list[TvaVentilee]
+    total_ttc: Decimal
+    mentions_obligatoires: list[str]
+    alertes: list[str]
+
+
+class DevisCreate(BaseModel):
+    client: str
+    ville: str = ""
+    objet: str = ""
+    pre_devis: PreDevisIn
+
+
+class DevisOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    numero: str
+    date_emission: date
+    client: str
+    ville: str
+    objet: str
+    statut: StatutDevis
+    nb_relances: int
+    attestation_tva: Attestation
+    total_ht: Decimal
+    total_ttc: Decimal
+    valide_par_bruno: bool
+
+
+class StatutIn(BaseModel):
+    statut: StatutDevis
