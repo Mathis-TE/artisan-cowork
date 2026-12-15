@@ -1,0 +1,252 @@
+// Client de l'API back-end (FastAPI). Les routes sont relayées sous /api :
+// par nginx dans Docker, par le proxy Vite en développement.
+//
+// Pydantic sérialise les Decimal en texte ("1470.00") : chaque réponse est
+// convertie ici vers les types du front (src/data/types.ts).
+
+import { AUJOURDHUI } from '../data/demo'
+import type { Accord, Attestation, Produit, Severite, StatutDevis, TauxTva } from '../data/types'
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(`/api${chemin}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+  })
+  if (!r.ok) {
+    const corps = await r.json().catch(() => null)
+    const detail = typeof corps?.detail === 'string' ? corps.detail : `Erreur ${r.status}`
+    throw new ApiError(r.status, detail)
+  }
+  return r.json() as Promise<T>
+}
+
+const n = (v: string | number | null): number => (v === null ? 0 : Number(v))
+
+/** La maquette se place au 15/12/2026 : on rejoue les alertes à cette date. */
+const DATE_DEMO = `aujourdhui=${AUJOURDHUI}`
+
+// ---------- Formats bruts renvoyés par l'API ----------
+
+type Dec = string
+
+interface ProduitApi {
+  ref: string
+  categorie: string
+  fournisseur: string
+  designation: string
+  dimensions: string
+  prix_achat_ht: Dec
+  coef_marge: Dec
+  temps_pose_h: Dec
+  taux_horaire_pose: Dec
+  uw: Dec | null
+  source: string
+}
+
+interface AccordApi {
+  fournisseur: string
+  actif: boolean
+  remise_pct: number
+  date_fin: string | null
+  produits: number
+  note: string | null
+}
+
+export interface AlerteApi {
+  id: string
+  severite: Severite
+  module: string
+  titre: string
+  detail: string
+  source: string
+}
+
+interface LigneApi {
+  ref_produit: string
+  designation: string
+  quantite: number
+  pu_vente_ht: Dec
+  total_fourniture_ht: Dec
+  heures_pose: Dec
+  total_pose_ht: Dec
+  taux_tva: Dec
+  code_regle_tva: string
+  explication_tva: string
+  majorations: string[]
+  source_catalogue: string
+}
+
+interface PreDevisApi {
+  lignes: LigneApi[]
+  fourniture_ht: Dec
+  pose_ht: Dec
+  heures: Dec
+  total_ht: Dec
+  tva: { taux: Dec; base: Dec; montant: Dec }[]
+  total_ttc: Dec
+  mentions_obligatoires: string[]
+  alertes: string[]
+}
+
+interface DevisApi {
+  numero: string
+  date_emission: string
+  client: string
+  ville: string
+  objet: string
+  statut: StatutDevis
+  nb_relances: number
+  attestation_tva: Attestation
+  total_ht: Dec
+  total_ttc: Dec
+  valide_par_bruno: boolean
+}
+
+// ---------- Types du front pour les réponses calculées ----------
+
+export interface LigneChiffree {
+  ref: string
+  designation: string
+  quantite: number
+  puVenteHt: number
+  totalFournitureHt: number
+  heuresPose: number
+  totalPoseHt: number
+  tva: TauxTva
+  regleTva: string
+  explicationTva: string
+  majorations: string[]
+  source: string
+}
+
+export interface PreDevisChiffre {
+  lignes: LigneChiffree[]
+  fournitureHt: number
+  poseHt: number
+  heures: number
+  totalHt: number
+  tva: { taux: number; base: number; montant: number }[]
+  totalTtc: number
+  mentions: string[]
+  alertes: string[]
+}
+
+export interface DevisEnregistre {
+  numero: string
+  date: string
+  client: string
+  ville: string
+  objet: string
+  statut: StatutDevis
+  relances: number
+  attestation: Attestation
+  totalHt: number
+  totalTtc: number
+  valide: boolean
+}
+
+export interface LigneDemande {
+  ref_produit: string
+  quantite: number
+  majorations?: string[]
+}
+
+export interface PreDevisDemande {
+  lignes: LigneDemande[]
+  majorations_chantier?: string[]
+  logement_plus_2ans?: boolean
+  local_pro?: boolean
+}
+
+// ---------- Conversions ----------
+
+const versProduit = (p: ProduitApi): Produit => ({
+  ref: p.ref,
+  categorie: p.categorie,
+  fournisseur: p.fournisseur,
+  designation: p.designation,
+  dimensions: p.dimensions,
+  prixAchatHt: n(p.prix_achat_ht),
+  coefMarge: n(p.coef_marge),
+  tempsPoseH: n(p.temps_pose_h),
+  tauxHorairePose: n(p.taux_horaire_pose),
+  uw: p.uw === null ? null : n(p.uw),
+  source: p.source,
+})
+
+const versAccord = (a: AccordApi): Accord => ({
+  fournisseur: a.fournisseur,
+  actif: a.actif,
+  remisePct: a.remise_pct,
+  dateFin: a.date_fin,
+  produits: a.produits,
+  note: a.note ?? undefined,
+})
+
+const versPreDevis = (d: PreDevisApi): PreDevisChiffre => ({
+  lignes: d.lignes.map((l) => ({
+    ref: l.ref_produit,
+    designation: l.designation,
+    quantite: l.quantite,
+    puVenteHt: n(l.pu_vente_ht),
+    totalFournitureHt: n(l.total_fourniture_ht),
+    heuresPose: n(l.heures_pose),
+    totalPoseHt: n(l.total_pose_ht),
+    tva: n(l.taux_tva) as TauxTva,
+    regleTva: l.code_regle_tva,
+    explicationTva: l.explication_tva,
+    majorations: l.majorations,
+    source: l.source_catalogue,
+  })),
+  fournitureHt: n(d.fourniture_ht),
+  poseHt: n(d.pose_ht),
+  heures: n(d.heures),
+  totalHt: n(d.total_ht),
+  tva: d.tva.map((t) => ({ taux: n(t.taux), base: n(t.base), montant: n(t.montant) })),
+  totalTtc: n(d.total_ttc),
+  mentions: d.mentions_obligatoires,
+  alertes: d.alertes,
+})
+
+const versDevis = (d: DevisApi): DevisEnregistre => ({
+  numero: d.numero,
+  date: d.date_emission,
+  client: d.client,
+  ville: d.ville,
+  objet: d.objet,
+  statut: d.statut,
+  relances: d.nb_relances,
+  attestation: d.attestation_tva,
+  totalHt: n(d.total_ht),
+  totalTtc: n(d.total_ttc),
+  valide: d.valide_par_bruno,
+})
+
+// ---------- Appels ----------
+
+export const api = {
+  produits: () => requete<ProduitApi[]>('/produits').then((l) => l.map(versProduit)),
+  accords: () => requete<AccordApi[]>(`/accords?${DATE_DEMO}`).then((l) => l.map(versAccord)),
+  alertes: () => requete<AlerteApi[]>(`/alertes?${DATE_DEMO}`),
+  devis: () => requete<DevisApi[]>('/devis').then((l) => l.map(versDevis)),
+  calculerPreDevis: (demande: PreDevisDemande) =>
+    requete<PreDevisApi>(`/pre-devis/calculer?${DATE_DEMO}`, {
+      method: 'POST',
+      body: JSON.stringify(demande),
+    }).then(versPreDevis),
+  creerDevis: (client: string, ville: string, objet: string, pre_devis: PreDevisDemande) =>
+    requete<DevisApi>('/devis', {
+      method: 'POST',
+      body: JSON.stringify({ client, ville, objet, pre_devis }),
+    }).then(versDevis),
+  validerDevis: (numero: string) =>
+    requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/valider`, { method: 'POST' }).then(versDevis),
+}

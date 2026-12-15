@@ -1,0 +1,31 @@
+name: copilote-ateliers-michel
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: sqlite:////app/data/app.db
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+    volumes:
+      - backend-data:/app/data
+    ports:
+      - "${API_PORT:-8000}:8000" # API + documentation : http://localhost:8000/docs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    build:
+      context: frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONT_PORT:-3000}:80" # application : http://localhost:3000
+
+volumes:
+  backend-data:

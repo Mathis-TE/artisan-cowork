@@ -1,0 +1,154 @@
+/* ==========================================================================
+   Charte graphique « Ardoise & Chêne » — Copilote Ateliers Michel
+   Source de vérité des design tokens. Voir docs/charte_graphique.md.
+   Ne jamais utiliser de valeur brute (hex, px) dans un composant :
+   passer par une variable sémantique ci-dessous.
+   ========================================================================== */
+
+:root {
+  /* ---------- 1. Primitives couleur ---------- */
+
+  /* Ardoise — l'ardoise d'Angers : encre, navigation, structure */
+  --ardoise-950: #151d21;
+  --ardoise-900: #1f2a30;
+  --ardoise-800: #2c3940;
+  --ardoise-700: #3e4d55;
+  --ardoise-600: #56666e; /* texte secondaire (5.3:1 sur papier) */
+  --ardoise-500: #74838a; /* placeholder, désactivé — jamais du texte courant */
+  --ardoise-400: #9aa6ab;
+  --ardoise-300: #c3cbce;
+  --ardoise-200: #dde2e4;
+
+  /* Papier — le devis imprimé : fonds et surfaces */
+  --papier-0: #ffffff;
+  --papier-50: #fbf9f6;
+  --papier-100: #f5f1ea;
+  --papier-200: #ece6dc;
+  --papier-300: #ded6c8;
+
+  /* Chêne — le bois travaillé : couleur de marque */
+  --chene-50: #fbf2e8;
+  --chene-100: #f4dfc6;
+  --chene-300: #dda56c; /* accent sur fond ardoise (6.7:1) */
+  --chene-500: #b8712f; /* décoratif uniquement (3.9:1) */
+  --chene-600: #9a5a22; /* boutons, liens (5.4:1 sur blanc) */
+  --chene-700: #7b4519; /* survol, texte sur chene-50 */
+
+  /* Sémantiques métier */
+  --sauge-50: #eaf3ec;
+  --sauge-600: #3d7550; /* succès, signé, RGE 5,5 % */
+  --ocre-50: #fbf1de;
+  --ocre-600: #95610f; /* attention, J-30 */
+  --brique-50: #fbeae7;
+  --brique-600: #a8362a; /* critique, expiré, bloquant */
+  --loire-50: #e7f0f7;
+  --loire-600: #2f6690; /* information, TVA 10 % */
+
+  /* ---------- 2. Tokens sémantiques ---------- */
+
+  --color-bg: var(--papier-100);
+  --color-surface: var(--papier-0);
+  --color-surface-sunken: var(--papier-50);
+  --color-surface-muted: var(--papier-200);
+  --color-border: var(--papier-300);
+  --color-border-subtle: var(--papier-200);
+  --color-border-strong: var(--ardoise-300);
+
+  --color-text: var(--ardoise-900);
+  --color-text-muted: var(--ardoise-600);
+  --color-text-faint: var(--ardoise-500);
+  --color-text-inverse: var(--papier-50);
+
+  --color-brand: var(--chene-600);
+  --color-brand-hover: var(--chene-700);
+  --color-brand-soft: var(--chene-50);
+  --color-brand-accent: var(--chene-500);
+
+  --color-nav-bg: var(--ardoise-900);
+  --color-nav-text: var(--ardoise-300);
+  --color-nav-text-active: var(--papier-50);
+  --color-nav-accent: var(--chene-300);
+
+  --color-success: var(--sauge-600);
+  --color-success-soft: var(--sauge-50);
+  --color-warning: var(--ocre-600);
+  --color-warning-soft: var(--ocre-50);
+  --color-danger: var(--brique-600);
+  --color-danger-soft: var(--brique-50);
+  --color-info: var(--loire-600);
+  --color-info-soft: var(--loire-50);
+
+  --color-focus: var(--chene-500);
+
+  /* Séries de graphiques — ordre fixe, validé daltonisme (ΔE CVD ≥ 9,5)
+     et contraste ≥ 3:1 sur blanc. Ne jamais réutiliser les couleurs de statut. */
+  --viz-1: #b8712f; /* chêne */
+  --viz-2: #2f78b4; /* bleu Loire vif */
+  --viz-3: #6e9a2e; /* vert vigne */
+  --viz-grid: var(--papier-200);
+  --viz-axis: var(--ardoise-500);
+
+  /* ---------- 3. Typographie ---------- */
+
+  --font-display: 'Fraunces Variable', 'Georgia', serif; /* titres de page, montants clés */
+  --font-sans: 'Inter Tight Variable', 'Segoe UI', system-ui, sans-serif; /* interface */
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Consolas', monospace; /* codes règles, réfs, n° */
+
+  --text-xs: 0.75rem;   /* 12 — légendes, chips */
+  --text-sm: 0.8125rem; /* 13 — tableaux, labels */
+  --text-base: 0.9375rem; /* 15 — corps */
+  --text-md: 1.0625rem; /* 17 — titres de carte */
+  --text-lg: 1.375rem;  /* 22 — sous-titres */
+  --text-xl: 1.875rem;  /* 30 — titres de page */
+  --text-2xl: 2.5rem;   /* 40 — chiffres KPI */
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---------- 4. Espacements (base 4 px) ---------- */
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* ---------- 5. Formes & élévation ---------- */
+
+  --radius-sm: 4px;  /* chips, badges */
+  --radius-md: 8px;  /* boutons, champs */
+  --radius-lg: 12px; /* cartes */
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(31 42 48 / 0.06);
+  --shadow-md: 0 1px 2px rgb(31 42 48 / 0.05), 0 4px 12px rgb(31 42 48 / 0.06);
+  --shadow-lg: 0 8px 28px rgb(31 42 48 / 0.14);
+
+  /* ---------- 6. Mise en page ---------- */
+
+  --sidebar-width: 248px;
+  --topbar-height: 64px;
+  --content-max: 1360px;
+
+  /* ---------- 7. Mouvement ---------- */
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+}
