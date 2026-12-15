@@ -9,6 +9,7 @@ import {
   Search,
 } from 'lucide-react'
 import { Logo } from './Logo'
+import { ApiStatus } from './ApiStatus'
 import { alertes, AUJOURDHUI } from '../data/mock'
 import { formatDateLongue } from '../lib/format'
 
@@ -67,6 +68,7 @@ export function AppLayout() {
             <input className="input" type="search" placeholder="Client, n° de devis, référence produit…" />
           </label>
           <span className="topbar__date">{formatDateLongue(AUJOURDHUI)}</span>
+          <ApiStatus />
         </header>
         <main className="content">
           <Outlet />
