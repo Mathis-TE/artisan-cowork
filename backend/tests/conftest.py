@@ -24,3 +24,25 @@ def client(db):
     app.dependency_overrides[get_db] = lambda: db
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(scope="session")
+def graphe():
+    """Neo4j jetable rechargé depuis l'Excel. Ignoré sauf si NEO4J_TEST_URI est défini :
+    NEO4J_TEST_URI=bolt://localhost:7687 python -m pytest -q
+    """
+    import os
+
+    uri = os.getenv("NEO4J_TEST_URI")
+    if not uri:
+        pytest.skip("NEO4J_TEST_URI non défini")
+    from neo4j import GraphDatabase
+
+    from app.graph.charger import charger, vider
+    from app.graph.extraction import lire_referentiel
+
+    pwd = os.getenv("NEO4J_TEST_PASSWORD")
+    with GraphDatabase.driver(uri, auth=("neo4j", pwd) if pwd else None) as d:
+        vider(d)
+        charger(d, lire_referentiel())
+        yield d

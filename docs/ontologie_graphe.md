@@ -1,22 +1,28 @@
-# Graphe de connaissances — étape 1 : construire
+# Graphe de connaissances des Ateliers Michel
 
-Le référentiel de Bruno (`2-Referentiels-Ateliers-Michel.xlsx` : 14 produits, 9 règles, 5 accords) est chargé dans **Neo4j** par un script versionné. Le graphe tient le **référentiel**. La base SQL tient le reste : devis, chantiers et compta.
+Le référentiel de Bruno (`2-Referentiels-Ateliers-Michel.xlsx` : 14 produits, 9 règles, 5 accords) est chargé dans **Neo4j** par un script versionné. Le graphe tient le **référentiel et ses règles**. La base SQL tient le reste : devis, chantiers et compta.
 
 | Étape du kit | Statut |
 | :--- | :--- |
-| 1. Construire : concepts, relations, chargement par script | **fait** (ce document) |
-| 2. Expliciter : règles cachées sous forme de relations | à faire |
+| 1. Construire : concepts, relations, chargement par script | **fait** |
+| 2. Expliciter : règles cachées sous forme de relations | **fait** |
 | 3. Brancher : le graphe comme outil de l'API, 10 questions de Bruno | à faire |
 
-## Ontologie chargée
+## Ontologie
 
 ```mermaid
 flowchart LR
-    P["Produit<br/>ref, prix, pose, coef_thermique"] -->|APPARTIENT_A| C["Categorie<br/>Fenêtres Alu, Baies Vitrées…"]
-    C -->|FAIT_PARTIE_DE| F["Famille<br/>Fenêtre, Baie vitrée, Porte d'entrée, Volet, Agencement"]
-    R["Regle<br/>code, type, seuil, taux_tva, mention"] -->|S_APPLIQUE_A| F
-    P -->|FOURNI_PAR| Fo["Fournisseur<br/>nom, interne"]
+    P["Produit<br/>ref, prix, pose,<br/>grandeur + coef_thermique"] -->|APPARTIENT_A| C["Categorie<br/>Fenêtres Alu…"]
+    C -->|FAIT_PARTIE_DE| F["Famille<br/>Fenêtre, Baie vitrée, Porte d'entrée,<br/>Volet, Agencement"]
+    R["Regle<br/>code, type, seuil, taux_tva,<br/>priorite, mention"] -->|S_APPLIQUE_A| F
+    P -->|FOURNI_PAR| Fo["Fournisseur"]
     Fo -->|A_NEGOCIE| A["Accord<br/>actif, remise_pct, date_fin"]
+
+    P -. "ELIGIBLE_A / NON_ELIGIBLE_A<br/>(calculé)" .-> R
+    R -->|EXIGE| Ctx["Contexte<br/>logement +2 ans, -2 ans,<br/>local pro"]
+    Ctx -->|IMPOSE| R
+    Ct["Contrainte<br/>dépose totale, étage<br/>sans ascenseur, ABF"] -->|DECLENCHE| R
+    R -->|SINON| R
 ```
 
 | Nœud | Clé unique | Volume |
@@ -27,64 +33,97 @@ flowchart LR
 | `Fournisseur` | `nom` | 6 |
 | `Accord` | `id` | 5 |
 | `Regle` | `code` | 9 |
+| `Contexte` | `code` | 3 |
+| `Contrainte` | `code` | 3 |
+| `Referentiel` | `nom` | 1 (version de l'ontologie chargée) |
 
-Chaque nœud porte `source_referentiel`, par exemple `2-Referentiels-Ateliers-Michel.xlsx › Regles_RGE_2026 › ligne 3`. Les produits portent aussi `source_catalogue`, et les règles `source_reglementaire`. Une réponse du copilote peut donc toujours citer sa source.
+Chaque nœud porte `source_referentiel`, par exemple `2-Referentiels-Ateliers-Michel.xlsx › Regles_RGE_2026 › ligne 3`. Les produits portent aussi `source_catalogue`, et les règles `source_reglementaire`. Chaque relation écrite à la main porte `origine` : `excel` si la condition figure dans la colonne `Condition_Declenchement`, `deduit` si elle a été déduite de la réglementation citée (à faire valider par Bruno).
 
-### Écarts avec l'ontologie de départ du kit
+Par rapport à l'ontologie de départ du kit :
+- **Famille, Contexte et Contrainte ont été ajoutés.**
+- **Chantier, Ouvrage relevé, Devis et Commercial** viennent des notes de chantier et de la base SQL. Ils seront reliés à l'étape 3.
 
-Le kit propose 9 concepts. Cette étape charge ceux qui sont décrits dans le référentiel. **Chantier, Ouvrage relevé, Devis et Commercial** viennent des notes de chantier et de la base SQL : ils seront reliés aux étapes 2 et 3.
+## Étape 1 : construire
 
-- **Ajout d'un niveau `Famille`.** L'Excel a 7 catégories commerciales (« Fenêtres Alu », « Fenêtres PVC »…). Les règles RGE, elles, visent une famille d'ouvrage (« fenêtres »). Le lien catégorie → famille est écrit dans `backend/app/graph/ontologie.py`. Il remplace la table `CODE_REGLE_PAR_CATEGORIE` de `engine/tva.py`, qui reste à migrer à l'étape 3.
-- **La règle s'applique à la famille**, et non directement à la catégorie.
+Tout le savoir que l'Excel n'écrit nulle part se trouve dans [`ontologie.py`](../backend/app/graph/ontologie.py). Le chargeur **refuse** une catégorie ou une règle inconnue au lieu de deviner.
 
-## Savoir rendu explicite à cette étape
+- **Catégorie → famille.** L'Excel a 7 catégories commerciales. Les règles visent une famille d'ouvrage.
+- **Ce que mesure `Coef_Uw_Thermique` dépend de la famille** : un Uw pour les fenêtres et les baies, un Ud pour les portes, un ΔR pour les volets, rien pour l'agencement. Un test vérifie que chaque règle RGE compare la même grandeur que les produits qu'elle vise.
+- **Les majorations ne fixent pas la TVA.** Le « 5,5% » de l'Excel est gardé brut dans `taux_tva_source`, et `taux_tva` vaut `null`.
+- **Les seuils sont lisibles par une machine** : `seuil_grandeur`, `seuil_operateur`, `seuil_valeur`.
 
-Ces liens ne figurent dans aucune cellule de l'Excel. Ils sont écrits dans [`ontologie.py`](../backend/app/graph/ontologie.py). Le chargeur **refuse** une catégorie ou une règle inconnue au lieu de deviner.
+## Étape 2 : expliciter
 
-1. **Ce que mesure `Coef_Uw_Thermique` dépend de la famille** : un Uw pour les fenêtres et les baies, un Ud pour les portes, un ΔR pour les volets, rien pour l'agencement. Le produit porte donc `grandeur_thermique`. Un test vérifie que chaque règle RGE compare la même grandeur que les produits qu'elle vise.
-2. **Règle → familles** :
-   - `RGE-FEN-01` → Fenêtre (porte-fenêtre PVC comprise) ;
-   - `RGE-BAIE-02` → Baie vitrée ;
-   - `RGE-PORTE-03` → Porte d'entrée ;
-   - `RGE-VOLET-04` → Volet ;
-   - `TVA-RENO-STD-05` (10 %) → les 4 menuiseries extérieures, en repli quand le critère RGE n'est pas rempli ;
-   - `TVA-NEUF-AGENC-06` (20 %) → Agencement.
-3. **Les majorations (`MAJ-*`) ne fixent pas la TVA.** L'Excel leur donne « 5,5% », une valeur trompeuse pour un LLM. Elle est conservée brute dans `taux_tva_source`, et `taux_tva` vaut `null`.
-4. **Les seuils sont lisibles par une machine.** « Ud <= 1.40 W/m²K » devient `seuil_grandeur = "Ud"`, `seuil_operateur = "<="`, `seuil_valeur = 1.4`.
+| Relation | Sens | Origine |
+| :--- | :--- | :--- |
+| `(Regle)-[:EXIGE]->(Contexte)` | RGE-FEN, RGE-BAIE, RGE-PORTE et TVA-RENO ne valent que dans un logement de plus de 2 ans | excel |
+| | idem pour RGE-VOLET-04 : le 5,5 % (CGI art. 278-0 bis A) n'existe que pour un logement de plus de 2 ans | **deduit** |
+| `(Contexte)-[:IMPOSE]->(Regle)` | logement neuf ou local pro → TVA-NEUF-AGENC-06 (20 %), quel que soit le produit | excel |
+| `(Contrainte)-[:DECLENCHE]->(Regle)` | dépose totale → +25 %, étage sans ascenseur → +15 %, hyper-centre ou ABF → +10 % de temps de pose | excel |
+| `(Regle RGE)-[:SINON]->(Regle)` | produit hors critère RGE → TVA-RENO-STD-05 (10 %) | excel |
+| `(Produit)-[:ELIGIBLE_A]->(Regle)` | la mesure du produit respecte le seuil de la règle RGE de sa famille (11 produits) | **calculé** |
+| `(Produit)-[:NON_ELIGIBLE_A]->(Regle)` | elle ne le respecte pas (`VR-SOLAIRE-BUB-08` : ΔR 0,22 n'est pas > 0,22) | **calculé** |
+
+**Ordre de priorité entre les règles de TVA** (`Regle.priorite`) :
+
+1. TVA-NEUF-AGENC-06 : le contexte ou l'agencement fixe 20 % ;
+2. les règles RGE : 5,5 % si le produit est éligible ;
+3. TVA-RENO-STD-05 : 10 % sinon.
+
+**Calcul des éligibilités.** [`deriver.py`](../backend/app/graph/deriver.py) compare dans Neo4j la mesure du produit au seuil de la règle. Aucune valeur n'est écrite dans le code. À relancer si Bruno change un tarif ou un seuil : le chargeur le fait à chaque chargement. Chaque relation porte sa `justification`, et `reserves` pour les conditions invérifiables.
+
+### Interroger le graphe
+
+[`raisonnement.py`](../backend/app/graph/raisonnement.py) répond à « quelle TVA pour ce produit dans ce contexte ? » en suivant **uniquement** les relations du graphe, et rend le chemin suivi et les sources :
+
+```
+regle_tva(driver, "KL-FEN-ALU-01", {"logement_plus_2_ans"})  ->  RGE-FEN-01, 5,5 %
+  • KL-FEN-ALU-01 : Uw = 1.3 respecte le seuil <= 1.30 W/m²K de RGE-FEN-01
+  • Exige : Logement d'habitation achevé depuis plus de 2 ans
+  • À vérifier : Sw >= 0.3 : le facteur solaire des produits ne figure pas dans le référentiel
+  ↳ RGE-FEN-01 · CGI Art. 278-0 bis A / CITE-MaPrimeRénov 2026
+  ↳ 2-Referentiels-Ateliers-Michel.xlsx › Regles_RGE_2026 › ligne 2
+  ↳ 2-Referentiels-Ateliers-Michel.xlsx › Grille_Tarifs_Fournisseurs › ligne 2
+```
+
+- **Sans contexte déclaré, la réponse est `None`.** Le copilote devra demander l'âge du logement plutôt que deviner.
+- **`majorations_pour(driver, {"etage_sans_ascenseur"})`** rend MAJ-CHNT-ACCES-08 (+15 %) avec sa mention et sa source.
+- **Le test `test_le_graphe_tranche_comme_le_moteur`** vérifie que le graphe donne la même règle et le même taux que le moteur Python (`engine/tva.py`), pour les 14 produits et les 3 contextes.
+
+### Requêtes Cypher utiles
+
+```cypher
+// Pourquoi ce produit est-il (ou non) au taux réduit ?
+MATCH (p:Produit {ref: 'VR-SOLAIRE-BUB-08'})-[e:ELIGIBLE_A|NON_ELIGIBLE_A]->(r:Regle)
+RETURN type(e), e.justification, r.source_reglementaire;
+
+// Ce que déclenche un chantier au 3e sans ascenseur
+MATCH (:Contrainte {code: 'etage_sans_ascenseur'})-[:DECLENCHE]->(r:Regle)
+RETURN r.code, r.majoration_pose_pct, r.mention_obligatoire;
+
+// Fournisseurs ayant un accord actif et encore en vigueur aujourd'hui
+MATCH (f:Fournisseur)-[:A_NEGOCIE]->(a:Accord) WHERE a.actif AND a.date_fin >= date()
+RETURN f.nom, a.remise_pct, a.date_fin;
+
+// Toutes les relations déduites, à faire valider par Bruno
+MATCH (a)-[x {origine: 'deduit'}]->(b) RETURN labels(a)[0], coalesce(a.code, a.nom), type(x), coalesce(b.code, b.nom);
+```
 
 ## Lancer et explorer
 
-`docker compose up -d` démarre aussi Neo4j. Le service `graph-init` charge le référentiel au premier lancement, puis s'arrête (`docker compose logs graph-init`).
+`docker compose up -d` démarre aussi Neo4j. Le service `graph-init` charge le référentiel au premier lancement, ou quand `ontologie.VERSION` change, puis s'arrête (`docker compose logs graph-init`).
 
 - Neo4j Browser : http://localhost:7474, en choisissant « No authentication ».
-- Recharger depuis l'Excel après une modification : `docker compose run --rm graph-init python -m app.graph.charger`.
+- Recharger après une modification de l'Excel : `docker compose run --rm graph-init python -m app.graph.charger`.
+- Tests contre un vrai Neo4j : `docker compose exec -e NEO4J_TEST_URI=bolt://neo4j:7687 backend python -m pytest -q`. Ces tests vident puis rechargent le graphe ciblé.
 
 En local, Neo4j tourne sans authentification et n'écoute que sur cette machine. En production (Neo4j AuraDB Free), l'API reçoit `NEO4J_URI`, `NEO4J_USER` et `NEO4J_PASSWORD` par variables d'environnement : aucun secret dans le dépôt.
 
-### Requêtes utiles
+## Limites connues
 
-```cypher
-// Règles candidates pour un produit, avec leur source
-MATCH (p:Produit {ref: 'KL-BAIE-ALU-02'})-[:APPARTIENT_A]->(:Categorie)-[:FAIT_PARTIE_DE]->(:Famille)<-[:S_APPLIQUE_A]-(r:Regle)
-RETURN r.code, r.taux_tva, r.seuil_texte, r.source_reglementaire;
-
-// Fournisseurs ayant un accord actif
-MATCH (f:Fournisseur)-[:A_NEGOCIE]->(a:Accord) WHERE a.actif
-RETURN f.nom, a.remise_pct, a.date_fin;
-
-// Avant-goût de l'étape 2 : quels produits respectent le seuil de leur règle RGE ?
-MATCH (p:Produit)-[:APPARTIENT_A]->(:Categorie)-[:FAIT_PARTIE_DE]->(:Famille)<-[:S_APPLIQUE_A]-(r:Regle {type: 'eligibilite_rge'})
-RETURN p.ref, p.grandeur_thermique, p.coef_thermique, r.code, r.seuil_texte,
-  CASE r.seuil_operateur WHEN '<=' THEN p.coef_thermique <= r.seuil_valeur
-                         WHEN '>'  THEN p.coef_thermique >  r.seuil_valeur END AS respecte_le_seuil;
-```
-
-La dernière requête fait ressortir un cas limite réel : `VR-SOLAIRE-BUB-08` a un ΔR de 0,22, alors que `RGE-VOLET-04` exige ΔR **>** 0,22. Ce volet n'est donc pas éligible au 5,5 %.
-
-## Limites connues et suite (étape 2)
-
-- **La condition Sw ≥ 0,3 de `RGE-FEN-01` ne peut pas être vérifiée** : le référentiel ne donne pas le Sw des produits.
-- **Les conditions de contexte ne sont pas encore des nœuds** : logement de plus ou de moins de 2 ans, local professionnel, dépose totale, étage sans ascenseur, hyper-centre ou zone ABF. L'étape 2 les ajoute (`Contexte`, `Contrainte -[:DECLENCHE]-> Regle`), avec les relations d'éligibilité calculées (`Produit -[:ELIGIBLE_A]-> Regle`).
-- **`Accord.actif` reprend la colonne de l'Excel telle quelle.** Un accord n'est réellement en vigueur que si `actif` est vrai **et** que `date_fin` n'est pas dépassée : ce calcul se fait à la requête. Quatre accords expirent le 2026-12-31.
-- **« Somfy / Bubendorff » est gardé comme un seul fournisseur**, comme dans l'Excel. Il a son propre accord.
-- **Le référentiel existe en double**, dans SQLite (utilisé par l'API actuelle) et dans Neo4j. À l'étape 3, le graphe doit devenir la source de vérité du référentiel, pour éviter que les deux divergent.
+- **La condition Sw ≥ 0,3 de `RGE-FEN-01` ne peut pas être vérifiée** : le référentiel ne donne pas le Sw des produits. Elle apparaît comme une réserve « À vérifier » dans chaque réponse concernée.
+- **`EXIGE` sur `RGE-VOLET-04` est une déduction, pas une donnée de l'Excel.** Elle est marquée `origine: 'deduit'` et doit être validée par Bruno.
+- **Le contexte se résume à trois cas** : logement de plus de 2 ans, de moins de 2 ans, local pro. Les cas mixtes (local pro avec partie habitation) ne sont pas modélisés.
+- **`Accord.actif` reprend la colonne de l'Excel telle quelle.** Il faut aussi tester `date_fin` dans la requête. Quatre accords expirent le 2026-12-31.
+- **« Somfy / Bubendorff » est gardé comme un seul fournisseur**, comme dans l'Excel.
+- **Le référentiel existe en double**, dans SQLite et dans Neo4j, et l'API utilise encore le moteur Python. À l'étape 3, l'API devra interroger le graphe (`raisonnement.py`), et le graphe devenir la source de vérité du référentiel.

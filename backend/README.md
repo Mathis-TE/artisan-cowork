@@ -43,7 +43,7 @@ app/
   schemas.py      contrat d'API (Pydantic) — miroir de frontend/src/data/types.ts
   routes.py       endpoints
   seed.py         chargement du référentiel Excel
-  graph/          graphe Neo4j : ontologie.py (savoir explicité) · extraction.py (Excel -> nœuds) · charger.py (script de chargement)
+  graph/          graphe Neo4j : ontologie.py (savoir explicité) · extraction.py (Excel -> nœuds) · charger.py (script de chargement) · deriver.py (éligibilités calculées) · raisonnement.py (décision TVA sourcée)
   engine/         pricing.py (prix, pose, TVA, arrondis) · tva.py (règles RGE) · alerts.py (accords)
 tests/            moteur de calcul + API
 ```

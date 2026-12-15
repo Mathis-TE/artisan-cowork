@@ -7,7 +7,20 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from ..seed import chemin_referentiel, nom_fournisseur, nombre_fr
-from .ontologie import FAMILLE_PAR_CATEGORIE, FAMILLES_PAR_REGLE, GRANDEUR_PAR_FAMILLE, TYPE_PAR_PREFIXE
+from .ontologie import (
+    CONDITIONS_NON_VERIFIABLES,
+    CONTEXTES,
+    CONTRAINTES,
+    DECLENCHEMENTS,
+    EXIGENCES,
+    FAMILLE_PAR_CATEGORIE,
+    FAMILLES_PAR_REGLE,
+    GRANDEUR_PAR_FAMILLE,
+    IMPOSITIONS,
+    PRIORITE_TVA,
+    REPLI_RGE,
+    TYPE_PAR_PREFIXE,
+)
 
 FICHIER_SOURCE = "2-Referentiels-Ateliers-Michel.xlsx"
 
@@ -21,6 +34,13 @@ class Referentiel:
     accords: list[dict] = field(default_factory=list)
     regles: list[dict] = field(default_factory=list)
     applications: list[dict] = field(default_factory=list)  # (Regle)-[:S_APPLIQUE_A]->(Famille)
+    # étape 2 : conditions des règles
+    contextes: list[dict] = field(default_factory=list)
+    contraintes: list[dict] = field(default_factory=list)
+    exigences: list[dict] = field(default_factory=list)  # (Regle)-[:EXIGE]->(Contexte)
+    impositions: list[dict] = field(default_factory=list)  # (Contexte)-[:IMPOSE]->(Regle)
+    declenchements: list[dict] = field(default_factory=list)  # (Contrainte)-[:DECLENCHE]->(Regle)
+    replis: list[dict] = field(default_factory=list)  # (Regle RGE)-[:SINON]->(Regle)
 
 
 def _source(feuille: str, ligne: int) -> str:
@@ -117,6 +137,8 @@ def lire_referentiel(chemin: Path | None = None) -> Referentiel:
             "mention_obligatoire": r[6],
             "source_reglementaire": r[7],
             "source_referentiel": _source(feuille, n),
+            "priorite": PRIORITE_TVA.get(code),
+            "conditions_non_verifiables": CONDITIONS_NON_VERIFIABLES.get(code, []),
         })
         ref.applications += [{"code": code, "famille": f} for f in FAMILLES_PAR_REGLE[code]]
 
@@ -135,4 +157,23 @@ def lire_referentiel(chemin: Path | None = None) -> Referentiel:
         })
 
     ref.fournisseurs = list(fournisseurs.values())
+    _expliciter(ref)
     return ref
+
+
+def _expliciter(ref: Referentiel) -> None:
+    """Ajoute les conditions des règles écrites dans ontologie.py, en vérifiant qu'elles visent des règles réelles."""
+    codes = {r["code"] for r in ref.regles}
+    ref.contextes = [{"code": c, "libelle": l} for c, l in CONTEXTES.items()]
+    ref.contraintes = [{"code": c, "libelle": l} for c, l in CONTRAINTES.items()]
+    ref.exigences = [{"regle": r, "contexte": c, "origine": o} for r, c, o in EXIGENCES]
+    ref.impositions = [{"contexte": c, "regle": r, "origine": o} for c, r, o in IMPOSITIONS]
+    ref.declenchements = [{"contrainte": c, "regle": r, "origine": o} for c, r, o in DECLENCHEMENTS]
+    ref.replis = [{"regle": r["code"], "repli": REPLI_RGE, "origine": "excel"}
+                  for r in ref.regles if r["type"] == "eligibilite_rge"]
+    references = ([e["regle"] for e in ref.exigences] + [i["regle"] for i in ref.impositions]
+                  + [d["regle"] for d in ref.declenchements] + [REPLI_RGE] + list(PRIORITE_TVA)
+                  + list(CONDITIONS_NON_VERIFIABLES))
+    inconnues = sorted(set(references) - codes)
+    if inconnues:
+        raise ValueError(f"ontologie.py cite des règles absentes de l'Excel : {', '.join(inconnues)}")

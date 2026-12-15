@@ -37,12 +37,12 @@ services:
       timeout: 3s
       retries: 30
 
-  # Charge le référentiel Excel dans le graphe au premier lancement, puis s'arrête.
+  # Charge le référentiel Excel dans le graphe (premier lancement ou nouvelle version de l'ontologie), puis s'arrête.
   graph-init:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    command: ["python", "-m", "app.graph.charger", "--si-vide"]
+    command: ["python", "-m", "app.graph.charger", "--si-necessaire"]
     environment:
       NEO4J_URI: bolt://neo4j:7687
     depends_on:

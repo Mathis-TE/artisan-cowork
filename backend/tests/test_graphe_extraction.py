@@ -98,3 +98,44 @@ def test_accords(ref):
     kline = next(a for a in ref.accords if a["fournisseur"] == "K-Line")
     assert kline["remise_pct"] == 8.0
     assert kline["id"] == "ACC-K-Line-2026-12-31"
+
+
+# --- Étape 2 : règles explicitées ---------------------------------------------------------
+
+def test_contextes_et_contraintes(ref):
+    assert {c["code"] for c in ref.contextes} == {"logement_plus_2_ans", "logement_moins_2_ans", "local_professionnel"}
+    assert {c["code"] for c in ref.contraintes} == {"depose_totale", "etage_sans_ascenseur", "hyper_centre_abf"}
+
+
+def test_chaque_majoration_est_declenchee_par_une_contrainte(ref):
+    majorations = {r["code"] for r in ref.regles if r["type"] == "majoration"}
+    assert {d["regle"] for d in ref.declenchements} == majorations
+
+
+def test_regles_a_taux_reduit_exigent_un_logement_ancien(ref):
+    exige = {(e["regle"], e["contexte"]) for e in ref.exigences}
+    for code in ["RGE-FEN-01", "RGE-BAIE-02", "RGE-PORTE-03", "RGE-VOLET-04", "TVA-RENO-STD-05"]:
+        assert (code, "logement_plus_2_ans") in exige
+    volet = next(e for e in ref.exigences if e["regle"] == "RGE-VOLET-04")
+    assert volet["origine"] == "deduit"  # absent de la condition Excel : à faire valider par Bruno
+
+
+def test_neuf_et_local_pro_imposent_le_taux_normal(ref):
+    assert {(i["contexte"], i["regle"]) for i in ref.impositions} == {
+        ("logement_moins_2_ans", "TVA-NEUF-AGENC-06"), ("local_professionnel", "TVA-NEUF-AGENC-06")}
+
+
+def test_chaque_regle_rge_a_un_repli(ref):
+    rge = {r["code"] for r in ref.regles if r["type"] == "eligibilite_rge"}
+    assert {(s["regle"], s["repli"]) for s in ref.replis} == {(c, "TVA-RENO-STD-05") for c in rge}
+
+
+def test_priorites_tva(ref):
+    prio = {r["code"]: r["priorite"] for r in ref.regles}
+    assert prio["TVA-NEUF-AGENC-06"] < prio["RGE-FEN-01"] < prio["TVA-RENO-STD-05"]
+    assert prio["MAJ-CHNT-ACCES-08"] is None
+
+
+def test_reserve_sw_sur_la_regle_fenetre(ref):
+    fen = next(r for r in ref.regles if r["code"] == "RGE-FEN-01")
+    assert any("Sw" in c for c in fen["conditions_non_verifiables"])

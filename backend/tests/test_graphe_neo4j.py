@@ -1,28 +1,10 @@
-"""Chargement réel dans Neo4j. Ignoré sauf si NEO4J_TEST_URI pointe vers une base jetable :
-le test vide puis recharge le référentiel de cette base.
-
-    NEO4J_TEST_URI=bolt://localhost:7687 python -m pytest -q tests/test_graphe_neo4j.py
-"""
-import os
-
+"""Chargement réel dans Neo4j (fixture `graphe` de conftest.py, ignorée sans NEO4J_TEST_URI)."""
 import pytest
-
-URI = os.getenv("NEO4J_TEST_URI")
-pytestmark = pytest.mark.skipif(not URI, reason="NEO4J_TEST_URI non défini")
 
 
 @pytest.fixture(scope="module")
-def driver():
-    from neo4j import GraphDatabase
-
-    from app.graph.charger import charger, vider
-    from app.graph.extraction import lire_referentiel
-
-    pwd = os.getenv("NEO4J_TEST_PASSWORD")
-    with GraphDatabase.driver(URI, auth=("neo4j", pwd) if pwd else None) as d:
-        vider(d)
-        charger(d, lire_referentiel())
-        yield d
+def driver(graphe):
+    return graphe
 
 
 def _un(driver, requete, **params):
