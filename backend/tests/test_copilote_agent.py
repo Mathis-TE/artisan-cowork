@@ -42,12 +42,15 @@ class FauxOutils:
         self.appels = []
 
     def codes_regles(self):
-        return {"RGE-BAIE-02", "TVA-RENO-STD-05"}
+        return {"RGE-BAIE-02", "TVA-RENO-STD-05", "MAJ-CHNT-ACCES-08"}
 
     def executer(self, nom, arguments):
         self.appels.append((nom, arguments))
         if nom == "fiche_produit":
             raise KeyError(f"Produit inconnu du référentiel : {arguments['ref']}")
+        if nom == "majorations":
+            return {"majorations": [{"code": "MAJ-CHNT-ACCES-08", "majoration_pose_pct": 15.0}],
+                    "sources": ["MAJ-CHNT-ACCES-08 · Conditions Générales FFB / CAPEB"]}
         return {"code": "RGE-BAIE-02", "taux_tva": 5.5, "sources": ["RGE-BAIE-02 · Arrêté du 17 novembre 2020"]}
 
 
@@ -110,6 +113,37 @@ def test_reponse_juste_apres_une_erreur_relancee_pour_corriger_l_appel():
     assert chat.recus[2][-1].content == RAPPEL_ERREUR
 
 
+def _tour_mixte():
+    """Trace réelle (qwen3:8b) : une contrainte glissée dans les contextes fait échouer regle_tva,
+    tandis que majorations, appelé dans le même tour, réussit."""
+    return AIMessage(content="", tool_calls=[
+        {"name": "regle_tva", "args": {"ref": "KL-BAIE-ALU-02",
+                                       "contextes": ["logement_plus_2_ans", "etage_sans_ascenseur"]},
+         "id": "c1", "type": "tool_call"},
+        {"name": "majorations", "args": {"contraintes": ["etage_sans_ascenseur"]}, "id": "c2", "type": "tool_call"}])
+
+
+def test_relance_si_un_seul_appel_du_tour_echoue():
+    """Un appel réussi dans le même tour ne doit pas masquer l'appel en erreur : le LLM est relancé."""
+    chat = _chat(_tour_mixte(),
+                 AIMessage(content="TVA 10 %, majoration 15 %."),
+                 _appel("regle_tva", {"ref": "KL-BAIE-ALU-02", "contextes": ["logement_plus_2_ans"]}, id_="c3"),
+                 AIMessage(content="TVA 5,5 % (RGE-BAIE-02), majoration 15 % (MAJ-CHNT-ACCES-08)."))
+    r, executeur = _repondre(chat)
+    assert chat.recus[2][-1].content == RAPPEL_ERREUR
+    assert [nom for nom, _ in executeur.appels] == ["majorations", "regle_tva"]
+    assert r.reponse == "TVA 5,5 % (RGE-BAIE-02), majoration 15 % (MAJ-CHNT-ACCES-08)."
+    assert r.alertes == []
+
+
+def test_pourcentage_absent_des_resultats_signale_meme_si_un_outil_a_repondu():
+    """Le 10 % inventé est signalé ; le 15 % renvoyé par le graphe ne l'est pas."""
+    chat = _chat(_tour_mixte(), AIMessage(content="TVA 10 %, majoration 15 %."),
+                 AIMessage(content="La TVA est à 10 % et la majoration de 15 %."))
+    r, _ = _repondre(chat)
+    assert r.alertes == ["Chiffre absent des résultats du graphe : 10 %. À vérifier avant de l'utiliser."]
+
+
 def test_erreur_d_outil_renvoyee_au_llm_sans_planter():
     chat = _chat(_appel("fiche_produit", {"ref": "N-EXISTE-PAS"}), AIMessage(content="Introuvable."),
                  AIMessage(content="Produit introuvable."))
@@ -149,7 +183,9 @@ def test_code_de_regle_invente_signale():
     chat = _chat(_appel("regle_tva", {"ref": "X", "contextes": []}),
                  AIMessage(content="5,5 % selon RGE‑BAIE‑02, ou 20 % selon la règle RGE-TVA-01."))
     r, _ = _repondre(chat)
-    assert r.alertes == ["Code de règle absent du référentiel : RGE-TVA-01. Ne pas s'y fier."]
+    assert r.alertes == ["Code de règle absent du référentiel : RGE-TVA-01. Ne pas s'y fier.",
+                         # le 20 % de la règle inventée ne vient d'aucun résultat ; le 5,5 % si
+                         "Chiffre absent des résultats du graphe : 20 %. À vérifier avant de l'utiliser."]
 
 
 def test_pourcentage_sans_resultat_du_graphe_signale():

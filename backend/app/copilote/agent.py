@@ -94,7 +94,8 @@ def _rappel(messages: list[BaseMessage], deja_consulte: bool) -> str | None:
         if not isinstance(m, ToolMessage):
             break
         derniers.append(m)
-    if derniers and all(m.status == "error" for m in derniers):
+    # un seul appel en erreur suffit : un appel réussi dans le même tour ne doit pas le masquer
+    if any(m.status == "error" for m in derniers):
         return RAPPEL_ERREUR
     return None
 
@@ -188,9 +189,49 @@ def verifier(texte: str, appels: list[AppelOutil], executeur) -> list[str]:
         inventes = sorted({c for c in _CODE_REGLE.findall(texte) if c not in connus})
         if inventes:
             alertes.append(f"Code de règle absent du référentiel : {', '.join(inventes)}. Ne pas s'y fier.")
-    if not any(a.resultat for a in appels) and _POURCENTAGE.search(texte):
-        alertes.append("Chiffre donné sans consulter le graphe : à vérifier avant de l'utiliser.")
+    pourcentages = _POURCENTAGE.findall(texte)
+    if not any(a.resultat for a in appels):
+        if pourcentages:
+            alertes.append("Chiffre donné sans consulter le graphe : à vérifier avant de l'utiliser.")
+        return alertes
+    # Un outil a répondu, mais chaque pourcentage du texte doit figurer dans un résultat réussi :
+    # sinon le LLM a pu compléter de mémoire ce qu'un appel en erreur n'a pas fourni.
+    connus_nombres = set()
+    for a in appels:
+        if a.resultat:
+            _nombres(a.resultat, connus_nombres)
+    absents = []
+    for p in pourcentages:
+        affiche = re.sub(r"\s*%", " %", p)
+        if _en_nombre(p.rstrip("% ")) not in connus_nombres and affiche not in absents:
+            absents.append(affiche)
+    if absents:
+        alertes.append(f"Chiffre absent des résultats du graphe : {', '.join(absents)}. "
+                       "À vérifier avant de l'utiliser.")
     return alertes
+
+
+_NOMBRE = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def _en_nombre(texte: str) -> float:
+    return float(texte.strip().replace(",", "."))
+
+
+def _nombres(valeur, vus: set[float]) -> None:
+    """Tous les nombres d'un résultat d'outil, y compris ceux écrits dans un texte (« +15% temps MO »)."""
+    if isinstance(valeur, bool):
+        return
+    if isinstance(valeur, (int, float)):
+        vus.add(float(valeur))
+    elif isinstance(valeur, str):
+        vus.update(_en_nombre(n) for n in _NOMBRE.findall(valeur))
+    elif isinstance(valeur, dict):
+        for v in valeur.values():
+            _nombres(v, vus)
+    elif isinstance(valeur, list):
+        for v in valeur:
+            _nombres(v, vus)
 
 
 def _sources(appels: list[AppelOutil]) -> list[str]:
