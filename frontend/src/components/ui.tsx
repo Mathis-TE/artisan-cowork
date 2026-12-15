@@ -1,0 +1,119 @@
+import type { ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, Info, Link2, OctagonAlert } from 'lucide-react'
+import type { Tone } from '../lib/labels'
+import { formatTva } from '../lib/format'
+
+export function Badge({ tone = 'neutral', plain, children }: { tone?: Tone; plain?: boolean; children: ReactNode }) {
+  const cls = ['badge', tone !== 'neutral' && `badge--${tone}`, plain && 'badge--plain'].filter(Boolean).join(' ')
+  return <span className={cls}>{children}</span>
+}
+
+/** Puce de traçabilité : cite la règle ou la source d'un chiffre. */
+export function Source({ children, rule }: { children: ReactNode; rule?: boolean }) {
+  return (
+    <span className={rule ? 'source source--rule' : 'source'} title="Source">
+      <Link2 aria-hidden />
+      {children}
+    </span>
+  )
+}
+
+export function Tva({ taux }: { taux: number }) {
+  const cls = taux === 5.5 ? 'tva--5' : taux === 10 ? 'tva--10' : 'tva--20'
+  return <span className={`tva ${cls}`}>{formatTva(taux)}</span>
+}
+
+export function Card({
+  title,
+  icon,
+  action,
+  flush,
+  children,
+  className,
+}: {
+  title?: ReactNode
+  icon?: ReactNode
+  action?: ReactNode
+  flush?: boolean
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <section className={['card', className].filter(Boolean).join(' ')}>
+      {title && (
+        <header className="card__header">
+          <h3>
+            {icon}
+            {title}
+          </h3>
+          {action}
+        </header>
+      )}
+      <div className={flush ? 'card__body card__body--flush' : 'card__body'}>{children}</div>
+    </section>
+  )
+}
+
+export function Kpi({ label, value, unit, foot }: { label: string; value: ReactNode; unit?: string; foot?: ReactNode }) {
+  return (
+    <div className="card kpi">
+      <span className="kpi__label">{label}</span>
+      <span className="kpi__value">
+        {value}
+        {unit && <small>{unit}</small>}
+      </span>
+      {foot && <span className="kpi__foot">{foot}</span>}
+    </div>
+  )
+}
+
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow?: string
+  title: string
+  description?: ReactNode
+  actions?: ReactNode
+}) {
+  return (
+    <div className="page-head">
+      <div>
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
+      </div>
+      {actions && <div className="page-head__actions">{actions}</div>}
+    </div>
+  )
+}
+
+const alertIcons = {
+  danger: OctagonAlert,
+  warning: AlertTriangle,
+  info: Info,
+  success: CheckCircle2,
+}
+
+export function Alert({
+  tone,
+  title,
+  children,
+}: {
+  tone: keyof typeof alertIcons
+  title: ReactNode
+  children?: ReactNode
+}) {
+  const Icon = alertIcons[tone]
+  return (
+    <div className={`alert alert--${tone}`} role={tone === 'danger' ? 'alert' : undefined}>
+      <Icon aria-hidden />
+      <div>
+        <strong>{title}</strong>
+        {children && <p>{children}</p>}
+      </div>
+    </div>
+  )
+}

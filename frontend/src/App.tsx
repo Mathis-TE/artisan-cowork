@@ -1,0 +1,25 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { AppLayout } from './components/AppLayout'
+import { Dashboard } from './pages/Dashboard'
+import { PreDevis } from './pages/PreDevis'
+import { Partenariats } from './pages/Partenariats'
+import { Comptabilite } from './pages/Comptabilite'
+import { Alertes } from './pages/Alertes'
+import { Charte } from './pages/Charte'
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="pre-devis" element={<PreDevis />} />
+          <Route path="partenariats" element={<Partenariats />} />
+          <Route path="comptabilite" element={<Comptabilite />} />
+          <Route path="alertes" element={<Alertes />} />
+          <Route path="charte" element={<Charte />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
+}
