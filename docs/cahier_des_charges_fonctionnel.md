@@ -213,9 +213,33 @@ Donner à Bruno une visibilité fiable sur ses flux de trésorerie réels (encai
   - Non-régression sur les 9 règles RGE/TVA (`RGE-FEN-01` à `MAJ-CHNT-CENTRE-09`).
   - Vérification des calculs de marge (référentiel vs `tarifs perso`) et des arrondis HT/TVA/TTC.
   - Vérification du blocage/alerte sur accord expiré (`Millet Portes & Fenêtres`).
+- **Tests end-to-end (E2E) obligatoires** (Playwright recommandé) couvrant les parcours critiques dans un navigateur réel, sur l'application complète lancée via Docker :
+  - *Note de chantier → Pré-devis → Validation par Bruno → Génération du PDF* (dont le contrôle de la ligne `Pose et dépose` et des mentions RGE).
+  - Blocage de l'envoi d'un devis non validé (garde-fou Human-in-the-Loop).
+  - Affichage des alertes CRM (TVA 5,5 % sans attestation, doublons, devis sans réponse) et des alertes d'expiration d'accords fournisseurs.
+  - Import d'une facture fournisseur scannée et de l'export CSV comptable, puis mise à jour du tableau de bord financier.
 - **Preuve & Mesure** :
   - Chronométrage mesurable du parcours complet *Note de chantier → Pré-devis validé* (objectif < 10 min vs 75 min initialement).
   - Chaque réponse du copilote ou ligne de devis doit afficher la **source exacte** (code règle, ligne catalogue, n° facture).
+
+### 5.3 Déploiement & Conteneurisation (Docker)
+- **Conteneurisation complète** : chaque brique (front-end, API back-end, base de données, et le cas échéant la base graphe) dispose de son propre `Dockerfile` ; l'ensemble est orchestré par un fichier `docker-compose.yml`.
+- **Environnements** : un même jeu d'images pour le développement local, la recette et la production, seule la configuration change (variables d'environnement via fichier `.env`, jamais versionné).
+- **Données persistantes** : volumes Docker dédiés pour la base SQL et les fichiers importés (scans, notes, PDF générés).
+- **Secrets** : clés d'API LLM et identifiants de base de données injectés par variables d'environnement / secrets, jamais inscrits dans les images ni dans le dépôt.
+- **Démarrage en une commande** : `docker compose up` doit suffire à lancer l'application complète, données de référence chargées, et la rendre accessible par son URL unique.
+
+### 5.4 Intégration & Déploiement Continus (CI/CD via GitHub Actions)
+- **Hébergement du code** sur GitHub, avec branche `main` protégée : toute modification passe par une Pull Request.
+- **Pipeline d'intégration continue (CI)** déclenché à chaque Pull Request et à chaque push sur `main` :
+  1. Lint et vérification du formatage (front-end et back-end) ;
+  2. Exécution des tests unitaires du moteur de calcul ;
+  3. Build des images Docker ;
+  4. Lancement de l'application via `docker compose` puis exécution des **tests E2E** ;
+  5. Publication des rapports de tests (et captures/vidéos Playwright en cas d'échec) comme artefacts du pipeline.
+- **Règle de fusion** : une Pull Request ne peut être fusionnée que si l'ensemble du pipeline est au vert.
+- **Déploiement continu (CD)** : après fusion sur `main`, les images Docker sont construites, taguées (n° de version / SHA du commit) et publiées sur un registre (ex. GitHub Container Registry), puis déployées automatiquement sur l'environnement cible.
+- **Retour arrière** : possibilité de redéployer rapidement la version précédente à partir de son tag d'image.
 
 ---
 
