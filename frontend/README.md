@@ -33,16 +33,16 @@ src/
   components/            AppLayout, Logo, composants UI (Badge, Source, Tva, Card, Kpi, Alert…)
   pages/                 une page par vue
   data/types.ts          types alignés sur le modèle SQL (futur contrat d'API)
-  data/mock.ts           données de démonstration (ce que l'API ne fournit pas encore)
+  data/demo.ts           données de démonstration (ce que l'API ne fournit pas encore)
   api/                   client de l'API, hook useApi, fusion des alertes
   lib/                   formatage fr-FR, libellés de statuts
 ```
 
 ## Données : API ou démo
 
-Le client de l'API est dans `src/api/` (`client.ts` convertit les montants, renvoyés en texte par l'API, en nombres). Chaque bloc de l'interface affiche un badge **« Base de données »** ou **« Données de démo »**.
+Le client de l'API est dans `src/api/` (`client.ts` convertit les montants, renvoyés en texte par l'API, en nombres). Chaque bloc de l'interface affiche un badge **« Base de données »** (API) ou **« Fichiers sources »** (lu dans `/data` par `scripts/generer_donnees_demo.py`, faute de route API).
 
-| Vient de l'API | Encore en démo (`data/mock.ts`), faute de route backend |
+| Vient de l'API | Lu dans les fichiers sources (`data/demo.json`, généré), faute de route backend |
 | :--- | :--- |
 | Catalogue produits, accords fournisseurs | Historique du suivi des devis, KPI et pipeline |
 | Chiffrage du pré-devis (moteur du backend) | Notes de chantier et extraction |

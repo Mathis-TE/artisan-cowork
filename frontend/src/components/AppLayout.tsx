@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { Logo } from './Logo'
 import { ApiStatus } from './ApiStatus'
-import { AUJOURDHUI } from '../data/mock'
+import { AUJOURDHUI } from '../data/demo'
 import { chargerAlertes } from '../api/alertes'
 import { useApi } from '../api/useApi'
 import { formatDateLongue } from '../lib/format'

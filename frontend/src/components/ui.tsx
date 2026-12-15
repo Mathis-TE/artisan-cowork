@@ -118,14 +118,15 @@ export function Alert({
   )
 }
 
-/** Indique d'où viennent les données d'un bloc : base de données (API) ou démonstration. */
+/** D'où viennent les données d'un bloc : l'API (base de données) ou les fichiers
+ *  bruts de /data, lus par scripts/generer_donnees_demo.py (pas encore d'API). */
 export function Origine({ api }: { api: boolean }) {
   return api ? (
     <Badge tone="success" plain>
       Base de données
     </Badge>
   ) : (
-    <Badge plain>Données de démo</Badge>
+    <Badge plain>Fichiers sources</Badge>
   )
 }
 

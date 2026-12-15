@@ -3,7 +3,7 @@ import { Coffee, OctagonAlert, AlertTriangle, Info } from 'lucide-react'
 import { Badge, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
 import { chargerAlertes } from '../api/alertes'
 import { useApi } from '../api/useApi'
-import { AUJOURDHUI } from '../data/mock'
+import { AUJOURDHUI } from '../data/demo'
 import type { Severite } from '../data/types'
 import { formatDateLongue } from '../lib/format'
 import { severite } from '../lib/labels'
@@ -36,7 +36,7 @@ export function Alertes() {
               <strong>
                 {critiques.length} point{critiques.length > 1 ? 's' : ''} bloquant{critiques.length > 1 ? 's' : ''}
               </strong>{' '}
-              ce matin{critiques.length ? ` : ${critiques.map((a) => a.titre.toLowerCase()).join(' ; ')}` : ''}.{' '}
+              ce matin{critiques.length ? ` : ${critiques.map((a) => a.titre).join(' · ')}` : ''}.{' '}
               <strong>{n('moderee')}</strong> sujets à traiter et <strong>{n('info')}</strong> informations.
             </p>
           ) : (

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { BarChart3, ReceiptText, Table2, Upload } from 'lucide-react'
-import { Badge, Card, Kpi, PageHeader, Source } from '../components/ui'
-import { compta, factures } from '../data/mock'
-import { formatDate, formatEur, formatEurRond } from '../lib/format'
+import { Badge, Card, Kpi, Origine, PageHeader, Source } from '../components/ui'
+import { compta, factures } from '../data/demo'
+import { formatDate, formatEur, formatEurRond, formatNombre } from '../lib/format'
 import { statutPaiement } from '../lib/labels'
 
 const SERIES = [
@@ -159,7 +159,17 @@ export function Comptabilite() {
         )}
       </Card>
 
-      <Card title="Factures fournisseurs scannées" icon={<ReceiptText aria-hidden />} flush>
+      <Card
+        title="Factures fournisseurs scannées"
+        icon={<ReceiptText aria-hidden />}
+        flush
+        action={
+          <div className="row">
+            <Origine api={false} />
+            <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>Transcrites depuis les scans</span>
+          </div>
+        }
+      >
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -170,13 +180,20 @@ export function Comptabilite() {
                 <th className="right">Total HT</th>
                 <th>Mention lue</th>
                 <th>Règlement</th>
-                <th>Scan</th>
+                <th title="Somme des lignes égale au total HT imprimé">Calcul</th>
+                <th className="right" title="Plus grand écart de prix unitaire par rapport aux « tarifs perso » de Bruno">Écart tarif</th>
+                <th>Compta</th>
               </tr>
             </thead>
             <tbody>
               {factures.map((f) => (
                 <tr key={f.numero}>
-                  <td className="mono">{f.numero}</td>
+                  <td>
+                    <span className="mono">{f.numero}</span>
+                    <div style={{ marginTop: 4 }} title={f.scan}>
+                      <Source>{f.scan.replace(/^scan_/, '').replace(/\.jpg$/, '')}</Source>
+                    </div>
+                  </td>
                   <td>
                     <strong>{f.fournisseur}</strong>
                   </td>
@@ -187,7 +204,13 @@ export function Comptabilite() {
                     <Badge tone={statutPaiement[f.statut].tone}>{statutPaiement[f.statut].label}</Badge>
                   </td>
                   <td>
-                    <Source>{f.scan}</Source>
+                    {f.calculJuste ? <Badge tone="success" plain>Juste</Badge> : <Badge tone="danger" plain>Erreur</Badge>}
+                  </td>
+                  <td className="right num">
+                    {f.ecartTarifMaxPct === null ? '—' : `${f.ecartTarifMaxPct > 0 ? '+' : ''}${formatNombre(f.ecartTarifMaxPct)} %`}
+                  </td>
+                  <td>
+                    {f.dansCompta ? <Badge tone="success" plain>Trouvée</Badge> : <Badge tone="warning" plain>Absente</Badge>}
                   </td>
                 </tr>
               ))}

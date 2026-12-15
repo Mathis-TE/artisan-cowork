@@ -1,4 +1,4 @@
-import { alertes as alertesDemo } from '../data/mock'
+import { alertes as alertesDemo } from '../data/demo'
 import type { Alerte } from '../data/types'
 import { api } from './client'
 

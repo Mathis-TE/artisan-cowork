@@ -1,6 +1,7 @@
 # artisan-cowork — Copilote Ateliers Michel
 
-- `frontend/` : application React (voir `frontend/README.md`) — **maquette**, données de démonstration
+- `frontend/` : application React (voir `frontend/README.md`)
+- `scripts/generer_donnees_demo.py` : lit les fichiers bruts de `data/` et produit `frontend/src/data/demo.json` (tout ce que l'API ne fournit pas encore)
 - `backend/` : API FastAPI + SQLite (voir `backend/README.md`)
 - `docs/` : cahier des charges, modélisation, charte graphique
 
@@ -42,6 +43,16 @@ Dans http://localhost:8000/docs, chaque route se teste avec « Try it out », pa
 docker compose down        # arrête les conteneurs (la base SQLite est conservée)
 docker compose down -v     # arrête et efface la base (elle sera rechargée depuis l'Excel au prochain lancement)
 ```
+
+## Données des fichiers sources
+
+Les pages qui n'ont pas encore de route API (suivi des devis, notes, comptabilité, factures, planning) lisent `frontend/src/data/demo.json`. Ce fichier est **généré** à partir de `data/`, sans saisie à la main :
+
+```bash
+python scripts/generer_donnees_demo.py   # à relancer si un fichier de data/ change
+```
+
+Les règles d'interprétation (statut « ok » = signé, dates sans année = 2026…) sont listées en tête du script. Les 6 factures scannées y sont transcrites depuis les images : il n'y a pas encore d'OCR automatique.
 
 ## Lancer sans Docker (développement)
 

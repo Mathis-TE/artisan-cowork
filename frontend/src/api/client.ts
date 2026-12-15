@@ -4,7 +4,7 @@
 // Pydantic sérialise les Decimal en texte ("1470.00") : chaque réponse est
 // convertie ici vers les types du front (src/data/types.ts).
 
-import { AUJOURDHUI } from '../data/mock'
+import { AUJOURDHUI } from '../data/demo'
 import type { Accord, Attestation, Produit, Severite, StatutDevis, TauxTva } from '../data/types'
 
 export class ApiError extends Error {

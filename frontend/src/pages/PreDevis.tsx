@@ -73,7 +73,7 @@ export function PreDevis() {
     try {
       const cree = await api.creerDevis(
         'M. et Mme Gaudin',
-        'Beaucouzé',
+        '', // ville absente de la note : à confirmer par Bruno
         'Baie coulissante alu, fenêtre PVC 2 vantaux, 3 volets roulants motorisés',
         demande,
       )

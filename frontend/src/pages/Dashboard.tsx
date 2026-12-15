@@ -4,17 +4,11 @@ import { Badge, Card, Kpi, Origine, PageHeader, Source, Tva } from '../component
 import { api } from '../api/client'
 import { chargerAlertes } from '../api/alertes'
 import { useApi } from '../api/useApi'
-import { compta, devis as devisDemo, notes, pipeline } from '../data/mock'
+import { devis as devisDemo, kpi, notes, pipeline } from '../data/demo'
 import type { TauxTva } from '../data/types'
 import { formatDate, formatEurRond, formatPct } from '../lib/format'
-import { attestation, severite, statutDevis, statutNote } from '../lib/labels'
+import { severite, statutDevis, statutNote } from '../lib/labels'
 
-const nb = (s: string) => pipeline.find((p) => p.statut === s)?.nombre ?? 0
-const enCours = ['brouillon', 'a_refaire', 'envoye', 'en_attente', 'relance'].reduce((t, s) => t + nb(s), 0)
-const tauxSignature = (nb('signe') / (nb('signe') + nb('perdu') + nb('envoye'))) * 100
-const caSigne = pipeline.find((p) => p.statut === 'signe')!.montantHt
-const encaisse = compta.reduce((s, m) => s + m.encaisse, 0)
-const totalDevis = pipeline.reduce((s, p) => s + p.nombre, 0)
 const notesATraiter = notes.filter((n) => n.statut !== 'valide').length
 
 /** L'API ne renvoie pas le taux d'un devis : on le déduit de TTC / HT (taux le plus proche). */
@@ -59,14 +53,18 @@ export function Dashboard() {
       />
 
       <div className="grid grid--kpi">
-        <Kpi label="Devis en cours" value={enCours} foot={`sur ${totalDevis} devis émis en 2026`} />
+        <Kpi
+          label="Devis en cours"
+          value={kpi.enCours}
+          foot={`sur ${kpi.devis} devis · ${pipeline.find((p) => p.statut === 'non_renseigne')?.nombre ?? 0} sans statut`}
+        />
         <Kpi
           label="Taux de signature"
-          value={Math.round(tauxSignature)}
+          value={Math.round(kpi.tauxSignature)}
           unit="%"
           foot="Signés / (signés + perdus + envoyés)"
         />
-        <Kpi label="CA signé (HT)" value={formatEurRond(caSigne)} foot={`dont ${formatEurRond(encaisse)} encaissés`} />
+        <Kpi label="Montant signé" value={formatEurRond(kpi.caSigne)} foot={`Saisi au suivi · ${formatEurRond(kpi.encaisse)} encaissés en banque`} />
         <Kpi
           label="Notes de chantier"
           value={notes.length}
@@ -74,7 +72,7 @@ export function Dashboard() {
         />
       </div>
 
-      <Card title="Pipeline des devis" icon={<KanbanSquare aria-hidden />} action={<Source>SUIVI DEVIS 2026 normalisé</Source>}>
+      <Card title="Pipeline des devis" icon={<KanbanSquare aria-hidden />} action={<div className="row"><Origine api={false} /><Source>SUIVI DEVIS 2026 · {kpi.doublonsRetires} doublons retirés</Source></div>}>
         <div className="pipeline-bar" aria-hidden>
           {pipeline.map((p) => (
             <span
@@ -100,7 +98,7 @@ export function Dashboard() {
           title="Derniers devis"
           icon={<FileText aria-hidden />}
           flush
-          action={<span className="muted" style={{ fontSize: 'var(--text-xs)' }}>{devisApi.data?.length ?? 0} en base · taux de signature {formatPct(Math.round(tauxSignature))}</span>}
+          action={<span className="muted" style={{ fontSize: 'var(--text-xs)' }}>{devisApi.data?.length ?? 0} en base · taux de signature {formatPct(Math.round(kpi.tauxSignature))}</span>}
         >
           <div className="table-wrap">
             <table className="table">
@@ -111,7 +109,6 @@ export function Dashboard() {
                   <th>Date</th>
                   <th className="right">Montant HT</th>
                   <th>TVA</th>
-                  <th>Attestation</th>
                   <th>Statut</th>
                 </tr>
               </thead>
@@ -120,24 +117,19 @@ export function Dashboard() {
                   <tr key={d.numero}>
                     <td className="mono">
                       {d.numero}
-                      <div style={{ marginTop: 4 }}>
-                        <Origine api={d.api} />
-                      </div>
+                      {d.api && (
+                        <div style={{ marginTop: 4 }}>
+                          <Origine api />
+                        </div>
+                      )}
                     </td>
                     <td>
                       <strong>{d.client}</strong>
                       <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>{d.ville}</div>
                     </td>
-                    <td className="num">{formatDate(d.date)}</td>
+                    <td className="num">{d.date ? formatDate(d.date) : <span className="muted">—</span>}</td>
                     <td className="right num">{formatEurRond(d.montantHt)}</td>
-                    <td>
-                      <Tva taux={d.tva} />
-                    </td>
-                    <td>
-                      <Badge tone={attestation[d.attestation].tone} plain>
-                        {attestation[d.attestation].label}
-                      </Badge>
-                    </td>
+                    <td>{d.tva ? <Tva taux={d.tva} /> : <span className="muted" title="Taux illisible dans le suivi">?</span>}</td>
                     <td>
                       <Badge tone={statutDevis[d.statut].tone}>
                         {statutDevis[d.statut].label}
@@ -187,7 +179,7 @@ export function Dashboard() {
                     <strong>{a.titre}</strong>
                     <span className="muted">
                       {a.module}
-                      {a.api ? ' · base de données' : ' · démo'}
+                      {a.api ? ' · base de données' : ' · fichiers sources'}
                     </span>
                   </span>
                 </li>

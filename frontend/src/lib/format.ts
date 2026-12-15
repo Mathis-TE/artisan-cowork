@@ -1,4 +1,4 @@
-import { AUJOURDHUI } from '../data/mock'
+import { AUJOURDHUI } from '../data/demo'
 
 const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const eurRond = new Intl.NumberFormat('fr-FR', {
