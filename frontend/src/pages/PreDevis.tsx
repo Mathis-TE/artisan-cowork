@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Check,
   ClipboardList,
@@ -6,15 +7,14 @@ import {
   NotebookPen,
   Pencil,
   ScanSearch,
+  ScrollText,
   ShieldCheck,
   Wrench,
 } from 'lucide-react'
-import { Alert, Badge, Card, PageHeader, Source, Tva } from '../components/ui'
-import { produits } from '../data/mock'
-import { calculerLigne, MAJ_ACCES, MAJ_DEPOSE, totaux, type LigneDevis } from '../lib/calculMaquette'
+import { Alert, Badge, Card, EtatChargement, Origine, PageHeader, Source, Tva } from '../components/ui'
+import { api, type DevisEnregistre, type PreDevisDemande } from '../api/client'
+import { useApi } from '../api/useApi'
 import { formatEur, formatNombre } from '../lib/format'
-
-const p = (ref: string) => produits.find((x) => x.ref === ref)!
 
 const NOTE = `visite Gaudin 14/10
 salon : baie 240 alu RAL 7016 (anthracite) remplace ancienne bois, dépose ok
@@ -22,6 +22,16 @@ cuisine fenetre 2v pvc blanc 115x125 env.
 maison 1978 -> tva réduite normalement
 3 VR élec, motorisation somfy demandée
 attention accès jardin étroit, prévoir 2 pers`
+
+/** Ce que le copilote a extrait de la note (l'extraction par IA viendra plus tard). */
+const EXTRAIT: Record<string, string> = {
+  'KL-BAIE-ALU-02': 'baie 240 alu RAL 7016',
+  'PVC-FEN-CONF-04': 'fenetre 2v pvc blanc 115x125',
+  'VR-ELEC-SOMFY-09': '3 VR élec, motorisation somfy',
+}
+
+const MAJ_DEPOSE = 'MAJ-CHNT-DEPOSE-07'
+const MAJ_ACCES = 'MAJ-CHNT-ACCES-08'
 
 const ETAPES = ['Note chargée', 'Extraction', 'Chiffrage', 'Validation Bruno']
 
@@ -35,34 +45,58 @@ export function PreDevis() {
   const [depose, setDepose] = useState(true)
   const [acces, setAcces] = useState(false)
   const [coches, setCoches] = useState<Record<string, boolean>>({})
-  const [valide, setValide] = useState(false)
+  const [devis, setDevis] = useState<DevisEnregistre | null>(null)
+  const [envoi, setEnvoi] = useState(false)
+  const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null)
 
-  const lignes = useMemo(() => {
-    const commun = acces ? [MAJ_ACCES] : []
-    const base: LigneDevis[] = [
-      { produit: p('KL-BAIE-ALU-02'), quantite: 1, designationNote: 'baie 240 alu RAL 7016', majorations: [...(depose ? [MAJ_DEPOSE] : []), ...commun], tva: 5.5, regleTva: 'RGE-BAIE-02' },
-      { produit: p('PVC-FEN-CONF-04'), quantite: 1, designationNote: 'fenetre 2v pvc blanc 115x125', majorations: commun, tva: 5.5, regleTva: 'RGE-FEN-01' },
-      { produit: p('VR-ELEC-SOMFY-09'), quantite: 3, designationNote: '3 VR élec, motorisation somfy', majorations: commun, tva: 5.5, regleTva: 'RGE-VOLET-04' },
-    ]
-    return base.map(calculerLigne)
-  }, [depose, acces])
+  const demande: PreDevisDemande = {
+    lignes: [
+      { ref_produit: 'KL-BAIE-ALU-02', quantite: 1, majorations: depose ? [MAJ_DEPOSE] : [] },
+      { ref_produit: 'PVC-FEN-CONF-04', quantite: 1 },
+      { ref_produit: 'VR-ELEC-SOMFY-09', quantite: 3 },
+    ],
+    majorations_chantier: acces ? [MAJ_ACCES] : [],
+    logement_plus_2ans: true,
+    local_pro: false,
+  }
 
-  const t = totaux(lignes)
+  const calcul = useApi(() => api.calculerPreDevis(demande), [depose, acces])
+  const t = calcul.data
+
   const toutCoche = controles.every((c) => coches[c.id])
+  const valide = devis?.valide ?? false
   const etape = valide ? 4 : 3
+
+  async function valider() {
+    setEnvoi(true)
+    setErreurEnvoi(null)
+    try {
+      const cree = await api.creerDevis(
+        'M. et Mme Gaudin',
+        'Beaucouzé',
+        'Baie coulissante alu, fenêtre PVC 2 vantaux, 3 volets roulants motorisés',
+        demande,
+      )
+      setDevis(await api.validerDevis(cree.numero))
+    } catch (e) {
+      setErreurEnvoi((e as Error).message)
+    } finally {
+      setEnvoi(false)
+    }
+  }
 
   return (
     <>
       <PageHeader
-        eyebrow="Pré-devis · D2026-104"
+        eyebrow={devis ? `Devis · ${devis.numero}` : 'Pré-devis · note_01'}
         title="M. et Mme Gaudin"
-        description="Généré depuis note_01.txt. Chaque montant cite sa règle ou sa source : rien ne part chez le client sans votre validation."
+        description="Chiffré par le moteur du backend à partir de note_01.txt. Chaque montant cite sa règle ou sa source : rien ne part chez le client sans votre validation."
         actions={
           <>
-            <button className="btn btn--secondary">
+            <button className="btn btn--secondary" disabled={valide}>
               <Pencil aria-hidden /> Modifier
             </button>
-            <button className="btn btn--primary" disabled={!valide}>
+            <button className="btn btn--primary" disabled title="Bientôt disponible : la génération du PDF n'existe pas encore dans le backend">
               <FileDown aria-hidden /> Télécharger le PDF
             </button>
           </>
@@ -84,14 +118,12 @@ export function PreDevis() {
             <pre className="note-paper">{NOTE}</pre>
           </Card>
 
-          <Card title="Ce que le copilote a compris" icon={<ScanSearch aria-hidden />} flush>
+          <Card title="Ce que le copilote a compris" icon={<ScanSearch aria-hidden />} flush action={<Origine api={false} />}>
             <dl className="facts">
               <dt>Client</dt>
               <dd>M. et Mme Gaudin</dd>
               <dt>Bien</dt>
-              <dd>
-                Maison 1978 · logement &gt; 2 ans
-              </dd>
+              <dd>Maison 1978 · logement &gt; 2 ans</dd>
               <dt>Ville</dt>
               <dd>
                 <Badge tone="warning" plain>À confirmer</Badge>
@@ -110,120 +142,150 @@ export function PreDevis() {
         </div>
 
         <div className="stack">
-          <Card title="Chiffrage proposé" icon={<ClipboardList aria-hidden />} flush>
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Qté</th>
-                    <th>Désignation</th>
-                    <th className="right">PU HT</th>
-                    <th className="right">Total HT</th>
-                    <th>TVA</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lignes.map((l) => (
-                    <tr key={l.produit.ref}>
-                      <td className="num">{l.quantite}</td>
-                      <td>
-                        <strong>{l.produit.designation}</strong>
-                        <div className="row" style={{ marginTop: 4 }}>
-                          <Source>{l.produit.ref}</Source>
-                          <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                            achat {formatEur(l.produit.prixAchatHt)} × coef {formatNombre(l.produit.coefMarge)}
-                          </span>
-                        </div>
-                        <div className="muted" style={{ fontSize: 'var(--text-xs)', marginTop: 2 }}>
-                          Note : « {l.designationNote} »
-                        </div>
-                      </td>
-                      <td className="right num">{formatEur(l.puVenteHt)}</td>
-                      <td className="right num">{formatEur(l.totalFournitureHt)}</td>
-                      <td>
-                        <div className="stack" style={{ gap: 4 }}>
-                          <Tva taux={l.tva} />
-                          <Source rule>{l.regleTva}</Source>
-                        </div>
-                      </td>
+          <Card
+            title="Chiffrage proposé"
+            icon={<ClipboardList aria-hidden />}
+            flush
+            action={
+              <div className="row">
+                <Origine api />
+                <Source>POST /api/pre-devis/calculer</Source>
+              </div>
+            }
+          >
+            <EtatChargement chargement={calcul.chargement && !t} erreur={calcul.erreur} recharger={calcul.recharger} />
+            {t && (
+              <div className="table-wrap" style={{ opacity: calcul.chargement ? 0.5 : 1, transition: 'opacity 150ms' }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Qté</th>
+                      <th>Désignation</th>
+                      <th className="right">PU HT</th>
+                      <th className="right">Total HT</th>
+                      <th>TVA</th>
                     </tr>
-                  ))}
-                  <tr className="row-pose">
-                    <td className="num">1</td>
-                    <td>
-                      <strong>Pose et dépose</strong>
-                      <div className="muted" style={{ fontSize: 'var(--text-xs)', marginTop: 2 }}>
-                        {formatNombre(t.heures)} h × 55,00 € (base{' '}
-                        {formatNombre(lignes.reduce((s, l) => s + l.heuresBase, 0))} h + majorations)
-                      </div>
-                    </td>
-                    <td className="right num">—</td>
-                    <td className="right num">{formatEur(t.poseHt)}</td>
-                    <td>
-                      <Tva taux={5.5} />
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {t.lignes.map((l) => (
+                      <tr key={l.ref}>
+                        <td className="num">{l.quantite}</td>
+                        <td>
+                          <strong>{l.designation}</strong>
+                          <div className="row" style={{ marginTop: 4 }}>
+                            <Source>{l.ref}</Source>
+                            <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>{l.source}</span>
+                          </div>
+                          {EXTRAIT[l.ref] && (
+                            <div className="muted" style={{ fontSize: 'var(--text-xs)', marginTop: 2 }}>
+                              Note : « {EXTRAIT[l.ref]} »
+                            </div>
+                          )}
+                        </td>
+                        <td className="right num">{formatEur(l.puVenteHt)}</td>
+                        <td className="right num">{formatEur(l.totalFournitureHt)}</td>
+                        <td>
+                          <div className="stack" style={{ gap: 4 }} title={l.explicationTva}>
+                            <Tva taux={l.tva} />
+                            <Source rule>{l.regleTva}</Source>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="row-pose">
+                      <td className="num">1</td>
+                      <td>
+                        <strong>Pose et dépose</strong>
+                        <div className="muted" style={{ fontSize: 'var(--text-xs)', marginTop: 2 }}>
+                          {formatNombre(t.heures)} h de pose, majorations comprises
+                        </div>
+                      </td>
+                      <td className="right num">—</td>
+                      <td className="right num">{formatEur(t.poseHt)}</td>
+                      <td />
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
 
           <div className="grid grid--1-1">
             <Card title="Majorations de pose" icon={<Wrench aria-hidden />}>
               <div className="stack">
                 <label className="check">
-                  <input type="checkbox" checked={depose} onChange={(e) => setDepose(e.target.checked)} />
+                  <input type="checkbox" checked={depose} disabled={!!devis} onChange={(e) => setDepose(e.target.checked)} />
                   <span>
                     Dépose totale ancien dormant bois (baie) <strong>+25 %</strong>
                     <br />
-                    <Source rule>{MAJ_DEPOSE.code}</Source>
+                    <Source rule>{MAJ_DEPOSE}</Source>
                   </span>
                 </label>
                 <label className="check">
-                  <input type="checkbox" checked={acces} onChange={(e) => setAcces(e.target.checked)} />
+                  <input type="checkbox" checked={acces} disabled={!!devis} onChange={(e) => setAcces(e.target.checked)} />
                   <span>
                     Accès jardin étroit, manutention à 2 <strong>+15 %</strong>
                     <br />
-                    <Source rule>{MAJ_ACCES.code}</Source> <Badge tone="warning" plain>Suggestion</Badge>
+                    <Source rule>{MAJ_ACCES}</Source> <Badge tone="warning" plain>Suggestion</Badge>
                   </span>
                 </label>
               </div>
             </Card>
 
             <Card title="Totaux" className="totals">
-              <dl className="sum">
-                <dt>Fournitures HT</dt>
-                <dd className="num">{formatEur(t.fournitureHt)}</dd>
-                <dt>Pose et dépose HT</dt>
-                <dd className="num">{formatEur(t.poseHt)}</dd>
-                <dt>Total HT</dt>
-                <dd className="num">{formatEur(t.totalHt)}</dd>
-                {t.tva.map((v) => (
-                  <Fragment key={v.taux}>
-                    <dt>TVA {formatNombre(v.taux)} %</dt>
-                    <dd className="num">{formatEur(v.montant)}</dd>
-                  </Fragment>
-                ))}
-                <dt className="sum__total">Total TTC</dt>
-                <dd className="sum__total num">{formatEur(t.totalTtc)}</dd>
-              </dl>
+              {t ? (
+                <dl className="sum">
+                  <dt>Fournitures HT</dt>
+                  <dd className="num">{formatEur(t.fournitureHt)}</dd>
+                  <dt>Pose et dépose HT</dt>
+                  <dd className="num">{formatEur(t.poseHt)}</dd>
+                  <dt>Total HT</dt>
+                  <dd className="num">{formatEur(t.totalHt)}</dd>
+                  {t.tva.map((v) => (
+                    <Fragment key={v.taux}>
+                      <dt>TVA {formatNombre(v.taux)} %</dt>
+                      <dd className="num">{formatEur(v.montant)}</dd>
+                    </Fragment>
+                  ))}
+                  <dt className="sum__total">Total TTC</dt>
+                  <dd className="sum__total num">{formatEur(t.totalTtc)}</dd>
+                </dl>
+              ) : (
+                <div className="empty">—</div>
+              )}
             </Card>
           </div>
 
-          <Alert tone="info" title="Accord K-Line actif, remise de 8 % sur le prix d'achat">
-            Le prix de vente reste calculé sur le tarif brut : la remise améliore votre marge. Attention, l'accord expire le
-            31/12/2026.
-          </Alert>
+          {t?.alertes.map((a) => (
+            <Alert key={a} tone="warning" title="Accord fournisseur">
+              {a}
+            </Alert>
+          ))}
+
+          {t && t.mentions.length > 0 && (
+            <Card title="Mentions obligatoires du devis" icon={<ScrollText aria-hidden />}>
+              <ul className="mentions">
+                {t.mentions.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           <section className={valide ? 'card guard guard--ok' : 'card guard'}>
             <div className="guard__head">
               <ShieldCheck aria-hidden />
               <div>
-                <h3>{valide ? 'Pré-devis validé par Bruno' : 'Validation humaine obligatoire'}</h3>
+                <h3>{valide ? `Devis ${devis!.numero} validé par Bruno` : 'Validation humaine obligatoire'}</h3>
                 <p className="muted">
-                  {valide
-                    ? 'Le devis D2026-104 passe au statut « Brouillon » et le PDF est prêt.'
-                    : 'Cochez chaque contrôle pour débloquer la génération du PDF.'}
+                  {valide ? (
+                    <>
+                      Enregistré en base au statut « Brouillon », validé ({formatEur(devis!.totalTtc)} TTC). Il apparaît dans le{' '}
+                      <Link to="/">tableau de bord</Link>.
+                    </>
+                  ) : (
+                    'Cochez chaque contrôle pour enregistrer et valider le devis.'
+                  )}
                 </p>
               </div>
             </div>
@@ -239,8 +301,9 @@ export function PreDevis() {
                     {c.label}
                   </label>
                 ))}
-                <button className="btn btn--primary" disabled={!toutCoche} onClick={() => setValide(true)}>
-                  <Check aria-hidden /> Valider et générer le PDF
+                {erreurEnvoi && <Alert tone="danger" title="Enregistrement impossible">{erreurEnvoi}</Alert>}
+                <button className="btn btn--primary" disabled={!toutCoche || !t || envoi} onClick={valider}>
+                  <Check aria-hidden /> {envoi ? 'Enregistrement…' : 'Valider et enregistrer le devis'}
                 </button>
               </div>
             )}

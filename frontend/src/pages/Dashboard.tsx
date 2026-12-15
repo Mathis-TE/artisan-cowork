@@ -1,7 +1,11 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, BellRing, FileText, KanbanSquare, Mic, NotebookPen, Plus } from 'lucide-react'
-import { Badge, Card, Kpi, PageHeader, Source, Tva } from '../components/ui'
-import { alertes, compta, devis, notes, pipeline } from '../data/mock'
+import { Badge, Card, Kpi, Origine, PageHeader, Source, Tva } from '../components/ui'
+import { api } from '../api/client'
+import { chargerAlertes } from '../api/alertes'
+import { useApi } from '../api/useApi'
+import { compta, devis as devisDemo, notes, pipeline } from '../data/mock'
+import type { TauxTva } from '../data/types'
 import { formatDate, formatEurRond, formatPct } from '../lib/format'
 import { attestation, severite, statutDevis, statutNote } from '../lib/labels'
 
@@ -13,8 +17,28 @@ const encaisse = compta.reduce((s, m) => s + m.encaisse, 0)
 const totalDevis = pipeline.reduce((s, p) => s + p.nombre, 0)
 const notesATraiter = notes.filter((n) => n.statut !== 'valide').length
 
+/** L'API ne renvoie pas le taux d'un devis : on le déduit de TTC / HT (taux le plus proche). */
+function tauxEffectif(ht: number, ttc: number): TauxTva {
+  const r = ht ? (ttc / ht - 1) * 100 : 20
+  return ([5.5, 10, 20] as TauxTva[]).reduce((a, b) => (Math.abs(b - r) < Math.abs(a - r) ? b : a))
+}
+
 export function Dashboard() {
-  const critiques = alertes.filter((a) => a.severite !== 'info').slice(0, 4)
+  const alertesApi = useApi(chargerAlertes)
+  const devisApi = useApi(api.devis)
+  const alertes = alertesApi.data ?? []
+  const prioritaires = alertes.filter((a) => a.severite !== 'info').slice(0, 4)
+
+  // Devis enregistrés en base (créés depuis le pré-devis) puis historique de démo.
+  const lignesDevis = [
+    ...(devisApi.data ?? []).map((d) => ({
+      ...d,
+      montantHt: d.totalHt,
+      tva: tauxEffectif(d.totalHt, d.totalTtc),
+      api: true,
+    })),
+    ...devisDemo.map((d) => ({ ...d, api: false })),
+  ]
 
   return (
     <>
@@ -24,7 +48,7 @@ export function Dashboard() {
         description={
           <>
             {notesATraiter} notes de chantier attendent votre regard et{' '}
-            {alertes.filter((a) => a.severite === 'critique').length} alertes sont critiques.
+            {alertesApi.data ? alertes.filter((a) => a.severite === 'critique').length : '…'} alertes sont critiques.
           </>
         }
         actions={
@@ -76,7 +100,7 @@ export function Dashboard() {
           title="Derniers devis"
           icon={<FileText aria-hidden />}
           flush
-          action={<span className="muted" style={{ fontSize: 'var(--text-xs)' }}>Taux de signature {formatPct(Math.round(tauxSignature))}</span>}
+          action={<span className="muted" style={{ fontSize: 'var(--text-xs)' }}>{devisApi.data?.length ?? 0} en base · taux de signature {formatPct(Math.round(tauxSignature))}</span>}
         >
           <div className="table-wrap">
             <table className="table">
@@ -92,9 +116,14 @@ export function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {devis.slice(0, 8).map((d) => (
+                {lignesDevis.slice(0, 8).map((d) => (
                   <tr key={d.numero}>
-                    <td className="mono">{d.numero}</td>
+                    <td className="mono">
+                      {d.numero}
+                      <div style={{ marginTop: 4 }}>
+                        <Origine api={d.api} />
+                      </div>
+                    </td>
                     <td>
                       <strong>{d.client}</strong>
                       <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>{d.ville}</div>
@@ -151,12 +180,15 @@ export function Dashboard() {
             }
           >
             <ul className="list">
-              {critiques.map((a) => (
+              {prioritaires.map((a) => (
                 <li key={a.id} className="list__item">
                   <span className={`dot dot--${severite[a.severite].tone}`} aria-label={severite[a.severite].label} />
                   <span className="list__main">
                     <strong>{a.titre}</strong>
-                    <span className="muted">{a.module}</span>
+                    <span className="muted">
+                      {a.module}
+                      {a.api ? ' · base de données' : ' · démo'}
+                    </span>
                   </span>
                 </li>
               ))}

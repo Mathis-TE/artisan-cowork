@@ -117,3 +117,41 @@ export function Alert({
     </div>
   )
 }
+
+/** Indique d'où viennent les données d'un bloc : base de données (API) ou démonstration. */
+export function Origine({ api }: { api: boolean }) {
+  return api ? (
+    <Badge tone="success" plain>
+      Base de données
+    </Badge>
+  ) : (
+    <Badge plain>Données de démo</Badge>
+  )
+}
+
+/** États de chargement et d'erreur d'un appel à l'API. */
+export function EtatChargement({
+  chargement,
+  erreur,
+  recharger,
+}: {
+  chargement: boolean
+  erreur: string | null
+  recharger?: () => void
+}) {
+  if (erreur)
+    return (
+      <div style={{ padding: 'var(--space-5)' }}>
+        <Alert tone="danger" title="L'API ne répond pas">
+          {erreur}. Vérifiez que le backend est lancé (docker compose ps).{' '}
+          {recharger && (
+            <button className="btn btn--secondary btn--sm" onClick={recharger}>
+              Réessayer
+            </button>
+          )}
+        </Alert>
+      </div>
+    )
+  if (chargement) return <div className="empty">Chargement…</div>
+  return null
+}

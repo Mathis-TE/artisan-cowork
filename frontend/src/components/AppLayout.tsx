@@ -10,20 +10,23 @@ import {
 } from 'lucide-react'
 import { Logo } from './Logo'
 import { ApiStatus } from './ApiStatus'
-import { alertes, AUJOURDHUI } from '../data/mock'
+import { AUJOURDHUI } from '../data/mock'
+import { chargerAlertes } from '../api/alertes'
+import { useApi } from '../api/useApi'
 import { formatDateLongue } from '../lib/format'
-
-const critiques = alertes.filter((a) => a.severite === 'critique').length
 
 const liens = [
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
   { to: '/pre-devis', label: 'Pré-devis', icon: FileSignature },
   { to: '/partenariats', label: 'Référentiel & partenaires', icon: Handshake },
   { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
-  { to: '/alertes', label: 'Alertes & brief', icon: Bell, count: critiques },
+  { to: '/alertes', label: 'Alertes & brief', icon: Bell, critiques: true },
 ]
 
 export function AppLayout() {
+  const { data: alertes } = useApi(chargerAlertes)
+  const critiques = alertes?.filter((a) => a.severite === 'critique').length ?? 0
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -37,13 +40,16 @@ export function AppLayout() {
 
         <nav className="nav" aria-label="Navigation principale">
           <span className="nav__label">Pilotage</span>
-          {liens.map(({ to, label, icon: Icon, end, count }) => (
+          {liens.map(({ to, label, icon: Icon, end, critiques: avecCompteur }) => {
+            const count = avecCompteur ? critiques : 0
+            return (
             <NavLink key={to} to={to} end={end}>
               <Icon aria-hidden />
               <span>{label}</span>
               {count ? <span className="nav__count" aria-label={`${count} alertes critiques`}>{count}</span> : null}
             </NavLink>
-          ))}
+            )
+          })}
           <span className="nav__label">Projet</span>
           <NavLink to="/charte">
             <Palette aria-hidden />

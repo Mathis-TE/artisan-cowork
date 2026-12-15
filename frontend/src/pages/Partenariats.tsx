@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Boxes, Handshake } from 'lucide-react'
-import { Badge, Card, Kpi, PageHeader, Source } from '../components/ui'
-import { accords, produits } from '../data/mock'
+import { Badge, Card, EtatChargement, Kpi, Origine, PageHeader, Source } from '../components/ui'
+import { api } from '../api/client'
+import { useApi } from '../api/useApi'
 import type { Accord } from '../data/types'
 import { formatDate, formatEur, formatNombre, joursAvant } from '../lib/format'
 import type { Tone } from '../lib/labels'
@@ -17,12 +18,24 @@ function etatAccord(a: Accord): { label: string; tone: Tone; jours: number | nul
   return { label: 'Actif', tone: 'success', jours: j }
 }
 
-const categories = ['Toutes', ...new Set(produits.map((p) => p.categorie))]
-
 export function Partenariats() {
   const [cat, setCat] = useState('Toutes')
-  const liste = cat === 'Toutes' ? produits : produits.filter((p) => p.categorie === cat)
-  const actifs = accords.filter((a) => a.actif).length
+  const produits = useApi(api.produits)
+  const accords = useApi(api.accords)
+
+  const listeProduits = produits.data ?? []
+  const listeAccords = accords.data ?? []
+  const categories = ['Toutes', ...new Set(listeProduits.map((p) => p.categorie))]
+  const liste = cat === 'Toutes' ? listeProduits : listeProduits.filter((p) => p.categorie === cat)
+
+  const actifs = listeAccords.filter((a) => a.actif)
+  const remiseMoyenne = actifs.length ? actifs.reduce((s, a) => s + a.remisePct, 0) / actifs.length : 0
+  const echeances = actifs
+    .filter((a) => a.dateFin && joursAvant(a.dateFin) >= 0)
+    .map((a) => ({ a, j: joursAvant(a.dateFin!) }))
+    .sort((x, y) => x.j - y.j)
+  const prochaine = echeances[0]
+  const memeEcheance = prochaine ? echeances.filter((e) => e.a.dateFin === prochaine.a.dateFin).length : 0
 
   return (
     <>
@@ -33,54 +46,72 @@ export function Partenariats() {
       />
 
       <div className="grid grid--kpi">
-        <Kpi label="Accords actifs" value={actifs} foot={`sur ${accords.length} fournisseurs suivis`} />
-        <Kpi label="Remise moyenne" value={formatNombre(6.25)} unit="%" foot="Accords actifs uniquement" />
-        <Kpi label="Prochaine échéance" value="16" unit="jours" foot="31/12/2026 · 4 accords" />
-        <Kpi label="Produits au catalogue" value={produits.length} foot="Grille_Tarifs_Fournisseurs" />
+        <Kpi label="Accords actifs" value={accords.data ? actifs.length : '—'} foot={`sur ${listeAccords.length} fournisseurs suivis`} />
+        <Kpi label="Remise moyenne" value={accords.data ? formatNombre(remiseMoyenne) : '—'} unit="%" foot="Accords actifs uniquement" />
+        <Kpi
+          label="Prochaine échéance"
+          value={prochaine ? prochaine.j : '—'}
+          unit={prochaine ? 'jours' : undefined}
+          foot={prochaine ? `${formatDate(prochaine.a.dateFin!)} · ${memeEcheance} accord${memeEcheance > 1 ? 's' : ''}` : 'Aucune'}
+        />
+        <Kpi label="Produits au catalogue" value={produits.data ? listeProduits.length : '—'} foot="Grille_Tarifs_Fournisseurs" />
       </div>
 
-      <Card title="Accords fournisseurs" icon={<Handshake aria-hidden />} flush action={<Source>Accords_Fournisseurs</Source>}>
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Fournisseur</th>
-                <th className="right">Remise</th>
-                <th>Fin d'accord</th>
-                <th>Échéance</th>
-                <th className="right">Produits</th>
-                <th>Remarque</th>
-              </tr>
-            </thead>
-            <tbody>
-              {accords.map((a) => {
-                const e = etatAccord(a)
-                const pct = e.jours === null ? 0 : Math.max(0, Math.min(100, 100 - (e.jours / 365) * 100))
-                return (
-                  <tr key={a.fournisseur}>
-                    <td>
-                      <strong>{a.fournisseur}</strong>
-                    </td>
-                    <td className="right num">{a.remisePct ? `${a.remisePct} %` : '—'}</td>
-                    <td className="num">{a.dateFin ? formatDate(a.dateFin) : '—'}</td>
-                    <td style={{ minWidth: 200 }}>
-                      <div className="stack" style={{ gap: 6 }}>
-                        <Badge tone={e.tone}>{e.label}</Badge>
-                        {e.jours !== null && e.jours >= 0 && (
-                          <div className="bar" aria-hidden>
-                            <span style={{ width: `${pct}%`, background: `var(--color-${e.tone === 'neutral' ? 'brand-accent' : e.tone})` }} />
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="right num">{a.produits}</td>
-                    <td className="muted">{a.note ?? ''}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+      <Card
+        title="Accords fournisseurs"
+        icon={<Handshake aria-hidden />}
+        flush
+        action={
+          <div className="row">
+            <Origine api />
+            <Source>GET /api/accords</Source>
+          </div>
+        }
+      >
+        <EtatChargement {...accords} />
+        {accords.data && (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Fournisseur</th>
+                  <th className="right">Remise</th>
+                  <th>Fin d'accord</th>
+                  <th>Échéance</th>
+                  <th className="right">Produits</th>
+                  <th>Remarque</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listeAccords.map((a) => {
+                  const e = etatAccord(a)
+                  const pct = e.jours === null ? 0 : Math.max(0, Math.min(100, 100 - (e.jours / 365) * 100))
+                  return (
+                    <tr key={a.fournisseur}>
+                      <td>
+                        <strong>{a.fournisseur}</strong>
+                      </td>
+                      <td className="right num">{a.remisePct ? `${formatNombre(a.remisePct)} %` : '—'}</td>
+                      <td className="num">{a.dateFin ? formatDate(a.dateFin) : '—'}</td>
+                      <td style={{ minWidth: 200 }}>
+                        <div className="stack" style={{ gap: 6 }}>
+                          <Badge tone={e.tone}>{e.label}</Badge>
+                          {e.jours !== null && e.jours >= 0 && (
+                            <div className="bar" aria-hidden>
+                              <span style={{ width: `${pct}%`, background: `var(--color-${e.tone === 'neutral' ? 'brand-accent' : e.tone})` }} />
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="right num">{a.produits}</td>
+                      <td className="muted">{a.note ?? ''}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       <Card
@@ -97,45 +128,48 @@ export function Partenariats() {
           </div>
         }
       >
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Référence</th>
-                <th>Désignation</th>
-                <th>Fournisseur</th>
-                <th className="right">Achat HT</th>
-                <th className="right">Coef.</th>
-                <th className="right">Vente HT</th>
-                <th className="right">Pose</th>
-                <th className="right">Uw / ΔR</th>
-              </tr>
-            </thead>
-            <tbody>
-              {liste.map((p) => (
-                <tr key={p.ref}>
-                  <td className="mono">{p.ref}</td>
-                  <td>
-                    <strong>{p.designation}</strong>
-                    <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                      {p.dimensions} cm · {p.source}
-                    </div>
-                  </td>
-                  <td>{p.fournisseur}</td>
-                  <td className="right num">{formatEur(p.prixAchatHt)}</td>
-                  <td className="right num">{formatNombre(p.coefMarge)}</td>
-                  <td className="right num">
-                    <strong>{formatEur(p.prixAchatHt * p.coefMarge)}</strong>
-                  </td>
-                  <td className="right num">
-                    {formatNombre(p.tempsPoseH)} h · {p.tauxHorairePose} €
-                  </td>
-                  <td className="right num">{p.uw === null ? '—' : formatNombre(p.uw)}</td>
+        <EtatChargement {...produits} />
+        {produits.data && (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Référence</th>
+                  <th>Désignation</th>
+                  <th>Fournisseur</th>
+                  <th className="right">Achat HT</th>
+                  <th className="right">Coef.</th>
+                  <th className="right">Vente HT</th>
+                  <th className="right">Pose</th>
+                  <th className="right">Uw / ΔR</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {liste.map((p) => (
+                  <tr key={p.ref}>
+                    <td className="mono">{p.ref}</td>
+                    <td>
+                      <strong>{p.designation}</strong>
+                      <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
+                        {p.dimensions} cm · {p.source}
+                      </div>
+                    </td>
+                    <td>{p.fournisseur}</td>
+                    <td className="right num">{formatEur(p.prixAchatHt)}</td>
+                    <td className="right num">{formatNombre(p.coefMarge)}</td>
+                    <td className="right num">
+                      <strong>{formatEur(p.prixAchatHt * p.coefMarge)}</strong>
+                    </td>
+                    <td className="right num">
+                      {formatNombre(p.tempsPoseH)} h · {formatNombre(p.tauxHorairePose)} €
+                    </td>
+                    <td className="right num">{p.uw === null ? '—' : formatNombre(p.uw)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
     </>
   )

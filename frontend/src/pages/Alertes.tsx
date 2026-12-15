@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Coffee, OctagonAlert, AlertTriangle, Info } from 'lucide-react'
-import { Badge, PageHeader, Source } from '../components/ui'
-import { alertes, AUJOURDHUI } from '../data/mock'
+import { Badge, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
+import { chargerAlertes } from '../api/alertes'
+import { useApi } from '../api/useApi'
+import { AUJOURDHUI } from '../data/mock'
 import type { Severite } from '../data/types'
 import { formatDateLongue } from '../lib/format'
 import { severite } from '../lib/labels'
@@ -11,8 +13,11 @@ const filtres: (Severite | 'toutes')[] = ['toutes', 'critique', 'moderee', 'info
 
 export function Alertes() {
   const [filtre, setFiltre] = useState<Severite | 'toutes'>('toutes')
+  const { data, chargement, erreur, recharger } = useApi(chargerAlertes)
+  const alertes = data ?? []
   const liste = filtre === 'toutes' ? alertes : alertes.filter((a) => a.severite === filtre)
   const n = (s: Severite) => alertes.filter((a) => a.severite === s).length
+  const critiques = alertes.filter((a) => a.severite === 'critique')
 
   return (
     <>
@@ -26,42 +31,55 @@ export function Alertes() {
         <Coffee aria-hidden />
         <div>
           <span className="eyebrow">Brief du {formatDateLongue(AUJOURDHUI)}</span>
-          <p>
-            <strong>{n('critique')} points bloquants</strong> ce matin : deux devis à 5,5 % sans attestation et l'accord Millet
-            expiré. Les 4 accords K-Line, Deceuninck, Bubendorff et Somfy tombent dans <strong>16 jours</strong>. Une note vocale de M.
-            Rouxel attend son analyse.
-          </p>
+          {data ? (
+            <p>
+              <strong>
+                {critiques.length} point{critiques.length > 1 ? 's' : ''} bloquant{critiques.length > 1 ? 's' : ''}
+              </strong>{' '}
+              ce matin{critiques.length ? ` : ${critiques.map((a) => a.titre.toLowerCase()).join(' ; ')}` : ''}.{' '}
+              <strong>{n('moderee')}</strong> sujets à traiter et <strong>{n('info')}</strong> informations.
+            </p>
+          ) : (
+            <p>Préparation du brief…</p>
+          )}
         </div>
       </section>
 
-      <div className="tabs" role="tablist" aria-label="Gravité">
-        {filtres.map((f) => (
-          <button key={f} role="tab" aria-selected={filtre === f} className={filtre === f ? 'tab active' : 'tab'} onClick={() => setFiltre(f)}>
-            {f === 'toutes' ? `Toutes (${alertes.length})` : `${severite[f].label} (${n(f)})`}
-          </button>
-        ))}
-      </div>
+      <EtatChargement chargement={chargement} erreur={erreur} recharger={recharger} />
 
-      <div className="stack">
-        {liste.map((a) => {
-          const Icon = icones[a.severite]
-          return (
-            <article key={a.id} className={`card alert-card alert-card--${severite[a.severite].tone}`}>
-              <Icon aria-hidden />
-              <div className="alert-card__main">
-                <div className="row">
-                  <h3>{a.titre}</h3>
-                  <Badge tone={severite[a.severite].tone}>{severite[a.severite].label}</Badge>
-                  <Badge plain>{a.module}</Badge>
-                </div>
-                <p className="muted">{a.detail}</p>
-                <Source rule>{a.source}</Source>
-              </div>
-              <button className="btn btn--secondary btn--sm">{a.action}</button>
-            </article>
-          )
-        })}
-      </div>
+      {data && (
+        <>
+          <div className="tabs" role="tablist" aria-label="Gravité">
+            {filtres.map((f) => (
+              <button key={f} role="tab" aria-selected={filtre === f} className={filtre === f ? 'tab active' : 'tab'} onClick={() => setFiltre(f)}>
+                {f === 'toutes' ? `Toutes (${alertes.length})` : `${severite[f].label} (${n(f)})`}
+              </button>
+            ))}
+          </div>
+
+          <div className="stack">
+            {liste.map((a) => {
+              const Icon = icones[a.severite]
+              return (
+                <article key={a.id} className={`card alert-card alert-card--${severite[a.severite].tone}`}>
+                  <Icon aria-hidden />
+                  <div className="alert-card__main">
+                    <div className="row">
+                      <h3>{a.titre}</h3>
+                      <Badge tone={severite[a.severite].tone}>{severite[a.severite].label}</Badge>
+                      <Badge plain>{a.module}</Badge>
+                      <Origine api={a.api} />
+                    </div>
+                    <p className="muted">{a.detail}</p>
+                    <Source rule>{a.source}</Source>
+                  </div>
+                  <button className="btn btn--secondary btn--sm">{a.action}</button>
+                </article>
+              )
+            })}
+          </div>
+        </>
+      )}
     </>
   )
 }

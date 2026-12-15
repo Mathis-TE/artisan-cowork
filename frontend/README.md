@@ -33,10 +33,21 @@ src/
   components/            AppLayout, Logo, composants UI (Badge, Source, Tva, Card, Kpi, Alert…)
   pages/                 une page par vue
   data/types.ts          types alignés sur le modèle SQL (futur contrat d'API)
-  data/mock.ts           données de démonstration tirées de /data et /sujet
-  lib/                   formatage fr-FR, libellés de statuts, calcul de maquette
+  data/mock.ts           données de démonstration (ce que l'API ne fournit pas encore)
+  api/                   client de l'API, hook useApi, fusion des alertes
+  lib/                   formatage fr-FR, libellés de statuts
 ```
 
-Les données sont des **maquettes** : elles seront remplacées par les appels à l'API back-end. `lib/calculMaquette.ts` ne sert qu'à rendre le pré-devis interactif. En production, tous les calculs de prix sont faits par le moteur déterministe du back-end (CDCF §5.1).
+## Données : API ou démo
+
+Le client de l'API est dans `src/api/` (`client.ts` convertit les montants, renvoyés en texte par l'API, en nombres). Chaque bloc de l'interface affiche un badge **« Base de données »** ou **« Données de démo »**.
+
+| Vient de l'API | Encore en démo (`data/mock.ts`), faute de route backend |
+| :--- | :--- |
+| Catalogue produits, accords fournisseurs | Historique du suivi des devis, KPI et pipeline |
+| Chiffrage du pré-devis (moteur du backend) | Notes de chantier et extraction |
+| Enregistrement et validation d'un devis | Comptabilité et factures scannées |
+| Alertes accords et attestations | Alertes CRM, comptabilité, planning |
+| Devis enregistrés (en tête du tableau de bord) | Génération du PDF |
 
 Charte graphique détaillée : [`docs/charte_graphique.md`](../docs/charte_graphique.md).

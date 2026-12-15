@@ -24,7 +24,7 @@ export function ApiStatus() {
 
   const tone = etat === 'ok' ? 'success' : etat === 'ko' ? 'danger' : 'neutral'
   return (
-    <span className={tone === 'neutral' ? 'badge' : `badge badge--${tone}`} role="status" title="Données affichées : maquette">
+    <span className={tone === 'neutral' ? 'badge' : `badge badge--${tone}`} role="status" title="Vérifié toutes les 30 s sur /api/health">
       {libelles[etat]}
     </span>
   )
