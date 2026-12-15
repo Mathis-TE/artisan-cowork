@@ -152,3 +152,13 @@
     --duration-base: 0ms;
   }
 }
+
+/* ---------- Document devis (gabarit papier des Ateliers Michel) ---------- */
+:root {
+  --doc-accent: #ef7d00; /* orange de l'en-tête des devis papier */
+  --doc-accent-50: #fdf0e1;
+  --doc-ink: #1d1d1b;
+  --doc-muted: #6b6b6b;
+  --doc-line: #dcdcdc;
+  --doc-shade: #f3f3f3;
+}

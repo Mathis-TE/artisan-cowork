@@ -86,3 +86,4 @@ class DevisLigne(Base):
     code_regle_tva: Mapped[str] = mapped_column(String)
     majorations: Mapped[str] = mapped_column(String, default="")  # codes séparés par des virgules
     devis: Mapped[Devis] = relationship(back_populates="lignes")
+    produit: Mapped[Produit] = relationship()
