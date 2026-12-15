@@ -45,13 +45,3 @@ app/
   engine/         pricing.py (prix, pose, TVA, arrondis) · tva.py (règles RGE) · alerts.py (accords)
 tests/            moteur de calcul + API
 ```
-
-## Points à confirmer avec Bruno
-
-- **Volets roulants (RGE-VOLET-04)** : la règle dit « Delta R > 0.22 » ; le code applique `>` strictement, donc le volet solaire (0.22) passe à 10 % et le volet Somfy (0.25) à 5,5 %. À valider.
-- Les valeurs thermiques utilisées sont celles de la colonne `Coef_Uw_Thermique` du référentiel.
-- Les remises d'accord ne modifient pas le prix de vente (PU = achat × coefficient, comme dans le référentiel) : elles servent aux alertes. À préciser si la remise doit réduire le prix d'achat.
-
-## Pas encore fait
-
-Extraction IA des notes de chantier, OCR des factures, import du suivi des devis / de la compta, génération PDF, graphe de connaissances, Docker Compose et CI (cf. CDCF §5.3–5.4).
