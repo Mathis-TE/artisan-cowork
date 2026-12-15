@@ -91,9 +91,7 @@ class Outils:
             contextes = _codes(arguments.get("contextes", []), CONTEXTES, "contextes")
             decision = raisonnement.regle_tva(d, arguments["ref"], contextes)
             if decision is None:
-                return {"decision": None, "sources": [],
-                        "message": "Contexte insuffisant pour trancher. Demander à Bruno : logement de plus de "
-                                   "2 ans, de moins de 2 ans, ou local professionnel ?"}
+                return self._tva_sans_contexte(arguments["ref"])
             return {"code": decision.code, "taux_tva": decision.taux_tva,
                     "mention_obligatoire": decision.mention_obligatoire,
                     "justification": decision.justification, "sources": decision.sources}
@@ -110,6 +108,24 @@ class Outils:
         if nom == "requete_cypher":
             return self.requete_cypher(arguments["cypher"])
         raise KeyError(f"Outil inconnu : {nom}")
+
+    def _tva_sans_contexte(self, ref: str) -> dict:
+        """Le taux reste indécidable sans contexte, mais l'éligibilité RGE du produit, elle, ne dépend pas du
+        logement : on la joint pour que le LLM ne laisse pas croire qu'un produit inéligible pourrait passer à 5,5 %."""
+        demander = ("Demander à Bruno : logement de plus de 2 ans, de moins de 2 ans, ou local professionnel ?")
+        eligibilites = raisonnement.fiche_produit(self.driver, ref, self.aujourdhui)["eligibilites"]
+        phrases, sources = ["Contexte insuffisant pour trancher le taux."], []
+        for e in eligibilites:
+            regle = raisonnement.regle(self.driver, e["regle"])
+            sources.append(f"{regle['code']} · {regle['source_reglementaire']}")
+            if e["eligible"]:
+                phrases.append(f"{ref} est éligible à {e['regle']} ({e['justification']}), mais ce taux réduit "
+                               "ne vaut que dans le contexte que la règle exige.")
+            else:
+                phrases.append(f"{ref} n'est pas éligible à {e['regle']} ({e['justification']}) : ce taux réduit "
+                               "est exclu quel que soit le logement.")
+        phrases.append(demander)
+        return {"decision": None, "eligibilites": eligibilites, "message": " ".join(phrases), "sources": sources}
 
 
 # ---------- Présentation au LLM (LangChain) ----------

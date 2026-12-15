@@ -194,6 +194,26 @@ def test_relance_tva_ignoree_le_garde_fou_signale_le_taux():
                          "Taux de TVA donné sans le calcul du graphe : à vérifier avant de l'utiliser."]
 
 
+def test_pourcentage_repris_de_la_question_non_signale():
+    """Cas réel : « je peux le passer à 5,5 % ? » → « non, pas à 5,5 % ». Le chiffre vient de Bruno, pas du LLM."""
+    appels = [AppelOutil("regle_tva", {}, {"decision": None, "message": "Contexte insuffisant.", "sources": []})]
+    texte = "Non, la TVA ne peut pas passer à 5,5 % : le volet n'est pas éligible RGE."
+    question = "Le client veut le volet roulant solaire Bubendorff, je peux le passer à 5,5 % ?"
+    assert verifier(texte, appels, FauxOutils(), question) == []
+    # sans la question, le chiffre n'a aucun appui
+    assert verifier(texte, appels, FauxOutils()) == [
+        "Chiffre absent des résultats du graphe : 5,5 %. À vérifier avant de l'utiliser."]
+
+
+def test_pourcentage_de_la_question_ne_declenche_pas_le_rappel_tva():
+    """Répondre « non » au 5,5 % de Bruno depuis la fiche produit ne donne pas de taux : pas de relance."""
+    chat = _chat(_appel("fiche_produit", {"ref": "PVC-FEN-CONF-04"}),
+                 AIMessage(content="Non : pas de TVA à 5,5 % pour ce produit sans connaître le logement."))
+    r, _ = _repondre(chat, "La fenêtre PVC, je peux la passer à 5,5 % de TVA ?", executeur=FauxOutilsCabinet())
+    assert len(chat.recus) == 2  # aucune relance
+    assert r.alertes == []
+
+
 def test_nombre_dans_une_reference_ne_couvre_pas_un_pourcentage():
     """Le « 10 » de AGENC-DRESSING-10 ou d'un numéro de ligne n'appuie pas un « 10 % » ;
     un pourcentage écrit dans un texte (« +15% temps MO ») ou une valeur numérique, si."""

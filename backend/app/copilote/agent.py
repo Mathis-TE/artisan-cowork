@@ -90,8 +90,9 @@ RAPPEL_TVA = ("Tu donnes un taux de TVA sans l'avoir demandé au graphe. Appelle
               "produit et le contexte du logement, puis réponds uniquement à partir de son résultat.")
 
 
-def _rappel(messages: list[BaseMessage], deja_consulte: bool, texte: str) -> str | None:
-    """`messages` : ceux produits depuis la question ; `texte` : la réponse que le LLM s'apprête à donner."""
+def _rappel(messages: list[BaseMessage], deja_consulte: bool, texte: str, question: str) -> str | None:
+    """`messages` : ceux produits depuis la question ; `texte` : la réponse que le LLM s'apprête à donner ;
+    `question` : ce que Bruno a écrit (question et historique)."""
     if not deja_consulte:
         return RAPPEL_OUTIL
     derniers = []
@@ -103,7 +104,7 @@ def _rappel(messages: list[BaseMessage], deja_consulte: bool, texte: str) -> str
     if any(m.status == "error" for m in derniers):
         return RAPPEL_ERREUR
     tva_calculee = any(m.name == "regle_tva" and m.status != "error" for m in messages if isinstance(m, ToolMessage))
-    if _donne_un_taux_de_tva(texte) and not tva_calculee:
+    if _donne_un_taux_de_tva(texte, question) and not tva_calculee:
         return RAPPEL_TVA
     return None
 
@@ -111,9 +112,20 @@ def _rappel(messages: list[BaseMessage], deja_consulte: bool, texte: str) -> str
 _TVA = re.compile(r"\bTVA\b", re.IGNORECASE)
 
 
-def _donne_un_taux_de_tva(texte: str) -> bool:
-    """Seul regle_tva tranche un taux de TVA : la fiche produit ne dit que l'éligibilité RGE."""
-    return bool(_TVA.search(texte) and _POURCENTAGE.search(texte))
+def _donne_un_taux_de_tva(texte: str, question: str = "") -> bool:
+    """Seul regle_tva tranche un taux de TVA : la fiche produit ne dit que l'éligibilité RGE.
+    Un pourcentage repris de la question (« je peux le passer à 5,5 % ? » → « non ») n'est pas un taux donné."""
+    return bool(_TVA.search(texte) and _pourcentages_nouveaux(texte, question))
+
+
+def _pourcentages_nouveaux(texte: str, question: str) -> list[str]:
+    """Pourcentages du texte, sauf ceux que Bruno a lui-même écrits : ils ne viennent pas du LLM."""
+    deja_dits = {_en_nombre(p.rstrip("% ")) for p in _POURCENTAGE.findall(question)}
+    return [p for p in _POURCENTAGE.findall(texte) if _en_nombre(p.rstrip("% ")) not in deja_dits]
+
+
+def _texte_de_bruno(messages: list[BaseMessage]) -> str:
+    return "\n".join(m.content for m in messages if isinstance(m, HumanMessage) and isinstance(m.content, str))
 
 
 def _texte(message: AIMessage) -> str:
@@ -137,7 +149,8 @@ def construire_agent(chat: BaseChatModel, outils: list[BaseTool], systeme: str):
         entree = [SystemMessage(systeme), *etat["messages"]]
         reponse = lie.invoke(entree)
         if not reponse.tool_calls and (
-                rappel := _rappel(_depuis_la_question(etat["messages"]), deja_consulte, _texte(reponse))):
+                rappel := _rappel(_depuis_la_question(etat["messages"]), deja_consulte, _texte(reponse),
+                                  _texte_de_bruno(etat["messages"]))):
             # Un petit modèle répond trop tôt : sans avoir consulté le graphe (Ollama ignore tool_choice), juste
             # après un appel en erreur dont il a pourtant trouvé la correction, ou avec un taux de TVA que
             # regle_tva n'a pas calculé. On le relance une fois avec un rappel explicite, qui n'entre pas dans
@@ -194,7 +207,8 @@ def repondre(question: str, chat: BaseChatModel, outils: list[BaseTool], execute
         texte = dernier.content if isinstance(dernier.content, str) else dernier.text
     else:
         texte = MESSAGE_TROP_DE_TOURS
-    return Reponse(texte, _sources(liste), liste, nom_modele(chat), jetons, verifier(texte, liste, executeur))
+    return Reponse(texte, _sources(liste), liste, nom_modele(chat), jetons,
+                   verifier(texte, liste, executeur, _texte_de_bruno(messages)))
 
 
 _TIRETS = re.compile("[\u2010\u2011\u2012\u2013\u2212]")
@@ -202,8 +216,9 @@ _CODE_REGLE = re.compile(r"\b(?:RGE|TVA|MAJ)(?:-[A-Z0-9]+)+\b")
 _POURCENTAGE = re.compile(r"\d+(?:[.,]\d+)?\s*%")
 
 
-def verifier(texte: str, appels: list[AppelOutil], executeur) -> list[str]:
-    """Garde-fou déterministe sur le texte du LLM : il ne dépend pas de sa bonne volonté."""
+def verifier(texte: str, appels: list[AppelOutil], executeur, question: str = "") -> list[str]:
+    """Garde-fou déterministe sur le texte du LLM : il ne dépend pas de sa bonne volonté.
+    `question` : ce que Bruno a écrit ; les pourcentages qu'il a lui-même donnés ne sont pas vérifiés."""
     alertes = []
     texte = _TIRETS.sub("-", texte)
     connus = executeur.codes_regles() if hasattr(executeur, "codes_regles") else None
@@ -211,7 +226,7 @@ def verifier(texte: str, appels: list[AppelOutil], executeur) -> list[str]:
         inventes = sorted({c for c in _CODE_REGLE.findall(texte) if c not in connus})
         if inventes:
             alertes.append(f"Code de règle absent du référentiel : {', '.join(inventes)}. Ne pas s'y fier.")
-    pourcentages = _POURCENTAGE.findall(texte)
+    pourcentages = _pourcentages_nouveaux(texte, question)
     if not any(a.resultat for a in appels):
         if pourcentages:
             alertes.append("Chiffre donné sans consulter le graphe : à vérifier avant de l'utiliser.")
@@ -230,7 +245,7 @@ def verifier(texte: str, appels: list[AppelOutil], executeur) -> list[str]:
     if absents:
         alertes.append(f"Chiffre absent des résultats du graphe : {', '.join(absents)}. "
                        "À vérifier avant de l'utiliser.")
-    if _donne_un_taux_de_tva(texte) and not any(a.nom == "regle_tva" and a.resultat for a in appels):
+    if _donne_un_taux_de_tva(texte, question) and not any(a.nom == "regle_tva" and a.resultat for a in appels):
         alertes.append("Taux de TVA donné sans le calcul du graphe : à vérifier avant de l'utiliser.")
     return alertes
 

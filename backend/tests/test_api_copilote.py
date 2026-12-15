@@ -29,6 +29,26 @@ def test_tva_sans_contexte_demande_au_lieu_de_deviner(api):
     assert r.status_code == 200 and r.json()["decision"] is None
 
 
+def test_tva_sans_contexte_dit_quand_le_produit_n_est_jamais_eligible(api):
+    """Cas réel : « le volet Bubendorff, je peux le passer à 5,5 % ? » sans parler du logement. Le taux reste
+    indécidable, mais l'inéligibilité RGE vaut pour tout logement : l'outil le dit au lieu de laisser croire
+    que le 5,5 % dépend du contexte."""
+    r = api.get("/api/graphe/tva", params={"ref": "VR-SOLAIRE-BUB-08"}).json()
+    assert r["decision"] is None
+    assert [(e["regle"], e["eligible"]) for e in r["eligibilites"]] == [("RGE-VOLET-04", False)]
+    assert "VR-SOLAIRE-BUB-08 n'est pas éligible à RGE-VOLET-04" in r["message"]
+    assert "quel que soit le logement" in r["message"]
+    assert any(s.startswith("RGE-VOLET-04 · ") for s in r["sources"])
+
+
+def test_tva_sans_contexte_produit_eligible_reste_a_demander(api):
+    r = api.get("/api/graphe/tva", params={"ref": "KL-BAIE-ALU-02"}).json()
+    assert r["decision"] is None
+    assert [(e["regle"], e["eligible"]) for e in r["eligibilites"]] == [("RGE-BAIE-02", True)]
+    assert "KL-BAIE-ALU-02 est éligible à RGE-BAIE-02" in r["message"]
+    assert "Demander à Bruno" in r["message"]
+
+
 def test_erreurs_explicites(api):
     assert api.get("/api/graphe/produits/N-EXISTE-PAS").status_code == 404
     assert api.get("/api/graphe/tva", params={"ref": "KL-BAIE-ALU-02", "contextes": "chateau"}).status_code == 422
