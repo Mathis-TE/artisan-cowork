@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import schemas
 from .copilote.extraction_notes import appelant_depuis_chat
+from .cycle_affaire import apres_phase_affaire
 from .copilote.llm import LLMNonConfigure
 from .database import get_db
 from .devis_assiste import construire_brouillon
@@ -81,6 +82,7 @@ def detail_affaire(id: int, db: Session = Depends(get_db)):
 def changer_phase(id: int, payload: schemas.PhaseIn, db: Session = Depends(get_db)):
     a = affaire_ou_404(id, db)
     a.phase = payload.phase
+    apres_phase_affaire(db, a)
     db.commit()
     return affaire_out(a)
 

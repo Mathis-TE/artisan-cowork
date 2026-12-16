@@ -4,7 +4,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -40,10 +41,7 @@ def planning_poses(db: Session = Depends(get_db)):
             prev_tot, reel_tot = prev_tot + prev, reel_tot + reel
             o = par_ouvrage[p.ouvrage]
             o["poses"], o["prevues"], o["reelles"] = o["poses"] + 1, o["prevues"] + prev, o["reelles"] + reel
-        poses.append({"id": p.id, "semaine": p.semaine, "jour": p.jour, "equipe": p.equipe, "client_nom": p.client_nom,
-                      "adresse": p.adresse, "ouvrage": p.ouvrage, "heures_prevues": prev, "heures_reelles": reel,
-                      "ecart_heures": round(reel - prev, 2) if reel is not None else None,
-                      "note_incident": p.note_incident})
+        poses.append(pose_out(p))
     stats = sorted(({"ouvrage": k, "poses": v["poses"], "prevues": round(v["prevues"], 2),
                      "reelles": round(v["reelles"], 2), "ecart_heures": round(v["reelles"] - v["prevues"], 2),
                      "ecart_pct": round((v["reelles"] / v["prevues"] - 1) * 100, 1) if v["prevues"] else 0.0,
@@ -52,6 +50,66 @@ def planning_poses(db: Session = Depends(get_db)):
         "total_poses": len(poses), "poses_terminees": len(poses) - sans_reel, "sans_heures_reelles": sans_reel,
         "heures_prevues_totales": round(prev_tot, 2), "heures_reelles_totales": round(reel_tot, 2),
         "ecart_total_heures": round(reel_tot - prev_tot, 2), "nb_incidents_sav": sav}}
+
+
+class PoseIn(BaseModel):
+    semaine: str = ""  # vide : pose à planifier
+    jour: str = ""
+    equipe: str = ""
+    client_nom: str = ""
+    adresse: str = ""
+    ouvrage: str = Field(min_length=1)
+    heures_prevues: float = Field(ge=0)
+    heures_reelles: float | None = Field(default=None, ge=0)  # vide : pose pas encore faite
+    note_incident: str = ""
+    affaire_id: int | None = None
+
+
+def pose_out(p: PlanningPose) -> dict[str, Any]:
+    reel = float(p.heures_reelles) if p.heures_reelles is not None else None
+    return {"id": p.id, "affaire_id": p.affaire_id, "semaine": p.semaine, "jour": p.jour, "equipe": p.equipe,
+            "client_nom": p.client_nom, "adresse": p.adresse, "ouvrage": p.ouvrage,
+            "heures_prevues": float(p.heures_prevues or 0), "heures_reelles": reel,
+            "ecart_heures": round(reel - float(p.heures_prevues or 0), 2) if reel is not None else None,
+            "note_incident": p.note_incident}
+
+
+def _pose_ou_404(id: int, db: Session) -> PlanningPose:
+    p = db.get(PlanningPose, id)
+    if not p:
+        raise HTTPException(404, f"Pose introuvable : {id}")
+    return p
+
+
+def _appliquer_pose(p: PlanningPose, payload: PoseIn) -> None:
+    for champ, valeur in payload.model_dump().items():
+        if champ in ("heures_prevues", "heures_reelles"):
+            valeur = Decimal(str(valeur)) if valeur is not None else None
+        setattr(p, champ, valeur.strip() if isinstance(valeur, str) else valeur)
+
+
+@router.post("/crm/planning/poses", status_code=201, tags=["Planning"])
+def ajouter_pose(payload: PoseIn, db: Session = Depends(get_db)):
+    p = PlanningPose()
+    _appliquer_pose(p, payload)
+    db.add(p)
+    db.commit()
+    return pose_out(p)
+
+
+@router.put("/crm/planning/poses/{id}", tags=["Planning"])
+def modifier_pose(id: int, payload: PoseIn, db: Session = Depends(get_db)):
+    p = _pose_ou_404(id, db)
+    _appliquer_pose(p, payload)
+    db.commit()
+    return pose_out(p)
+
+
+@router.delete("/crm/planning/poses/{id}", status_code=204, tags=["Planning"])
+def supprimer_pose(id: int, db: Session = Depends(get_db)):
+    db.delete(_pose_ou_404(id, db))
+    db.commit()
+    return Response(status_code=204)
 
 
 # ---------- Comptabilité ----------

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from . import schemas
 from .alertes_metier import alertes_metier
+from .cycle_affaire import apres_statut_devis
 from .database import get_db
 from .engine import pricing
 from .engine.alerts import accord_en_vigueur, alerte_accord
@@ -293,5 +294,6 @@ def changer_statut(numero: str, payload: schemas.StatutIn, db: Session = Depends
     if payload.statut == "relance" and d.statut != "relance":
         d.nb_relances += 1
     d.statut = payload.statut
+    apres_statut_devis(db, d)
     db.commit()
     return d

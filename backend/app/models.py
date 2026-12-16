@@ -203,6 +203,7 @@ class MouvementComptable(Base):
 class PlanningPose(Base):
     __tablename__ = "planning_poses"
     id: Mapped[int] = mapped_column(primary_key=True)
+    affaire_id: Mapped[int | None] = mapped_column(ForeignKey("affaires.id"), nullable=True)
     semaine: Mapped[str] = mapped_column(String, default="")
     jour: Mapped[str] = mapped_column(String, default="")
     equipe: Mapped[str] = mapped_column(String, default="")
