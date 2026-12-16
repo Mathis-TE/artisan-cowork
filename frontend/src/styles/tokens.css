@@ -1,6 +1,9 @@
 /* ==========================================================================
-   Charte graphique « Ardoise & Chêne » — Copilote Ateliers Michel
+   Charte graphique — Copilote Ateliers Michel
+   Couleurs et polices reprises du site lesateliersmichel.fr (thème « ateliers-michel ») :
+   noir #222221, orange #F26100, texte #414B5A, gris #F0F0F0, titres Raleway, texte Open Sans.
    Source de vérité des design tokens. Voir docs/charte_graphique.md.
+   Les noms de primitives (ardoise, papier, chêne) sont conservés pour ne pas toucher aux composants.
    Ne jamais utiliser de valeur brute (hex, px) dans un composant :
    passer par une variable sémantique ci-dessous.
    ========================================================================== */
@@ -8,31 +11,31 @@
 :root {
   /* ---------- 1. Primitives couleur ---------- */
 
-  /* Ardoise — l'ardoise d'Angers : encre, navigation, structure */
-  --ardoise-950: #151d21;
-  --ardoise-900: #1f2a30;
-  --ardoise-800: #2c3940;
-  --ardoise-700: #3e4d55;
-  --ardoise-600: #56666e; /* texte secondaire (5.3:1 sur papier) */
-  --ardoise-500: #74838a; /* placeholder, désactivé — jamais du texte courant */
-  --ardoise-400: #9aa6ab;
-  --ardoise-300: #c3cbce;
-  --ardoise-200: #dde2e4;
+  /* Noir et ardoise du site : encre, navigation, structure */
+  --ardoise-950: #161615;
+  --ardoise-900: #222221; /* « primary » du site : titres, navigation, boutons */
+  --ardoise-800: #333a45;
+  --ardoise-700: #414b5a; /* « default » du site : texte courant (8.8:1 sur blanc) */
+  --ardoise-600: #5c6573; /* texte secondaire (5.2:1 sur gris clair) */
+  --ardoise-500: #7d8590; /* placeholder, désactivé — jamais du texte courant */
+  --ardoise-400: #a0a6ae;
+  --ardoise-300: #c3c7cc;
+  --ardoise-200: #e0e2e5;
 
-  /* Papier — le devis imprimé : fonds et surfaces */
+  /* Gris du site : fonds et surfaces */
   --papier-0: #ffffff;
-  --papier-50: #fbf9f6;
-  --papier-100: #f5f1ea;
-  --papier-200: #ece6dc;
-  --papier-300: #ded6c8;
+  --papier-50: #fafafa;
+  --papier-100: #f0f0f0; /* « accent » du site */
+  --papier-200: #eaeaea;
+  --papier-300: #dcdcdc;
 
-  /* Chêne — le bois travaillé : couleur de marque */
-  --chene-50: #fbf2e8;
-  --chene-100: #f4dfc6;
-  --chene-300: #dda56c; /* accent sur fond ardoise (6.7:1) */
-  --chene-500: #b8712f; /* décoratif uniquement (3.9:1) */
-  --chene-600: #9a5a22; /* boutons, liens (5.4:1 sur blanc) */
-  --chene-700: #7b4519; /* survol, texte sur chene-50 */
+  /* Orange Ateliers Michel : couleur de marque */
+  --chene-50: #fef0e6;
+  --chene-100: #fcd9c0;
+  --chene-300: #ff8a3d; /* accent sur fond noir (6.8:1) */
+  --chene-500: #f26100; /* « secondary » du site : filets, pastilles, accents (3.2:1, jamais du petit texte sur blanc) */
+  --chene-600: #c24e00; /* liens et texte orange sur blanc (4.8:1) */
+  --chene-700: #9e3f00; /* survol, texte sur chene-50 */
 
   /* Sémantiques métier */
   --sauge-50: #eaf3ec;
@@ -55,6 +58,7 @@
   --color-border-strong: var(--ardoise-300);
 
   --color-text: var(--ardoise-900);
+  --color-text-body: var(--ardoise-700);
   --color-text-muted: var(--ardoise-600);
   --color-text-faint: var(--ardoise-500);
   --color-text-inverse: var(--papier-50);
@@ -66,8 +70,13 @@
 
   --color-nav-bg: var(--ardoise-900);
   --color-nav-text: var(--ardoise-300);
-  --color-nav-text-active: var(--papier-50);
-  --color-nav-accent: var(--chene-300);
+  --color-nav-text-active: var(--papier-0);
+  --color-nav-accent: var(--chene-500); /* orange du site sur noir : 4.9:1 */
+
+  /* Boutons principaux : noir en pilule, comme sur le site */
+  --color-action: var(--ardoise-900);
+  --color-action-hover: var(--chene-700); /* orange foncé : texte blanc lisible (6.6:1) */
+  --color-action-text: var(--papier-0);
 
   --color-success: var(--sauge-600);
   --color-success-soft: var(--sauge-50);
@@ -82,7 +91,7 @@
 
   /* Séries de graphiques — ordre fixe, validé daltonisme (ΔE CVD ≥ 9,5)
      et contraste ≥ 3:1 sur blanc. Ne jamais réutiliser les couleurs de statut. */
-  --viz-1: #b8712f; /* chêne */
+  --viz-1: #c24e00; /* orange Ateliers Michel */
   --viz-2: #2f78b4; /* bleu Loire vif */
   --viz-3: #6e9a2e; /* vert vigne */
   --viz-grid: var(--papier-200);
@@ -90,8 +99,8 @@
 
   /* ---------- 3. Typographie ---------- */
 
-  --font-display: 'Fraunces Variable', 'Georgia', serif; /* titres de page, montants clés */
-  --font-sans: 'Inter Tight Variable', 'Segoe UI', system-ui, sans-serif; /* interface */
+  --font-display: 'Raleway Variable', 'Raleway', 'Segoe UI', sans-serif; /* titres, montants clés (comme les titres du site) */
+  --font-sans: 'Open Sans Variable', 'Open Sans', 'Segoe UI', system-ui, sans-serif; /* interface (texte du site) */
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Consolas', monospace; /* codes règles, réfs, n° */
 
   --text-xs: 0.75rem;   /* 12 — légendes, chips */
@@ -129,9 +138,9 @@
   --radius-lg: 12px; /* cartes */
   --radius-full: 999px;
 
-  --shadow-sm: 0 1px 2px rgb(31 42 48 / 0.06);
-  --shadow-md: 0 1px 2px rgb(31 42 48 / 0.05), 0 4px 12px rgb(31 42 48 / 0.06);
-  --shadow-lg: 0 8px 28px rgb(31 42 48 / 0.14);
+  --shadow-sm: 0 1px 2px rgb(34 34 33 / 0.06);
+  --shadow-md: 0 1px 2px rgb(34 34 33 / 0.05), 0 4px 12px rgb(34 34 33 / 0.07);
+  --shadow-lg: 0 0.5rem 1rem rgb(0 0 0 / 0.15); /* ombre par défaut du site */
 
   /* ---------- 6. Mise en page ---------- */
 
@@ -155,10 +164,10 @@
 
 /* ---------- Document devis (gabarit papier des Ateliers Michel) ---------- */
 :root {
-  --doc-accent: #ef7d00; /* orange de l'en-tête des devis papier */
-  --doc-accent-50: #fdf0e1;
-  --doc-ink: #1d1d1b;
-  --doc-muted: #6b6b6b;
+  --doc-accent: #f26100; /* orange du site, en-tête et filets du devis */
+  --doc-accent-50: #fef0e6;
+  --doc-ink: #222221;
+  --doc-muted: #5c6573;
   --doc-line: #dcdcdc;
   --doc-shade: #f3f3f3;
 }

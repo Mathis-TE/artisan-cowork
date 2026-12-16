@@ -16,7 +16,6 @@ body {
   color: var(--color-text);
   background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: 'ss01', 'cv11';
 }
 
 h1,
@@ -30,10 +29,8 @@ p {
 h1,
 h2 {
   font-family: var(--font-display);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
-  letter-spacing: -0.01em;
-  font-variation-settings: 'opsz' 72, 'SOFT' 50;
 }
 
 h1 {

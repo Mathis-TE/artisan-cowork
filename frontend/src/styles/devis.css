@@ -34,7 +34,7 @@
   font-size: 9pt;
   line-height: 1.4;
 }
-.doc h1, .doc h2, .doc h3 { font-family: var(--font-sans); }
+.doc h1, .doc h2, .doc h3 { font-family: var(--font-display); }
 
 .doc-page {
   box-sizing: border-box;

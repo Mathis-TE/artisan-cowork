@@ -4,18 +4,18 @@ import { Logo } from '../components/Logo'
 
 const familles = [
   {
-    nom: 'Ardoise',
-    role: "L'ardoise d'Angers : texte, navigation, structure",
+    nom: 'Noir & ardoise',
+    role: 'Noir #222221 et texte #414B5A du site : titres, navigation, structure',
     nuances: ['950', '900', '800', '700', '600', '500', '400', '300', '200'].map((n) => `--ardoise-${n}`),
   },
   {
-    nom: 'Chêne',
-    role: 'Le bois travaillé : couleur de marque et actions',
+    nom: 'Orange',
+    role: 'Orange #F26100 du site : couleur de marque, accents et liens',
     nuances: ['700', '600', '500', '300', '100', '50'].map((n) => `--chene-${n}`),
   },
   {
-    nom: 'Papier',
-    role: 'Le devis imprimé : fonds et surfaces',
+    nom: 'Gris',
+    role: 'Gris #F0F0F0 du site : fonds et surfaces',
     nuances: ['0', '50', '100', '200', '300'].map((n) => `--papier-${n}`),
   },
   {
@@ -45,8 +45,8 @@ export function Charte() {
     <>
       <PageHeader
         eyebrow="Charte graphique · v1"
-        title="Ardoise & Chêne"
-        description="Un outil d'atelier, pas un logiciel de bureau : sobre, chaleureux, lisible le soir après une journée de chantier. Chaque valeur vient de src/styles/tokens.css."
+        title="Les couleurs des Ateliers Michel"
+        description="Couleurs et polices reprises du site lesateliersmichel.fr : noir, orange et gris, titres en Raleway, texte en Open Sans. Chaque valeur vient de src/styles/tokens.css."
       />
 
       <Card title="Principes">
@@ -83,7 +83,7 @@ export function Charte() {
             </span>
           </div>
           <p className="muted" style={{ maxWidth: 360 }}>
-            Une fenêtre à deux vantaux, le cœur du métier, sur un carré chêne. Zone de protection : la moitié de la largeur
+            Une fenêtre à deux vantaux, le cœur du métier, sur un carré orange. Zone de protection : la moitié de la largeur
             du symbole. Taille minimale : 24 px.
           </p>
         </div>
@@ -108,8 +108,9 @@ export function Charte() {
             </div>
           ))}
           <Alert tone="info" title="Règles de contraste (WCAG AA)">
-            Texte courant en ardoise-900 (13:1) ou ardoise-600 (5,3:1). Boutons et liens en chêne-600 (5,4:1 sur blanc). Le
-            chêne-500 (3,9:1) est réservé aux icônes et décorations, jamais au texte.
+            Texte courant en noir #222221 (16:1) ou ardoise-600 (5,2:1). Boutons principaux noirs en pilule, comme sur le
+            site. Liens en orange foncé #C24E00 (4,8:1 sur blanc). L'orange du site #F26100 (3,2:1) est réservé aux filets,
+            icônes et à la navigation sur fond noir (4,9:1), jamais au petit texte sur blanc.
           </Alert>
         </div>
       </Card>
@@ -118,13 +119,13 @@ export function Charte() {
         <div className="grid grid--3" style={{ marginBottom: 'var(--space-6)' }}>
           <div className="font-card">
             <span className="font-card__sample" style={{ fontFamily: 'var(--font-display)' }}>Aa</span>
-            <strong>Fraunces</strong>
-            <span className="muted">Titres de page et chiffres clés. Un serif à l'empattement doux, qui évoque l'artisanat.</span>
+            <strong>Raleway</strong>
+            <span className="muted">Titres et chiffres clés, comme les titres du site des Ateliers Michel.</span>
           </div>
           <div className="font-card">
             <span className="font-card__sample" style={{ fontFamily: 'var(--font-sans)' }}>Aa</span>
-            <strong>Inter Tight</strong>
-            <span className="muted">Toute l'interface. Compacte et lisible dans les tableaux denses, chiffres tabulaires.</span>
+            <strong>Open Sans</strong>
+            <span className="muted">Toute l'interface et le devis, comme le texte courant du site.</span>
           </div>
           <div className="font-card">
             <span className="font-card__sample" style={{ fontFamily: 'var(--font-mono)' }}>Aa</span>
@@ -195,7 +196,7 @@ export function Charte() {
               <Source>scan_DOC_20260156.jpg</Source>
             </div>
             <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-              Puce de source, l'élément signature : bordure pointillée, police mono. Chêne pour une règle métier, neutre pour
+              Puce de source, l'élément signature : bordure pointillée, police mono. Orange pour une règle métier, neutre pour
               un fichier ou une référence.
             </p>
           </div>
@@ -213,7 +214,7 @@ export function Charte() {
         </Card>
 
         <div className="stack">
-          <Kpi label="Indicateur clé" value="54" unit="%" foot="Chiffre en Fraunces, libellé en Inter Tight" />
+          <Kpi label="Indicateur clé" value="54" unit="%" foot="Chiffre en Raleway, libellé en Open Sans" />
           <Card title="Espacements & formes">
             <div className="spacing">
               {[1, 2, 3, 4, 6, 8, 12].map((s) => (
