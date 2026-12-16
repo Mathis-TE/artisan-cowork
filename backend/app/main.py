@@ -10,6 +10,7 @@ from . import models  # noqa: F401  (enregistre les tables)
 from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine
 from .graph.connexion import creer_driver
 from .routes import router
+from .routes_affaires import router as router_affaires
 from .routes_copilote import router as router_copilote
 from .seed import seed_referentiel
 from .seed_affaires import seed_affaires
@@ -42,6 +43,7 @@ app.add_middleware(
 )
 app.include_router(router, prefix="/api")
 app.include_router(router_copilote, prefix="/api")
+app.include_router(router_affaires, prefix="/api")
 
 
 @app.exception_handler(ServiceUnavailable)

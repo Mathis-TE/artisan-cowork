@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -167,3 +167,91 @@ class DevisDetailOut(DevisOut):
 
 class StatutIn(BaseModel):
     statut: StatutDevis
+
+
+# ---------- Suivi commercial : affaires, clients, notes ----------
+Phase = Literal["contact", "visite", "devis_a_faire", "devis_envoye", "signe", "perdu"]
+Origine = Literal["saisie", "fichier", "photo", "vocal"]
+
+
+class ContexteIn(BaseModel):
+    """Contexte du chantier. Un champ absent n'est pas modifié ; null le remet à « inconnu »."""
+    logement_plus_2ans: bool | None = None
+    local_pro: bool | None = None
+    etage: int | None = Field(default=None, ge=0, le=60)
+    sans_ascenseur: bool | None = None
+    acces_difficile: bool | None = None
+    zone_abf: bool | None = None
+    depose_integrale: bool | None = None
+    annee_construction: int | None = Field(default=None, ge=1000, le=2100)
+
+
+class AffaireIn(BaseModel):
+    client_nom: str = Field(min_length=1, max_length=200)
+    type_client: Literal["particulier", "sci", "collectivite", "pro"] = "particulier"
+    titre: str = Field(min_length=1, max_length=200)
+    adresse: str = ""
+    ville: str = ""
+    budget_ht: float | None = Field(default=None, ge=0)
+    echeance: str = ""
+
+
+class PhaseIn(BaseModel):
+    phase: Phase
+
+
+class NoteIn(BaseModel):
+    texte: str = Field(min_length=1, max_length=10000)
+    origine: Origine = "saisie"
+    fichier: str | None = None
+
+
+class NoteTexteIn(BaseModel):
+    texte: str = Field(min_length=1, max_length=10000)
+
+
+class NoteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    affaire_id: int
+    origine: Origine
+    texte: str
+    fichier: str | None
+    cree_le: datetime
+
+
+class AffaireOut(BaseModel):
+    id: int
+    client_id: int
+    client_nom: str
+    titre: str
+    adresse: str
+    ville: str
+    phase: Phase
+    budget_ht: float | None
+    echeance: str
+    nb_notes: int
+    devis_numero: str | None
+    devis_statut: StatutDevis | None
+    logement_plus_2ans: bool | None
+    local_pro: bool | None
+    etage: int | None
+    sans_ascenseur: bool | None
+    acces_difficile: bool | None
+    zone_abf: bool | None
+    depose_integrale: bool | None
+    annee_construction: int | None
+
+
+class AffaireDetailOut(AffaireOut):
+    notes: list[NoteOut]
+    devis: list[DevisOut]
+
+
+class ClientDetailOut(BaseModel):
+    id: int
+    nom: str
+    type_client: str
+    telephone: str
+    email: str
+    affaires: list[AffaireOut]
