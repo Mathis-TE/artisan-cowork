@@ -94,3 +94,12 @@ def test_secours_sans_llm():
 def test_secours_sans_produit_renvoie_zero_ligne():
     e = extraire(["rappeler le client"], CATALOGUE, None)
     assert e.lignes == [] and e.questions
+
+
+def test_le_prompt_guide_le_modele():
+    vus = []
+    extraire(["maison 1978"], CATALOGUE, lambda p: vus.append(p) or _llm()(p), annee=2026)
+    prompt = vus[0]
+    assert "BAIE ALU 240 → KL-BAIE-ALU-02" in prompt  # appellations de Bruno
+    assert "avant 2024" in prompt  # année de construction -> logement de plus de 2 ans
+    assert "budget" in prompt and "délai" in prompt  # ce qui n'est pas une ligne de devis

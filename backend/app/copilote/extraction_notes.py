@@ -7,6 +7,7 @@ Sans LLM (absent ou en panne), un repli repère les appellations connues dans le
 """
 import re
 from collections.abc import Callable
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -53,12 +54,17 @@ CONSIGNE = """Tu aides Bruno, menuisier, à préparer un devis à partir de ses 
 Lis les notes et remplis la structure demandée.
 Règles :
 - n'invente aucune référence : utilise uniquement une ref du catalogue ci-dessous ; si un produit n'y est pas, ne le mets pas dans les lignes et pose une question ;
+- seuls les produits à fournir et poser sont des lignes : un budget, un délai, un contact ou une façon de facturer n'en sont pas ;
+- une maison ou un logement construit avant {limite} a plus de 2 ans (logement_plus_2ans = true) ; un local commercial, un bureau ou un cabinet est un local professionnel ;
 - si une information manque ou est ambiguë, mets valeur null et pose une question ;
 - ne donne aucun prix, aucun taux de TVA : un moteur de calcul s'en charge ;
 - cite pour chaque élément l'extrait exact de la note qui le justifie.
 
 Catalogue (ref | désignation | catégorie) :
 {catalogue}
+
+Appellations courantes de Bruno (abréviation → ref) :
+{appellations}
 
 Notes de chantier :
 {notes}
@@ -69,10 +75,12 @@ def appelant_depuis_chat(chat) -> Appelant:
     return chat.with_structured_output(ExtractionLLM).invoke
 
 
-def _prompt(notes: list[str], catalogue: list[dict]) -> str:
+def _prompt(notes: list[str], catalogue: list[dict], annee: int) -> str:
+    refs = {p["ref"] for p in catalogue}
     cat = "\n".join(f"{p['ref']} | {p['designation']} | {p['categorie']}" for p in catalogue)
+    appellations = "\n".join(f"{a} → {r}" for a, r in ALIAS_NORMALISES.items() if r in refs)
     txt = "\n\n".join(f"--- Note {i} ---\n{n}" for i, n in enumerate(notes, 1))
-    return CONSIGNE.format(catalogue=cat, notes=txt)
+    return CONSIGNE.format(catalogue=cat, appellations=appellations, limite=annee - 2, notes=txt)
 
 
 def _ref_catalogue(ref: str, refs: set[str]) -> str | None:
@@ -123,11 +131,12 @@ def _secours(notes: list[str]) -> ExtractionLLM:
                          depose_integrale=inconnu, etage=None, a_chiffrer_plus_tard=[], questions=[])
 
 
-def extraire(notes: list[str], catalogue: list[dict], appeler: Appelant | None) -> Extraction:
+def extraire(notes: list[str], catalogue: list[dict], appeler: Appelant | None,
+             annee: int | None = None) -> Extraction:
     refs = {p["ref"] for p in catalogue}
     if appeler is not None:
         try:
-            return _controler(appeler(_prompt(notes, catalogue)), refs, "llm")
+            return _controler(appeler(_prompt(notes, catalogue, annee or date.today().year)), refs, "llm")
         except Exception:  # LLM absent, quota, réponse mal formée : on bascule sur le repli
             pass
     return _controler(_secours(notes), refs, "secours")

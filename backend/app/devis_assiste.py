@@ -56,7 +56,7 @@ def majorations_chantier(c: dict) -> list[str]:
 def construire_brouillon(db: Session, affaire: Affaire, notes: list[Note], complement: str,
                          appeler: Appelant | None, jour: date) -> schemas.BrouillonOut:
     textes = [n.texte for n in notes] + ([complement.strip()] if complement.strip() else [])
-    e = extraire(textes, catalogue_compact(db), appeler)
+    e = extraire(textes, catalogue_compact(db), appeler, jour.year)
     contexte, justifs = contexte_final(affaire, e)
     questions_contexte = [schemas.QuestionContexte(champ=c, question=q)
                           for c, q in QUESTIONS_TVA.items() if contexte[c] is None]
