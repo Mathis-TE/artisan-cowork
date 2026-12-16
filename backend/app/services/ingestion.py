@@ -114,9 +114,16 @@ def parser_csv_compta(contenu: bytes) -> list[dict[str, Any]]:
 def importer_csv_compta(db: Session, contenu: bytes, source: str = "export_csv") -> dict[str, Any]:
     """Importe les écritures, en ignorant celles déjà présentes (même journal, date, pièce, libellé, montant)."""
     cle = lambda m: (m["journal"], m["date_operation"], m["piece_ref"], m["libelle"], round(float(m["montant_ht"]), 2))  # noqa: E731
-    existants = {cle(vars(m)) for m in db.scalars(select(MouvementComptable))}
     importees = doublons = 0
-    for item in parser_csv_compta(contenu):
+    items = parser_csv_compta(contenu)
+    # Une facture passée en compta depuis son scan est remplacée par l'écriture du cabinet, qui fait foi.
+    pieces_achats = {i["piece_ref"].upper() for i in items if i["journal"] == "AC" and i["piece_ref"]}
+    for m in db.scalars(select(MouvementComptable).where(MouvementComptable.source_import == "scan")):
+        if m.piece_ref.strip().upper() in pieces_achats:
+            db.delete(m)
+    db.flush()
+    existants = {cle(vars(m)) for m in db.scalars(select(MouvementComptable))}
+    for item in items:
         if cle(item) in existants:
             doublons += 1
             continue

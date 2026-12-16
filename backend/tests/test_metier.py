@@ -147,3 +147,55 @@ def test_scan_sans_copilote_503(client, monkeypatch, tmp_path):
     finally:
         app.dependency_overrides.pop(chat_optionnel, None)
     assert r.status_code == 503
+
+
+# ---------- Factures scannées -> comptabilité ----------
+def _achats_ac(db, piece):
+    from sqlalchemy import select
+
+    from app.models import MouvementComptable
+    return list(db.scalars(select(MouvementComptable).where(MouvementComptable.piece_ref == piece)))
+
+
+def test_facture_scannee_passe_en_comptabilite(scanner, client, db):
+    avant = client.get("/api/comptabilite/synthese").json()
+    f = scanner(_facture()).json()
+    assert f["comptabilisee"] == "scan" and f["dans_compta"] is True
+    (m,) = _achats_ac(db, "FA4288")
+    assert m.journal == "AC" and m.sens == "sortie" and m.source_import == "scan"
+    assert m.date_operation == date(2026, 1, 27) and float(m.montant_ht) == 2369.82
+    apres = client.get("/api/comptabilite/synthese").json()
+    assert round(apres["totaux"]["achats_ht"] - avant["totaux"]["achats_ht"], 2) == 2369.82
+    assert round(apres["tva_deductible"] - avant["tva_deductible"], 2) == 473.96
+
+
+def test_rescan_met_a_jour_l_ecriture_sans_doublon(scanner, db):
+    scanner(_facture())
+    scanner(_facture(pu=400.0, total=2400.0))
+    (m,) = _achats_ac(db, "FA4288")
+    assert float(m.montant_ht) == 2400.0
+
+
+def test_calcul_faux_pas_passe_en_comptabilite(scanner, db):
+    f = scanner(_facture(total=9999.0)).json()
+    assert f["comptabilisee"] is None and f["dans_compta"] is False
+    assert _achats_ac(db, "FA4288") == []
+
+
+def test_facture_deja_dans_l_export_pas_de_doublon(scanner, client, db):
+    csv = CSV.replace(b"FA7499", b"FA4288")
+    client.post("/api/comptabilite/import-csv", files={"fichier": ("export.csv", csv, "text/csv")})
+    f = scanner(_facture()).json()
+    assert f["comptabilisee"] == "export"
+    (m,) = _achats_ac(db, "FA4288")
+    assert m.source_import != "scan"
+
+
+def test_export_du_cabinet_remplace_l_ecriture_du_scan(scanner, client, db):
+    scanner(_facture())
+    csv = CSV.replace(b"FA7499", b"FA4288")
+    client.post("/api/comptabilite/import-csv", files={"fichier": ("export.csv", csv, "text/csv")})
+    (m,) = _achats_ac(db, "FA4288")
+    assert m.source_import == "export.csv" and float(m.montant_ht) == 3000.0
+    (f,) = client.get("/api/factures-fournisseurs").json()
+    assert f["comptabilisee"] == "export"

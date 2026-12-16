@@ -35,6 +35,8 @@ export interface FactureScannee {
   calcul_juste: boolean
   ecart_accord_pct: number | null
   dans_compta: boolean
+  /** export : saisie par le cabinet ; scan : passée au journal des achats depuis le scan ; null : hors compta. */
+  comptabilisee: 'export' | 'scan' | null
   lignes: {
     ref_fournisseur_brute: string
     produit_ref_canonique: string | null

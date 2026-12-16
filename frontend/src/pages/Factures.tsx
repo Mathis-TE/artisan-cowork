@@ -54,7 +54,11 @@ export function Factures() {
       {scan.derniere && (
         <div style={{ marginBottom: 'var(--space-4)' }}>
           <Alert tone={scan.derniere.calcul_juste ? 'success' : 'warning'} title={`Facture ${scan.derniere.numero_facture} lue (${scan.derniere.fournisseur_nom})`}>
-            {scan.derniere.calcul_juste ? 'Le total correspond à la somme des lignes.' : 'Le total ne correspond pas à la somme des lignes : à vérifier.'}
+            {scan.derniere.calcul_juste
+              ? 'Le total correspond à la somme des lignes.'
+              : 'Le total ne correspond pas à la somme des lignes : à vérifier, la facture n’est pas passée en comptabilité.'}
+            {scan.derniere.comptabilisee === 'scan' && ' Passée au journal des achats (comptabilité mise à jour).'}
+            {scan.derniere.comptabilisee === 'export' && ' Déjà saisie par le cabinet comptable.'}
             {scan.derniere.ecart_accord_pct !== null && ` Plus grand écart de prix : ${ecart(scan.derniere.ecart_accord_pct)}.`}
           </Alert>
         </div>
@@ -96,7 +100,15 @@ export function Factures() {
                       <td><Badge tone={statutPaiement[f.statut_paiement].tone}>{statutPaiement[f.statut_paiement].label}</Badge></td>
                       <td>{f.calcul_juste ? <Badge tone="success" plain>Juste</Badge> : <Badge tone="danger" plain>Erreur</Badge>}</td>
                       <td className="right num">{ecart(f.ecart_accord_pct)}</td>
-                      <td>{f.dans_compta ? <Badge tone="success" plain>Trouvée</Badge> : <Badge tone="warning" plain>Absente</Badge>}</td>
+                      <td>
+                        {f.comptabilisee === 'export' ? (
+                          <Badge tone="success" plain>Saisie par le cabinet</Badge>
+                        ) : f.comptabilisee === 'scan' ? (
+                          <Badge tone="info" plain>Passée depuis le scan</Badge>
+                        ) : (
+                          <Badge tone="warning" plain>Hors compta</Badge>
+                        )}
+                      </td>
                     </tr>
                     {ouverte === f.id && (
                       <tr>

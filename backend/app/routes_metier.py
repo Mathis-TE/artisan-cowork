@@ -114,20 +114,50 @@ async def importer_csv(fichier: UploadFile = File(...), db: Session = Depends(ge
 
 
 # ---------- Factures fournisseurs ----------
-def facture_out(f: FactureFournisseur, pieces: set[str]) -> dict[str, Any]:
+def facture_out(f: FactureFournisseur, pieces: dict[str, str]) -> dict[str, Any]:
     return {"id": f.id, "fournisseur_nom": f.fournisseur_nom, "numero_facture": f.numero_facture,
             "date_facture": f.date_facture.isoformat(), "total_ht": float(f.total_ht or 0), "tva_20": float(f.tva_20 or 0),
             "total_ttc": float(f.total_ttc or 0), "statut_paiement": f.statut_paiement,
             "mention_manuscrite": f.mention_manuscrite, "chemin_scan": f.chemin_scan, "calcul_juste": f.calcul_juste,
             "ecart_accord_pct": f.ecart_accord_pct, "dans_compta": f.numero_facture.upper() in pieces,
+            "comptabilisee": pieces.get(f.numero_facture.upper()),
             "lignes": [{"ref_fournisseur_brute": l.ref_fournisseur_brute, "produit_ref_canonique": l.produit_ref_canonique,
                         "designation": l.designation, "quantite": l.quantite, "pu_ht_facture": float(l.pu_ht_facture or 0),
                         "ecart_accord_ht": float(l.ecart_accord_ht) if l.ecart_accord_ht is not None else None}
                        for l in f.lignes]}
 
 
-def _pieces(db: Session) -> set[str]:
-    return {m.piece_ref.strip().upper() for m in db.scalars(select(MouvementComptable)) if m.piece_ref}
+SOURCE_SCAN = "scan"
+
+
+def _pieces(db: Session) -> dict[str, str]:
+    """Pièce comptable -> « export » (saisie par le cabinet) ou « scan » (passée depuis une facture scannée)."""
+    pieces: dict[str, str] = {}
+    for m in db.scalars(select(MouvementComptable)):
+        if m.piece_ref:
+            cle = m.piece_ref.strip().upper()
+            if pieces.get(cle) != "export":
+                pieces[cle] = SOURCE_SCAN if m.source_import == SOURCE_SCAN else "export"
+    return pieces
+
+
+def comptabiliser(db: Session, f: FactureFournisseur) -> None:
+    """Passe la facture au journal des achats (AC), sauf si le cabinet l'a déjà saisie ou si ses totaux sont faux.
+    L'écriture du scan est mise à jour à chaque nouveau scan ; l'export du cabinet la remplacera ensuite."""
+    ecritures = [m for m in db.scalars(select(MouvementComptable).where(MouvementComptable.journal == "AC"))
+                 if m.piece_ref.strip().upper() == f.numero_facture.upper()]
+    if any(m.source_import != SOURCE_SCAN for m in ecritures):
+        return
+    for m in ecritures:
+        db.delete(m)
+    if not f.calcul_juste:
+        return
+    ht, tva = Decimal(str(f.total_ht or 0)), Decimal(str(f.tva_20 or 0))
+    db.add(MouvementComptable(sens="sortie", journal="AC", date_operation=f.date_facture,
+                              libelle=f"{f.fournisseur_nom} fact. {f.numero_facture} (scan)",
+                              client_ou_tiers=f.fournisseur_nom, piece_ref=f.numero_facture, montant_ht=ht,
+                              taux_tva=20.0, montant_tva=tva, montant_ttc=Decimal(str(f.total_ttc or 0)) or ht + tva,
+                              source_import=SOURCE_SCAN))
 
 
 @router.get("/factures-fournisseurs", tags=["Factures fournisseurs"])
@@ -181,5 +211,7 @@ async def scanner_facture(fichier: UploadFile = File(...), db: Session = Depends
     else:
         facture = FactureFournisseur(numero_facture=ex.numero_facture, lignes=lignes, **champs)
         db.add(facture)
+    db.flush()
+    comptabiliser(db, facture)
     db.commit()
     return facture_out(facture, _pieces(db))
