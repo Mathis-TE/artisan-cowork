@@ -71,7 +71,7 @@ def test_import_csv_vide_400(client):
 def test_synthese_compta_apres_seed(client, db):
     stats = seed_metier(db, DOSSIER_DATA)
     assert stats["mouvements_comptables"] > 10 and stats["poses"] > 5
-    assert seed_metier(db, DOSSIER_DATA) == {"mouvements_comptables": 0, "poses": 0}  # idempotent
+    assert seed_metier(db, DOSSIER_DATA) == {"mouvements_comptables": 0, "poses": 0, "devis_historiques": 0}  # idempotent
     s = client.get("/api/comptabilite/synthese").json()
     assert s["nb_mouvements"] == stats["mouvements_comptables"] and s["totaux"]["facture_ht"] > 0
     assert client.get("/api/crm/planning").json()["resume"]["total_poses"] == stats["poses"]

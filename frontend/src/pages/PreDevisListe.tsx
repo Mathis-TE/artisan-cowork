@@ -107,6 +107,11 @@ export function PreDevisListe() {
                         <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
                           {[d.ville, d.objet].filter(Boolean).join(' · ') || '—'}
                         </div>
+                        {(d.historique || d.remarque) && (
+                          <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
+                            {d.historique && <Badge plain>Ancien suivi</Badge>} {d.remarque}
+                          </div>
+                        )}
                       </td>
                       <td className="right num">{formatEur(d.totalTtc)}</td>
                       <td>

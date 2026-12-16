@@ -116,6 +116,8 @@ interface DevisApi {
   valide_par_bruno: boolean
   logement_plus_2ans: boolean
   local_pro: boolean
+  origine?: string
+  remarque?: string
 }
 
 interface LigneDevisApi {
@@ -190,6 +192,9 @@ export interface DevisEnregistre {
   valide: boolean
   logementPlus2ans: boolean
   localPro: boolean
+  /** true : devis de l'historique importé du tableur de suivi (montant connu, pas de lignes). */
+  historique: boolean
+  remarque: string
 }
 
 export interface LigneDevis {
@@ -334,6 +339,8 @@ const versDevis = (d: DevisApi): DevisEnregistre => ({
   valide: d.valide_par_bruno,
   logementPlus2ans: d.logement_plus_2ans,
   localPro: d.local_pro,
+  historique: d.origine === 'suivi_excel',
+  remarque: d.remarque ?? '',
 })
 
 const versDevisDetail = (d: DevisDetailApi): DevisDetail => ({

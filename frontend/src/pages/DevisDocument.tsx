@@ -3,7 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Blinds, Columns2, DoorClosed, Library, Printer } from 'lucide-react'
 import { api, type DevisDetail, type LigneDevis } from '../api/client'
 import { useApi } from '../api/useApi'
-import { EtatChargement } from '../components/ui'
+import { Alert, Card, EtatChargement } from '../components/ui'
+import { statutDevis } from '../lib/labels'
 import { formatDate, formatEur, formatNombre } from '../lib/format'
 
 /**
@@ -442,6 +443,28 @@ function Document({ d }: { d: DevisDetail }) {
   )
 }
 
+/** Devis importé du tableur de suivi : seuls le montant et le suivi sont connus, pas le détail des lignes. */
+function Historique({ d }: { d: DevisDetail }) {
+  return (
+    <div style={{ maxWidth: 720, margin: 'var(--space-6) auto' }}>
+      <Card title={`Devis ${d.numero} · ${d.client}`}>
+        <Alert tone="info" title="Devis repris de l’ancien tableur de suivi">
+          Le montant et le suivi sont connus ; le détail des lignes n’existait pas dans le tableur.
+        </Alert>
+        <dl className="kv">
+          <dt>Date</dt><dd>{formatDate(d.date)}</dd>
+          <dt>Ville</dt><dd>{d.ville || '—'}</dd>
+          <dt>Objet</dt><dd>{d.objet || '—'}</dd>
+          <dt>Total HT</dt><dd>{formatEur(d.totalHt)}</dd>
+          <dt>Total TTC</dt><dd>{formatEur(d.totalTtc)}</dd>
+          <dt>Statut</dt><dd>{statutDevis[d.statut].label}{d.relances ? ` · ${d.relances} relance(s)` : ''}</dd>
+          <dt>Remarque</dt><dd>{d.remarque || '—'}</dd>
+        </dl>
+      </Card>
+    </div>
+  )
+}
+
 export function DevisDocument() {
   const { numero = '' } = useParams()
   const { data, erreur, chargement, recharger } = useApi(() => api.devisDetail(numero), [numero])
@@ -467,7 +490,7 @@ export function DevisDocument() {
         </button>
       </nav>
       <EtatChargement chargement={chargement && !data} erreur={erreur} recharger={recharger} />
-      {data && <Document d={data} />}
+      {data && (data.historique && data.lignes.length === 0 ? <Historique d={data} /> : <Document d={data} />)}
     </div>
   )
 }

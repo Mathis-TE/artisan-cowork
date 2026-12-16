@@ -13,7 +13,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import MouvementComptable, PlanningPose
+from ..models import Devis, MouvementComptable, PlanningPose
+from .import_suivi import ORIGINE as ORIGINE_SUIVI
+from .import_suivi import importer_suivi_devis
 
 # Distributeurs qui facturent Bruno sans être des fournisseurs du référentiel : nom canonique -> écritures vues.
 FOURNISSEURS_EXTERNES: dict[str, list[str]] = {
@@ -162,12 +164,16 @@ def _seed_planning(db: Session, fichier: Path) -> int:
 
 
 def seed_metier(db: Session, dossier_data: Path | None) -> dict[str, int]:
-    """Charge l'export comptable et le planning de data/ au premier démarrage (idempotent)."""
-    stats = {"mouvements_comptables": 0, "poses": 0}
+    """Charge l'export comptable, le planning et l'historique des devis de data/ au premier démarrage (idempotent).
+    Ensuite, tout se tient dans la plateforme : ces fichiers ne sont plus relus."""
+    stats = {"mouvements_comptables": 0, "poses": 0, "devis_historiques": 0}
     if dossier_data is None or not dossier_data.is_dir():
         return stats
     if not db.scalar(select(MouvementComptable.id).limit(1)):
         for csv_path in sorted((dossier_data / "02-Comptabilite").glob("*.csv")):
             stats["mouvements_comptables"] += importer_csv_compta(db, csv_path.read_bytes(), csv_path.name)["lignes_importees"]
     stats["poses"] = _seed_planning(db, dossier_data / "01-Tableurs-de-Bruno" / "planning poses 2026.xlsx")
+    suivi = next((dossier_data / "01-Tableurs-de-Bruno").glob("SUIVI DEVIS*.xlsx"), None)
+    if suivi and not db.scalar(select(Devis.id).where(Devis.origine == ORIGINE_SUIVI).limit(1)):
+        stats["devis_historiques"] = importer_suivi_devis(db, suivi)["importes"]
     return stats

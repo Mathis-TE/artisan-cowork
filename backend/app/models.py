@@ -75,6 +75,9 @@ class Devis(Base):
     # devis assisté : affaire d'origine et notes utilisées (liste JSON d'identifiants)
     affaire_id: Mapped[int | None] = mapped_column(ForeignKey("affaires.id"), nullable=True)
     notes_ids: Mapped[str] = mapped_column(String, default="[]")
+    # « application » (créé ici) ou « suivi_excel » (historique importé du tableur, sans lignes)
+    origine: Mapped[str] = mapped_column(String, default="application")
+    remarque: Mapped[str] = mapped_column(String, default="")
     affaire: Mapped["Affaire | None"] = relationship(back_populates="devis")
     lignes: Mapped[list["DevisLigne"]] = relationship(back_populates="devis", cascade="all, delete-orphan")
 

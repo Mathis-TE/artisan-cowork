@@ -121,6 +121,8 @@ class DevisOut(BaseModel):
     valide_par_bruno: bool
     logement_plus_2ans: bool
     local_pro: bool
+    origine: str = "application"
+    remarque: str = ""
 
 
 class AttestationIn(BaseModel):
