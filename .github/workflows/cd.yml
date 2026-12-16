@@ -1,0 +1,79 @@
+# Déploiement continu : après une CI verte sur main.
+#   1. Publie les images Docker (backend, frontend) sur le registre GitHub (ghcr.io), étiquetées latest + SHA.
+#   2. Si la variable de dépôt APP_URL est définie (URL Railway, issue #21), attend le redéploiement
+#      et vérifie l'appli en ligne : /api/health puis les tests E2E en lecture seule.
+# Railway redéploie lui-même depuis GitHub (option « Wait for CI » activée sur le service).
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    name: Publier les images
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - service: backend
+            context: .
+            dockerfile: backend/Dockerfile
+          - service: frontend
+            context: frontend
+            dockerfile: frontend/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Nom de l'image en minuscules
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.service }}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.event.workflow_run.head_sha || github.sha }}
+
+  verifier:
+    name: Vérifier le déploiement
+    needs: images
+    if: vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Attendre que l'API en ligne réponde
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "${{ vars.APP_URL }}/api/health"; then exit 0; fi
+            echo "tentative $i : pas encore prête (redéploiement ou réveil du service)"; sleep 20
+          done
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Tests E2E en lecture seule sur l'URL publique
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: ${{ vars.APP_URL }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test navigation partenariats alertes

@@ -1,0 +1,40 @@
+// Navigation et liaison front ↔ API (issues #13, #16 et #32).
+import { expect, test } from '@playwright/test'
+
+test("le front joint l'API à travers nginx", async ({ page, request }) => {
+  expect((await request.get('/api/health')).ok()).toBeTruthy()
+  await page.goto('/')
+  await expect(page.getByText('API connectée')).toBeVisible()
+})
+
+const pages = [
+  { lien: 'Tableau de bord', titre: 'Bonjour Bruno' },
+  { lien: 'Pré-devis', titre: 'M. et Mme Gaudin' },
+  { lien: 'Question au référentiel', titre: 'Demandez au copilote' },
+  { lien: 'Référentiel & partenaires', titre: 'Fournisseurs, accords et catalogue' },
+  { lien: 'Comptabilité', titre: "Entrées et sorties d'argent" },
+  { lien: 'Alertes & brief', titre: 'Ce qui mérite votre attention' },
+]
+
+test('chaque page du menu s’ouvre sans erreur', async ({ page }) => {
+  const erreurs: string[] = []
+  page.on('pageerror', (e) => erreurs.push(e.message))
+  await page.goto('/')
+  const menu = page.getByRole('navigation', { name: 'Navigation principale' })
+  for (const { lien, titre } of pages) {
+    await menu.getByRole('link', { name: lien }).click()
+    await expect(page.getByRole('heading', { name: titre })).toBeVisible()
+  }
+  expect(erreurs).toEqual([])
+})
+
+test('la charte graphique est consultable (issue #8)', async ({ page }) => {
+  await page.goto('/charte')
+  await expect(page.getByRole('heading', { name: 'Ardoise & Chêne' })).toBeVisible()
+})
+
+test('une route inconnue renvoie l’application (repli nginx)', async ({ request }) => {
+  const r = await request.get('/une/route/inconnue')
+  expect(r.ok()).toBeTruthy()
+  expect(await r.text()).toContain('<div id="root">')
+})

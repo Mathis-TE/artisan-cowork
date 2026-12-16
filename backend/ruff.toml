@@ -1,0 +1,9 @@
+# Lint du backend, lancé par la CI (voir .github/workflows/ci.yml) : ruff check .
+target-version = "py312"
+line-length = 130
+
+[lint]
+# Erreurs (E, W) et bugs probables (F : imports inutilisés, noms non définis...).
+select = ["E", "F", "W"]
+# E741 : les noms courts « l » sont utilisés pour « ligne » dans les tests.
+ignore = ["E501", "E741"]
