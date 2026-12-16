@@ -16,7 +16,7 @@ Fil rouge : **Bruno chiffre l'affaire Pasquier**, de la visite jusqu'au PDF, pui
    la comptabilité 2026 et le planning des poses.
 3. Ouvrir à l'avance :
    - l'onglet `http://localhost:3000/affaires` ;
-   - l'onglet Neo4j Browser `http://localhost:7474`, connecté avec le mot de passe `NEO4J_PASSWORD` du `.env`.
+   - l'onglet Neo4j Browser `http://localhost:7474`, avec « No authentication » (pas de mot de passe en local).
 4. Garder sous la main :
    - `docs/demo/note-pasquier-photo.jpg`, la note manuscrite à « photographier » ;
    - `docs/demo/memo-pasquier-depose.m4a`, à jouer sur le haut-parleur si le micro refuse ;

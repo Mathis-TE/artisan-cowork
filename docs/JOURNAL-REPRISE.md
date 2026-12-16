@@ -22,7 +22,7 @@ Projet étudiant HETIC (MD5). C'est un copilote pour **Bruno**, menuisier RGE de
   explicite de l'utilisateur.
 - **Ne jamais afficher les secrets du `.env`** : citer seulement les noms de variables. Variables présentes :
   - `GROQ_API_KEY`, `MISTRAL_API_KEY`, `GEMMINI_API_KEY`, `OPEN_ROUTER_API_KEY`, `HuggingFace_key` ;
-  - `LLM_FOURNISSEUR`, `Gemini_model`, `NEO4J_PASSWORD`.
+  - `LLM_FOURNISSEUR` et `Gemini_model`. Neo4j tourne sans mot de passe en local (`NEO4J_AUTH: none`).
 - Demander avant toute action irréversible ou visible des autres : push, force-push, suppression d'une branche
   distante, `docker volume rm`.
 - Ne pas arrêter les conteneurs des autres projets Docker de la machine.
