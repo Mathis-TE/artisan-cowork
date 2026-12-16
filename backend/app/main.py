@@ -9,9 +9,11 @@ from neo4j.exceptions import ServiceUnavailable
 from . import models  # noqa: F401  (enregistre les tables)
 from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine
 from .graph.connexion import creer_driver
+from .graph.produits import synchroniser_au_demarrage
 from .routes import router
 from .routes_affaires import router as router_affaires
 from .routes_metier import router as router_metier
+from .routes_produits import router as router_produits
 from .routes_copilote import router as router_copilote
 from .seed import chemin_referentiel, seed_referentiel
 from .seed_affaires import seed_affaires
@@ -31,6 +33,8 @@ async def lifespan(app: FastAPI):
             pass
     # le driver ne se connecte qu'à la première requête : l'API démarre même si Neo4j est absent
     app.state.graphe = creer_driver()
+    with SessionLocal() as db:  # la base fait foi pour le catalogue : le graphe est réaligné sur elle
+        synchroniser_au_demarrage(app.state.graphe, db)
     yield
     app.state.graphe.close()
 
@@ -51,6 +55,7 @@ app.include_router(router, prefix="/api")
 app.include_router(router_copilote, prefix="/api")
 app.include_router(router_affaires, prefix="/api")
 app.include_router(router_metier, prefix="/api")
+app.include_router(router_produits, prefix="/api")
 
 
 @app.exception_handler(ServiceUnavailable)

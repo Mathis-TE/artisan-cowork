@@ -20,6 +20,10 @@ services:
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway" # nécessaire sous Linux, sans effet sur Docker Desktop
+    depends_on:
+      # le catalogue de la base est recopié dans le graphe au démarrage : attendre que graph-init ait fini
+      graph-init:
+        condition: service_completed_successfully
     volumes:
       - backend-data:/app/data
     ports:
