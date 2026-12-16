@@ -16,6 +16,8 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       # Option en ligne : la clé est lue dans le fichier .env (jamais commité)
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      # Notes photo : OCR Mistral (la transcription des vocaux utilise GROQ_API_KEY)
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway" # nécessaire sous Linux, sans effet sur Docker Desktop
     volumes:

@@ -11,3 +11,6 @@ langgraph>=1.0,<2
 langchain-groq>=1.0,<2
 langchain-ollama>=1.0,<2
 langchain-neo4j>=0.11,<1
+groq>=0.11
+mistralai>=3.12,<4
+python-multipart>=0.0.9

@@ -289,3 +289,8 @@ class DevisAffaireIn(BaseModel):
     notes_ids: list[int] = []
     objet: str = ""
     contexte: ContexteIn  # contexte vu et confirmé par Bruno sur l'écran de revue
+
+
+class TexteProposeOut(BaseModel):
+    texte: str
+    fichier: str  # nom de l'original conservé dans les envois

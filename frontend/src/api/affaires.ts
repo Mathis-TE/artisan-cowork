@@ -1,6 +1,6 @@
 // Suivi commercial : pipeline des affaires, fiches clients et notes de chantier.
 import type { StatutDevis } from '../data/types'
-import { requete } from './client'
+import { ApiError, requete } from './client'
 
 export type Phase = 'contact' | 'visite' | 'devis_a_faire' | 'devis_envoye' | 'signe' | 'perdu'
 export type OrigineNote = 'saisie' | 'fichier' | 'photo' | 'vocal'
@@ -199,4 +199,21 @@ export const devisAssiste = {
       `/affaires/${affaireId}/devis`,
       json('POST', { pre_devis: preDevis, notes_ids: notesIds, objet, contexte }),
     ),
+}
+
+// ---------- Notes par photo et par la voix ----------
+async function envoyerFichier(chemin: string, fichier: Blob, nom: string): Promise<{ texte: string; fichier: string }> {
+  const corps = new FormData()
+  corps.append('fichier', fichier, nom)
+  const r = await fetch(`/api${chemin}`, { method: 'POST', body: corps })
+  if (!r.ok) {
+    const detail = await r.json().catch(() => null)
+    throw new ApiError(r.status, typeof detail?.detail === 'string' ? detail.detail : `Erreur ${r.status}`)
+  }
+  return r.json()
+}
+
+export const medias = {
+  lirePhoto: (affaireId: number, image: File) => envoyerFichier(`/affaires/${affaireId}/notes/photo`, image, image.name),
+  transcrire: (affaireId: number, audio: Blob) => envoyerFichier(`/affaires/${affaireId}/notes/vocal`, audio, 'memo.webm'),
 }

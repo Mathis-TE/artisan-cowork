@@ -2,7 +2,11 @@
 import json
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+import logging
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -14,6 +18,11 @@ from .database import get_db
 from .devis_assiste import construire_brouillon
 from .models import CHAMPS_CONTEXTE, Affaire, Client, Devis, Note
 from .routes import _appliquer_chiffrage, _prochain_numero
+from .services import ServiceIndisponible, dossier_uploads
+from .services.ocr import lire_image
+from .services.transcription import transcrire
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -184,3 +193,49 @@ def valider_devis_affaire(id: int, payload: schemas.DevisAffaireIn, db: Session 
     a.phase = "devis_envoye"
     db.commit()
     return d
+
+
+# ---------- Notes par photo et par la voix : le texte est proposé, Bruno le relit avant de l'enregistrer ----------
+IMAGES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+AUDIOS = {"audio/webm": ".webm", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/mpeg": ".mp3",
+          "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/ogg": ".ogg"}
+
+
+async def _lire_envoi(fichier: UploadFile, formats: dict[str, str], max_mo: int) -> tuple[bytes, str, str]:
+    mime = (fichier.content_type or "").split(";")[0].strip().lower()
+    if mime not in formats:
+        raise HTTPException(415, f"Format non pris en charge : {mime or 'inconnu'}.")
+    contenu = await fichier.read()
+    if len(contenu) > max_mo * 1024 * 1024:
+        raise HTTPException(413, f"Fichier trop lourd (maximum {max_mo} Mo).")
+    if not contenu:
+        raise HTTPException(400, "Fichier vide.")
+    nom = f"{uuid.uuid4().hex[:12]}{formats[mime]}"
+    (dossier_uploads() / nom).write_bytes(contenu)
+    return contenu, mime, nom
+
+
+def _appeler_service(appel, *args) -> str:
+    try:
+        return appel(*args)
+    except ServiceIndisponible as e:
+        raise HTTPException(503, str(e)) from e
+    except Exception as e:  # erreur réseau ou réponse du fournisseur : pas de trace Python côté navigateur
+        log.warning("Service externe en erreur : %s", e)
+        raise HTTPException(502, "Le service a renvoyé une erreur.") from e
+
+
+@router.post("/affaires/{id}/notes/photo", response_model=schemas.TexteProposeOut, tags=["Notes"])
+async def lire_photo(id: int, fichier: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Photo d'une note manuscrite -> texte (Mistral OCR). Rien n'est enregistré avant la relecture de Bruno."""
+    affaire_ou_404(id, db)
+    contenu, mime, nom = await _lire_envoi(fichier, IMAGES, 10)
+    return schemas.TexteProposeOut(texte=_appeler_service(lire_image, contenu, mime), fichier=nom)
+
+
+@router.post("/affaires/{id}/notes/vocal", response_model=schemas.TexteProposeOut, tags=["Notes"])
+async def lire_vocal(id: int, fichier: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Mémo vocal -> texte (Whisper sur Groq). Rien n'est enregistré avant la relecture de Bruno."""
+    affaire_ou_404(id, db)
+    contenu, _, nom = await _lire_envoi(fichier, AUDIOS, 25)
+    return schemas.TexteProposeOut(texte=_appeler_service(transcrire, contenu, Path(nom).name), fichier=nom)

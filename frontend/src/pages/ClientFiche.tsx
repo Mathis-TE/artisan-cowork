@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, FileSignature, Wand2 } from 'lucide-react'
 import { Badge, Card, EtatChargement, PageHeader, Source } from '../components/ui'
 import { NotesAffaire } from '../components/NotesAffaire'
+import { NoteMedia } from '../components/NoteMedia'
 import { affaires as api, CHAMPS_CONTEXTE, libelleContexte, PHASES, type Affaire } from '../api/affaires'
 import { useApi } from '../api/useApi'
 import { formatDate, formatEur, formatEurRond } from '../lib/format'
@@ -63,7 +64,12 @@ function AffaireBloc({ affaire }: { affaire: Affaire }) {
         <div className="grid grid--2-1">
           <div>
             <h4 className="sous-titre">Notes</h4>
-            <NotesAffaire affaireId={a.id} notes={a.notes} onChange={detail.recharger} />
+            <NotesAffaire
+              affaireId={a.id}
+              notes={a.notes}
+              onChange={detail.recharger}
+              ajoutMedia={(type, proposer) => <NoteMedia key={type} affaireId={a.id} type={type} proposer={proposer} />}
+            />
           </div>
           <div className="stack">
             <div>
