@@ -168,15 +168,20 @@ def _appliquer_chiffrage(d: Devis, payload: schemas.DevisCreate, db: Session) ->
     ) for l in calc.lignes]
 
 
-@router.post("/devis", response_model=schemas.DevisOut, status_code=201, tags=["Devis"])
-def creer_devis(payload: schemas.DevisCreate, db: Session = Depends(get_db)):
-    """Enregistre un devis en brouillon, chiffré par le moteur. Il devra être validé avant envoi."""
+def enregistrer_brouillon(payload: schemas.DevisCreate, db: Session) -> Devis:
+    """Crée le devis en brouillon, chiffré par le moteur (aussi utilisé par le devis vocal)."""
     devis = Devis(numero=_prochain_numero(db, date.today().year), date_emission=date.today(),
                   statut="brouillon", attestation_tva="non_applicable")
     _appliquer_chiffrage(devis, payload, db)
     db.add(devis)
     db.commit()
     return devis
+
+
+@router.post("/devis", response_model=schemas.DevisOut, status_code=201, tags=["Devis"])
+def creer_devis(payload: schemas.DevisCreate, db: Session = Depends(get_db)):
+    """Enregistre un devis en brouillon, chiffré par le moteur. Il devra être validé avant envoi."""
+    return enregistrer_brouillon(payload, db)
 
 
 @router.put("/devis/{numero}", response_model=schemas.DevisOut, tags=["Devis"])

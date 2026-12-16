@@ -16,9 +16,11 @@ export class ApiError extends Error {
 }
 
 async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
+  // Un envoi de fichier (FormData) fixe lui-même son Content-Type (multipart avec boundary).
+  const json = !(init?.body instanceof FormData)
   const r = await fetch(`/api${chemin}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
   })
   if (r.status === 204) return undefined as T
   if (!r.ok) {
@@ -265,6 +267,44 @@ export interface ReponseCopilote {
   alertes: string[]
 }
 
+// ---------- Devis vocal ----------
+
+export interface TranscriptionVocale {
+  transcription: string
+  modele_stt: string
+}
+
+export interface DevisVocal {
+  transcription: string
+  modeleStt: string | null
+  modeleLlm: string
+  client: string
+  ville: string
+  objet: string
+  lignes: { ref: string; designation: string; quantite: number; entendu: string }[]
+  majorations: string[]
+  logementPlus2ans: boolean
+  localPro: boolean
+  zonesOmbre: string[]
+  /** null : aucun produit du catalogue reconnu, pas de devis créé. */
+  devis: DevisEnregistre | null
+}
+
+interface DevisVocalApi {
+  transcription: string
+  modele_stt: string | null
+  modele_llm: string
+  client: string
+  ville: string
+  objet: string
+  lignes: { ref_produit: string; designation: string; quantite: number; entendu: string }[]
+  majorations_chantier: string[]
+  logement_plus_2ans: boolean
+  local_pro: boolean
+  zones_ombre: string[]
+  devis: DevisApi | null
+}
+
 // ---------- Conversions ----------
 
 const versProduit = (p: ProduitApi): Produit => ({
@@ -329,6 +369,21 @@ const versDevis = (d: DevisApi): DevisEnregistre => ({
   valide: d.valide_par_bruno,
   logementPlus2ans: d.logement_plus_2ans,
   localPro: d.local_pro,
+})
+
+const versDevisVocal = (d: DevisVocalApi): DevisVocal => ({
+  transcription: d.transcription,
+  modeleStt: d.modele_stt,
+  modeleLlm: d.modele_llm,
+  client: d.client,
+  ville: d.ville,
+  objet: d.objet,
+  lignes: d.lignes.map((l) => ({ ref: l.ref_produit, designation: l.designation, quantite: l.quantite, entendu: l.entendu })),
+  majorations: d.majorations_chantier,
+  logementPlus2ans: d.logement_plus_2ans,
+  localPro: d.local_pro,
+  zonesOmbre: d.zones_ombre,
+  devis: d.devis && versDevis(d.devis),
 })
 
 const versDevisDetail = (d: DevisDetailApi): DevisDetail => ({
@@ -407,6 +462,18 @@ export const api = {
       body: JSON.stringify({ attestation_tva }),
     }).then(versDevis),
   regles: () => requete<RegleApi[]>('/regles'),
+  /** Étape 1 du devis vocal : Whisper transcrit le mémo. */
+  transcrireMemo: (audio: Blob, nomFichier: string) => {
+    const corps = new FormData()
+    corps.append('audio', audio, nomFichier)
+    return requete<TranscriptionVocale>('/vocal/transcrire', { method: 'POST', body: corps })
+  },
+  /** Étape 2 : un LLM rédige le pré-devis, le moteur le chiffre et l'enregistre en brouillon. */
+  devisVocal: (transcription: string, modele_stt: string | null) =>
+    requete<DevisVocalApi>('/vocal/devis', {
+      method: 'POST',
+      body: JSON.stringify({ transcription, modele_stt }),
+    }).then(versDevisVocal),
   validerDevis: (numero: string) =>
     requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/valider`, { method: 'POST' }).then(versDevis),
 }

@@ -37,7 +37,7 @@ def test_groq_exige_une_cle(monkeypatch):
 
 def test_fournisseur_inconnu_refuse(monkeypatch):
     monkeypatch.setenv("LLM_FOURNISSEUR", "openai")
-    with pytest.raises(LLMNonConfigure, match="ollama ou groq"):
+    with pytest.raises(LLMNonConfigure, match="ollama, groq ou gemini"):
         creer_chat()
 
 
