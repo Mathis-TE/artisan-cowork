@@ -12,6 +12,7 @@ from .graph.connexion import creer_driver
 from .routes import router
 from .routes_copilote import router as router_copilote
 from .seed import seed_referentiel
+from .seed_affaires import seed_affaires
 
 
 @asynccontextmanager
@@ -20,6 +21,7 @@ async def lifespan(app: FastAPI):
     ajouter_colonnes_manquantes(engine)
     with SessionLocal() as db:
         seed_referentiel(db)
+        seed_affaires(db)
     # le driver ne se connecte qu'à la première requête : l'API démarre même si Neo4j est absent
     app.state.graphe = creer_driver()
     yield
