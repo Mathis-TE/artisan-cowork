@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { Boxes, Handshake } from 'lucide-react'
-import { Badge, Card, EtatChargement, Kpi, Origine, PageHeader, Source } from '../components/ui'
+import { Boxes, Handshake, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Alert, Badge, Card, EtatChargement, Kpi, Origine, PageHeader, Source } from '../components/ui'
+import { ProduitFormulaire } from '../components/ProduitFormulaire'
+import { catalogue, depuisProduit, formulaireVide, type FormulaireProduit } from '../api/referentiel'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
-import type { Accord } from '../data/types'
+import type { Accord, Produit } from '../data/types'
 import { formatDate, formatEur, formatNombre, joursAvant } from '../lib/format'
 import type { Tone } from '../lib/labels'
 
@@ -22,6 +24,30 @@ export function Partenariats() {
   const [cat, setCat] = useState('Toutes')
   const produits = useApi(api.produits)
   const accords = useApi(api.accords)
+  const choix = useApi(catalogue.choix)
+  const [edition, setEdition] = useState<{ initial: FormulaireProduit; creation: boolean } | null>(null)
+  const [message, setMessage] = useState<{ tone: 'success' | 'danger'; texte: string } | null>(null)
+
+  function finEdition(enregistre: boolean) {
+    if (enregistre && edition) {
+      setMessage({ tone: 'success', texte: `${edition.creation ? 'Produit ajouté' : 'Produit modifié'} : base et graphe du copilote à jour.` })
+      produits.recharger()
+      accords.recharger()
+    }
+    setEdition(null)
+  }
+
+  async function supprimer(p: Produit) {
+    if (!window.confirm(`Supprimer ${p.ref} (${p.designation}) du catalogue ?`)) return
+    try {
+      await catalogue.supprimer(p.ref)
+      setMessage({ tone: 'success', texte: `${p.ref} supprimé : base et graphe du copilote à jour.` })
+      produits.recharger()
+      accords.recharger()
+    } catch (err) {
+      setMessage({ tone: 'danger', texte: (err as Error).message })
+    }
+  }
 
   const listeProduits = produits.data ?? []
   const listeAccords = accords.data ?? []
@@ -114,6 +140,31 @@ export function Partenariats() {
         )}
       </Card>
 
+      {message && (
+        <div style={{ marginBottom: 'var(--space-4)' }}>
+          <Alert tone={message.tone} title={message.tone === 'success' ? 'Catalogue mis à jour' : 'Action refusée'}>
+            {message.texte}
+          </Alert>
+        </div>
+      )}
+
+      {edition && choix.data && (
+        <ProduitFormulaire key={edition.initial.ref || 'nouveau'} initial={edition.initial} creation={edition.creation} choix={choix.data} onFini={finEdition} />
+      )}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-3)' }}>
+        <button
+          className="btn btn--primary btn--sm"
+          disabled={!choix.data}
+          onClick={() => {
+            setMessage(null)
+            setEdition({ initial: formulaireVide, creation: true })
+          }}
+        >
+          <Plus aria-hidden /> Ajouter un produit
+        </button>
+      </div>
+
       <Card
         title="Catalogue produits"
         icon={<Boxes aria-hidden />}
@@ -142,6 +193,7 @@ export function Partenariats() {
                   <th className="right">Vente HT</th>
                   <th className="right">Pose</th>
                   <th className="right">Uw / ΔR</th>
+                  <th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -164,6 +216,21 @@ export function Partenariats() {
                       {formatNombre(p.tempsPoseH)} h · {formatNombre(p.tauxHorairePose)} €
                     </td>
                     <td className="right num">{p.uw === null ? '—' : formatNombre(p.uw)}</td>
+                    <td className="right" style={{ whiteSpace: 'nowrap' }}>
+                      <button
+                        className="btn btn--ghost btn--sm"
+                        aria-label={`Modifier ${p.ref}`}
+                        onClick={() => {
+                          setMessage(null)
+                          setEdition({ initial: depuisProduit(p), creation: false })
+                        }}
+                      >
+                        <Pencil aria-hidden />
+                      </button>
+                      <button className="btn btn--ghost btn--sm" aria-label={`Supprimer ${p.ref}`} onClick={() => supprimer(p)}>
+                        <Trash2 aria-hidden />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

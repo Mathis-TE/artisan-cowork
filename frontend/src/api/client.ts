@@ -23,7 +23,12 @@ export async function requete<T>(chemin: string, init?: RequestInit): Promise<T>
   if (r.status === 204) return undefined as T
   if (!r.ok) {
     const corps = await r.json().catch(() => null)
-    const detail = typeof corps?.detail === 'string' ? corps.detail : `Erreur ${r.status}`
+    const detail =
+      typeof corps?.detail === 'string'
+        ? corps.detail
+        : Array.isArray(corps?.detail) // refus de validation de FastAPI : liste de { loc, msg }
+          ? corps.detail.map((e: { msg?: string }) => String(e.msg ?? '').replace(/^Value error, /, '')).join(' · ')
+          : `Erreur ${r.status}`
     throw new ApiError(r.status, detail)
   }
   return r.json() as Promise<T>
