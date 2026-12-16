@@ -255,3 +255,36 @@ class ClientDetailOut(BaseModel):
     telephone: str
     email: str
     affaires: list[AffaireOut]
+
+
+# ---------- Devis assisté ----------
+class QuestionContexte(BaseModel):
+    champ: Literal["logement_plus_2ans", "local_pro"]
+    question: str
+
+
+class BrouillonIn(BaseModel):
+    notes_ids: list[int] = []
+    complement: str = Field(default="", max_length=4000)
+    reponses: ContexteIn | None = None
+
+
+class BrouillonOut(BaseModel):
+    extraction: dict  # Extraction (lignes justifiées, faits, méthode llm/secours)
+    contexte: dict[str, bool | int | None]
+    justifications: dict[str, str]
+    questions_contexte: list[QuestionContexte]  # bloquent la TVA et la validation
+    points_a_verifier: list[str]  # ne bloquent pas : produit non reconnu, précision à demander…
+    a_chiffrer_plus_tard: list[str]
+    pre_devis_in: PreDevisIn | None
+    chiffrage: PreDevisOut | None
+    tva_bloquee: bool
+    alertes: list[str]
+    sources: list[str]
+
+
+class DevisAffaireIn(BaseModel):
+    pre_devis: PreDevisIn
+    notes_ids: list[int] = []
+    objet: str = ""
+    contexte: ContexteIn  # contexte vu et confirmé par Bruno sur l'écran de revue

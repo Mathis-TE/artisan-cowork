@@ -1,11 +1,18 @@
 """Suivi commercial de Bruno : pipeline des affaires, fiches clients et notes de chantier."""
+import json
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from . import schemas
+from .copilote.extraction_notes import appelant_depuis_chat
+from .copilote.llm import LLMNonConfigure
 from .database import get_db
-from .models import CHAMPS_CONTEXTE, Affaire, Client, Note
+from .devis_assiste import construire_brouillon
+from .models import CHAMPS_CONTEXTE, Affaire, Client, Devis, Note
+from .routes import _appliquer_chiffrage, _prochain_numero
 
 router = APIRouter()
 
@@ -114,3 +121,61 @@ def supprimer_note(id: int, db: Session = Depends(get_db)):
     db.delete(n)
     db.commit()
     return Response(status_code=204)
+
+
+# ---------- Devis assisté ----------
+def chat_optionnel():
+    """Le modèle du copilote, ou None s'il n'est pas configuré : l'extraction bascule alors sur le repli."""
+    from .routes_copilote import _chat
+
+    try:
+        return _chat()
+    except LLMNonConfigure:
+        return None
+
+
+def _notes_de(a: Affaire, ids: list[int]) -> list[Note]:
+    if not ids:
+        return list(a.notes)
+    a_moi = {n.id: n for n in a.notes}
+    etrangeres = [i for i in ids if i not in a_moi]
+    if etrangeres:
+        raise HTTPException(422, f"Notes absentes de cette affaire : {', '.join(map(str, etrangeres))}")
+    return [a_moi[i] for i in ids]
+
+
+@router.post("/affaires/{id}/brouillon-devis", response_model=schemas.BrouillonOut, tags=["Devis assisté"])
+def brouillon_devis(id: int, payload: schemas.BrouillonIn, aujourdhui: date | None = None,
+                    db: Session = Depends(get_db), chat=Depends(chat_optionnel)):
+    """Le copilote lit les notes, le moteur chiffre. Les réponses de Bruno sont d'abord enregistrées dans l'affaire."""
+    a = affaire_ou_404(id, db)
+    notes = _notes_de(a, payload.notes_ids)
+    if payload.reponses:
+        appliquer_contexte(a, payload.reponses)
+        db.commit()
+    appeler = appelant_depuis_chat(chat) if chat is not None else None
+    return construire_brouillon(db, a, notes, payload.complement, appeler, aujourdhui or date.today())
+
+
+@router.post("/affaires/{id}/devis", response_model=schemas.DevisOut, status_code=201, tags=["Devis assisté"])
+def valider_devis_affaire(id: int, payload: schemas.DevisAffaireIn, db: Session = Depends(get_db)):
+    """Bruno a tout vérifié : le devis est chiffré par le moteur, validé, rattaché à l'affaire et ses notes."""
+    a = affaire_ou_404(id, db)
+    notes = _notes_de(a, payload.notes_ids)
+    appliquer_contexte(a, payload.contexte)
+    if a.logement_plus_2ans is None or a.local_pro is None:
+        db.rollback()
+        raise HTTPException(409, "Contexte TVA incomplet : répondez aux questions avant de valider.")
+    pre_devis = payload.pre_devis.model_copy(update={"logement_plus_2ans": a.logement_plus_2ans,
+                                                     "local_pro": a.local_pro})
+    d = Devis(numero=_prochain_numero(db, date.today().year), date_emission=date.today(), statut="envoye",
+              attestation_tva="non_applicable", valide_par_bruno=True,
+              notes_ids=json.dumps([n.id for n in notes]))
+    with db.no_autoflush:  # le chiffrage interroge la base : pas d'écriture d'un devis encore incomplet
+        _appliquer_chiffrage(d, schemas.DevisCreate(client=a.client.nom, ville=a.ville,
+                                                    objet=payload.objet or a.titre, pre_devis=pre_devis), db)
+    d.affaire = a
+    db.add(d)
+    a.phase = "devis_envoye"
+    db.commit()
+    return d
