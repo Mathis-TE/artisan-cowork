@@ -96,7 +96,7 @@ export interface MoisCompta {
 export interface Alerte {
   id: string
   severite: Severite
-  module: 'CRM' | 'Devis' | 'Partenariats' | 'Comptabilité' | 'Planning'
+  module: 'CRM' | 'Devis' | 'Partenariats' | 'Comptabilité' | 'Planning' | 'Factures'
   titre: string
   detail: string
   source: string

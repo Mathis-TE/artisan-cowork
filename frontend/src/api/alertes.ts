@@ -1,28 +1,45 @@
-import { alertes as alertesDemo } from '../data/demo'
 import type { Alerte } from '../data/types'
 import { api } from './client'
 
 export interface AlerteAffichee extends Alerte {
+  /** Page de l'application où traiter l'alerte. */
+  lien: string
   /** true : calculée par l'API ; false : donnée de démonstration. */
   api: boolean
 }
 
 const actionParModule: Record<string, string> = {
   Partenariats: 'Renégocier',
-  Devis: 'Demander l’attestation',
+  Devis: 'Relancer le client',
+  Factures: 'Voir la facture',
+  Planning: 'Revoir le temps de pose',
 }
 
 const ordre = { critique: 0, moderee: 1, info: 2 }
 
-/** Alertes de l'API + alertes de démo pour les modules que l'API ne couvre pas encore. */
+const pageParModule: Record<string, string> = {
+  Partenariats: '/partenariats',
+  Factures: '/factures',
+  Planning: '/planning',
+  Comptabilité: '/comptabilite',
+}
+
+/** Les alertes de devis portent leur numéro en fin d'identifiant (« devis-sans-reponse-D2026-101 »). */
+export function lienAlerte(id: string, module: string): string {
+  const devis = id.match(/D\d{4}-\d+$/)
+  if (module === 'Devis' && devis) return `/devis/${devis[0]}`
+  return pageParModule[module] ?? '/'
+}
+
+/** Alertes calculées par l'API depuis la base (accords, devis, factures scannées, planning). */
 export async function chargerAlertes(): Promise<AlerteAffichee[]> {
   const venant = await api.alertes()
   const live: AlerteAffichee[] = venant.map((a) => ({
     ...a,
     module: a.module as Alerte['module'],
-    action: actionParModule[a.module] ?? 'Voir',
+    action: a.id.startsWith('attestation-') ? 'Demander l’attestation' : (actionParModule[a.module] ?? 'Voir'),
+    lien: lienAlerte(a.id, a.module),
     api: true,
   }))
-  const demo: AlerteAffichee[] = alertesDemo.map((a) => ({ ...a, api: false }))
-  return [...live, ...demo].sort((x, y) => ordre[x.severite] - ordre[y.severite] || Number(y.api) - Number(x.api))
+  return live.sort((x, y) => ordre[x.severite] - ordre[y.severite])
 }

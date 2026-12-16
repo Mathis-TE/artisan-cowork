@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from . import schemas
+from .alertes_metier import alertes_metier
 from .database import get_db
 from .engine import pricing
 from .engine.alerts import accord_en_vigueur, alerte_accord
@@ -69,6 +70,7 @@ def lister_alertes(aujourdhui: date | None = None, db: Session = Depends(get_db)
                 module="Devis", titre=f"{d.numero} : attestation de TVA non reçue",
                 detail="TVA réduite appliquée sans attestation du client.", source=f"Devis {d.numero}",
             ))
+    alertes += alertes_metier(db, jour)
     ordre = {"critique": 0, "moderee": 1, "info": 2}
     return sorted(alertes, key=lambda x: ordre[x.severite])
 

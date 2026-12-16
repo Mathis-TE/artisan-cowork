@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Coffee, OctagonAlert, AlertTriangle, Info } from 'lucide-react'
 import { Badge, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
 import { chargerAlertes } from '../api/alertes'
@@ -24,7 +25,7 @@ export function Alertes() {
       <PageHeader
         eyebrow="Alertes & brief du matin"
         title="Ce qui mérite votre attention"
-        description="Anomalies CRM, accords fournisseurs, avoirs attendus et dépassements de pose, triés par gravité."
+        description="Calculées depuis la base : accords fournisseurs, devis sans réponse, factures scannées (avoirs, écarts de prix, totaux faux) et dérives des temps de pose, triées par gravité."
       />
 
       <section className="brief">
@@ -73,7 +74,9 @@ export function Alertes() {
                     <p className="muted">{a.detail}</p>
                     <Source rule>{a.source}</Source>
                   </div>
-                  <button className="btn btn--secondary btn--sm">{a.action}</button>
+                  <Link to={a.lien} className="btn btn--secondary btn--sm">
+                    {a.action}
+                  </Link>
                 </article>
               )
             })}
