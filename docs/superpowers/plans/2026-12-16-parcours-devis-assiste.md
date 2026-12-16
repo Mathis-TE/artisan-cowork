@@ -45,7 +45,7 @@
 
 ---
 
-### Tâche 1 : tables Client, Affaire et Note, et seed des affaires à partir des notes
+### Task 1: tables Client, Affaire et Note, et seed des affaires à partir des notes
 
 **Fichiers :**
 - Modifier : `backend/app/models.py` (ajouter `Client`, `Affaire`, `Note`, et sur `Devis` les champs `affaire_id` et `notes_ids`)
@@ -80,7 +80,7 @@
 - [ ] **Étape 4 : lancer toute la suite backend.** Résultat attendu : tout est vert.
 - [ ] **Étape 5 : commit** `feat(affaires): tables client, affaire, note et seed depuis les notes de chantier`.
 
-### Tâche 2 : routes clients, affaires et notes en texte
+### Task 2: routes clients, affaires et notes en texte
 
 **Fichiers :**
 - Créer : `backend/app/routes_affaires.py`
@@ -111,7 +111,7 @@
 - [ ] **Étape 4 : lancer toute la suite backend.** Résultat attendu : vert.
 - [ ] **Étape 5 : commit** `feat(affaires): routes clients, affaires, phases et notes`.
 
-### Tâche 3 : pipeline et fiche client (front)
+### Task 3: pipeline et fiche client (front)
 
 **Fichiers :**
 - Créer : `frontend/src/api/affaires.ts`, `frontend/src/pages/Affaires.tsx`, `frontend/src/pages/ClientFiche.tsx`
@@ -143,7 +143,7 @@
 - [ ] **Étape 4 : lancer `npm test`, `npm run build`, puis `docker compose up -d --build` et `npm run test:e2e`.** Résultat attendu : tout est vert, y compris `navigation.spec.ts`. Ajouter « Affaires » à la liste des liens de ce test.
 - [ ] **Étape 5 : commit** `feat(front): pipeline des affaires et fiche client`.
 
-### Tâche 4 : extraction des notes (LLM injecté et repli sans LLM)
+### Task 4: extraction des notes (LLM injecté et repli sans LLM)
 
 **Fichiers :**
 - Créer : `backend/app/copilote/alias.py` (`ALIAS_PRODUITS`, recopié tel quel de la branche de Daryl : `git show origin/feature/integration-llm-huggingface:backend/app/graph/ontologie.py`)
@@ -179,7 +179,7 @@
 - [ ] **Étape 4 : lancer toute la suite backend.** Résultat attendu : vert.
 - [ ] **Étape 5 : commit** `feat(copilote): extraction structurée des notes avec contrôles et repli`.
 
-### Tâche 5 : brouillon de devis et validation rattachée à l'affaire
+### Task 5: brouillon de devis et validation rattachée à l'affaire
 
 **Fichiers :**
 - Créer : `backend/app/devis_assiste.py`
@@ -234,7 +234,7 @@
 - [ ] **Étape 4 : lancer toute la suite backend.** Résultat attendu : vert.
 - [ ] **Étape 5 : commit** `feat(devis): brouillon de devis depuis les notes, chiffré par le moteur`.
 
-### Tâche 6 : écran de revue et PDF
+### Task 6: écran de revue et PDF
 
 **Fichiers :**
 - Créer : `frontend/src/pages/DevisRevue.tsx` (route `affaires/:id/devis`)
@@ -269,7 +269,7 @@
 - [ ] **Étape 4 : lancer `npm test`, `npm run build` et `npm run test:e2e`.** Résultat attendu : vert.
 - [ ] **Étape 5 : commit** `feat(front): revue du devis assisté, validation et impression PDF`.
 
-### Tâche 7 : discussion avec le copilote dans la revue
+### Task 7: discussion avec le copilote dans la revue
 
 **Fichiers :**
 - Créer : `frontend/src/components/CopiloteDevis.tsx`
@@ -291,7 +291,7 @@
 - [ ] **Étape 4 : lancer `npm test` et `npm run build`, puis faire un essai à la main sur Ollama.** Question : « pourquoi cette TVA ? ». La réponse doit citer une règle avec ses sources.
 - [ ] **Étape 5 : commit** `feat(front): discussion avec le copilote pendant la revue du devis`.
 
-### Tâche 8 : notes par photo (Mistral OCR) et par la voix (Whisper sur Groq)
+### Task 8: notes par photo (Mistral OCR) et par la voix (Whisper sur Groq)
 
 **Fichiers :**
 - Créer : `backend/app/services/__init__.py`, `backend/app/services/ocr.py`, `backend/app/services/transcription.py`
@@ -325,7 +325,7 @@
 - [ ] **Étape 4 : lancer la suite backend, `npm run build`, puis faire un essai réel.** Avec `scan_DOC_20260156.jpg`, du texte doit être lu. Un enregistrement de 5 secondes doit être transcrit.
 - [ ] **Étape 5 : commit** `feat(notes): ajout de notes par photo (OCR) et par la voix (transcription)`.
 
-### Tâche 9 : factures fournisseurs, comptabilité et planning (backend repris de Daryl)
+### Task 9: factures fournisseurs, comptabilité et planning (backend repris de Daryl)
 
 **Fichiers :**
 - Modifier : `backend/app/models.py`. Recopier de `origin/feature/integration-llm-huggingface` les modèles `FactureFournisseur`, `FactureLigne`, `MouvementComptable` et `PlanningPose`, en retirant leurs relations vers `Chantier` et `NoteChantier`. `PlanningPose.devis_id` est conservé.
@@ -350,7 +350,7 @@
 - [ ] **Étape 4 : lancer toute la suite backend.** Résultat attendu : vert.
 - [ ] **Étape 5 : commit** `feat(metier): factures fournisseurs scannées, comptabilité et planning des poses`.
 
-### Tâche 10 : pages métier, tableau de bord réel et retrait de la démonstration
+### Task 10: pages métier, tableau de bord réel et retrait de la démonstration
 
 **Fichiers :**
 - Modifier :
@@ -374,7 +374,7 @@
 - [ ] **Étape 4 : lancer `npm test`, `npm run build`, `npm run lint` et `npm run test:e2e`, puis la suite backend.** Résultat attendu : tout est vert.
 - [ ] **Étape 5 : commit** `feat(front): pages factures, comptabilité et planning branchées sur l'API, sans données de démo`.
 
-### Tâche 11 : répétition générale sur Groq
+### Task 11: répétition générale sur Groq
 
 **Fichiers :**
 - Créer : `docs/demo/scenario-video.md`, le déroulé minuté des 10 minutes :
