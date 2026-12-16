@@ -49,6 +49,7 @@ export interface FactureScannee {
 
 export interface Pose {
   id: number
+  affaire_id: number | null
   semaine: string
   jour: string
   equipe: string
