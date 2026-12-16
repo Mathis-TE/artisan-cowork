@@ -138,26 +138,79 @@ def lister_devis(statut: schemas.StatutDevis | None = None, db: Session = Depend
     return db.scalars(q).all()
 
 
+# Une fois parti chez le client, un devis ne se modifie plus et ne se supprime plus (traçabilité).
+STATUTS_ENVOYES = ("envoye", "en_attente", "relance", "signe")
+
+
+def _prochain_numero(db: Session, annee: int) -> str:
+    """Numéro suivant le plus grand de l'année : jamais réattribué, même après une suppression."""
+    prefixe = f"D{annee}-"
+    suffixes = [int(n.removeprefix(prefixe)) for n in db.scalars(select(Devis.numero).where(Devis.numero.like(f"{prefixe}%")))
+                if n.removeprefix(prefixe).isdigit()]
+    return f"{prefixe}{max(suffixes, default=100) + 1:03d}"
+
+
+def _appliquer_chiffrage(d: Devis, payload: schemas.DevisCreate, db: Session) -> None:
+    """Chiffre le pré-devis avec le moteur et recopie client, contexte, lignes et totaux dans le devis."""
+    calc = _calculer(payload.pre_devis, db, date.today())
+    avec_5_5 = any(t.taux == Decimal("5.5") for t in calc.tva)
+    d.client, d.ville, d.objet = payload.client, payload.ville, payload.objet
+    d.logement_plus_2ans, d.local_pro = payload.pre_devis.logement_plus_2ans, payload.pre_devis.local_pro
+    d.total_ht, d.total_ttc = calc.total_ht, calc.total_ttc
+    if not avec_5_5:
+        d.attestation_tva = "non_applicable"
+    elif d.attestation_tva in (None, "non_applicable"):
+        d.attestation_tva = "a_fournir"
+    d.lignes = [DevisLigne(
+        produit_ref=l.ref_produit, quantite=l.quantite, pu_vente_ht=l.pu_vente_ht,
+        total_fourniture_ht=l.total_fourniture_ht, heures_pose=l.heures_pose, total_pose_ht=l.total_pose_ht,
+        taux_tva=float(l.taux_tva), code_regle_tva=l.code_regle_tva, majorations=",".join(l.majorations),
+    ) for l in calc.lignes]
+
+
 @router.post("/devis", response_model=schemas.DevisOut, status_code=201, tags=["Devis"])
 def creer_devis(payload: schemas.DevisCreate, db: Session = Depends(get_db)):
     """Enregistre un devis en brouillon, chiffré par le moteur. Il devra être validé avant envoi."""
-    calc = _calculer(payload.pre_devis, db, date.today())
-    n = (db.scalar(select(func.count()).select_from(Devis)) or 0) + 1
-    numero = f"D{date.today().year}-{100 + n:03d}"
-    avec_5_5 = any(t.taux == Decimal("5.5") for t in calc.tva)
-    devis = Devis(
-        numero=numero, date_emission=date.today(), client=payload.client, ville=payload.ville, objet=payload.objet,
-        statut="brouillon", total_ht=calc.total_ht, total_ttc=calc.total_ttc,
-        attestation_tva="a_fournir" if avec_5_5 else "non_applicable",
-        lignes=[DevisLigne(
-            produit_ref=l.ref_produit, quantite=l.quantite, pu_vente_ht=l.pu_vente_ht,
-            total_fourniture_ht=l.total_fourniture_ht, heures_pose=l.heures_pose, total_pose_ht=l.total_pose_ht,
-            taux_tva=float(l.taux_tva), code_regle_tva=l.code_regle_tva, majorations=",".join(l.majorations),
-        ) for l in calc.lignes],
-    )
+    devis = Devis(numero=_prochain_numero(db, date.today().year), date_emission=date.today(),
+                  statut="brouillon", attestation_tva="non_applicable")
+    _appliquer_chiffrage(devis, payload, db)
     db.add(devis)
     db.commit()
     return devis
+
+
+@router.put("/devis/{numero}", response_model=schemas.DevisOut, tags=["Devis"])
+def modifier_devis(numero: str, payload: schemas.DevisCreate, db: Session = Depends(get_db)):
+    """Remplace client, lignes et contexte, puis rechiffre. La validation de Bruno est retirée :
+    un devis modifié doit être revalidé. Refusé (409) une fois le devis envoyé."""
+    d = _devis_ou_404(numero, db)
+    if d.statut in STATUTS_ENVOYES:
+        raise HTTPException(409, f"Devis {d.statut} : il ne se modifie plus. Créez un nouveau devis.")
+    _appliquer_chiffrage(d, payload, db)
+    d.valide_par_bruno = False
+    db.commit()
+    return d
+
+
+@router.delete("/devis/{numero}", status_code=204, tags=["Devis"])
+def supprimer_devis(numero: str, db: Session = Depends(get_db)):
+    """Supprime un devis jamais envoyé (brouillon, à refaire, perdu). Refusé (409) sinon."""
+    d = _devis_ou_404(numero, db)
+    if d.statut in STATUTS_ENVOYES:
+        raise HTTPException(409, f"Devis {d.statut} : il ne se supprime pas (traçabilité). Passez-le en « perdu ».")
+    db.delete(d)
+    db.commit()
+
+
+@router.patch("/devis/{numero}/attestation", response_model=schemas.DevisOut, tags=["Devis"])
+def changer_attestation(numero: str, payload: schemas.AttestationIn, db: Session = Depends(get_db)):
+    """Suivi de l'attestation de TVA réduite (reçue ou non du client)."""
+    d = _devis_ou_404(numero, db)
+    if d.attestation_tva == "non_applicable" and payload.attestation_tva != "non_applicable":
+        raise HTTPException(409, "Aucune ligne à TVA réduite : pas d'attestation à suivre sur ce devis.")
+    d.attestation_tva = payload.attestation_tva
+    db.commit()
+    return d
 
 
 def _devis_ou_404(numero: str, db: Session) -> Devis:
@@ -202,7 +255,7 @@ def detail_devis(numero: str, db: Session = Depends(get_db)):
             ref_produit=p.ref, designation=p.designation, categorie=p.categorie, dimensions=p.dimensions,
             uw=p.uw, quantite=l.quantite, pu_vente_ht=l.pu_vente_ht, total_fourniture_ht=l.total_fourniture_ht,
             taux_horaire_pose=taux_h, heures_base=heures_base, montant_pose_base_ht=pose_base,
-            majoration=majoration, heures_pose=heures, total_pose_ht=total_pose,
+            majorations=codes, majoration=majoration, heures_pose=heures, total_pose_ht=total_pose,
             taux_tva=taux_tva, code_regle_tva=l.code_regle_tva,
         ))
         lignes_calc.append(pricing.LigneCalculee(
@@ -233,8 +286,10 @@ def valider_devis(numero: str, db: Session = Depends(get_db)):
 @router.patch("/devis/{numero}/statut", response_model=schemas.DevisOut, tags=["Devis"])
 def changer_statut(numero: str, payload: schemas.StatutIn, db: Session = Depends(get_db)):
     d = _devis_ou_404(numero, db)
-    if payload.statut in ("envoye", "en_attente", "relance", "signe") and not d.valide_par_bruno:
+    if payload.statut in STATUTS_ENVOYES and not d.valide_par_bruno:
         raise HTTPException(409, "Devis non validé par Bruno : envoi bloqué (garde-fou).")
+    if payload.statut == "relance" and d.statut != "relance":
+        d.nb_relances += 1
     d.statut = payload.statut
     db.commit()
     return d

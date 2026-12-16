@@ -93,9 +93,15 @@ export function PreDevis() {
         description="Chiffré par le moteur du backend à partir de note_01.txt. Chaque montant cite sa règle ou sa source : rien ne part chez le client sans votre validation."
         actions={
           <>
-            <button className="btn btn--secondary" disabled={valide}>
-              <Pencil aria-hidden /> Modifier
-            </button>
+            {devis ? (
+              <Link to={`/pre-devis/${encodeURIComponent(devis.numero)}`} className="btn btn--secondary">
+                <Pencil aria-hidden /> Modifier
+              </Link>
+            ) : (
+              <button className="btn btn--secondary" disabled title="Enregistrez le devis pour le modifier">
+                <Pencil aria-hidden /> Modifier
+              </button>
+            )}
             {devis ? (
               <Link to={`/devis/${encodeURIComponent(devis.numero)}`} className="btn btn--primary">
                 <FileDown aria-hidden /> Voir le devis / PDF
@@ -286,8 +292,8 @@ export function PreDevis() {
                 <p className="muted">
                   {valide ? (
                     <>
-                      Enregistré en base au statut « Brouillon », validé ({formatEur(devis!.totalTtc)} TTC). Il apparaît dans le{' '}
-                      <Link to="/">tableau de bord</Link> ·{' '}
+                      Enregistré en base au statut « Brouillon », validé ({formatEur(devis!.totalTtc)} TTC). Il apparaît dans la{' '}
+                      <Link to="/pre-devis">liste des devis</Link> ·{' '}
                       <Link to={`/devis/${encodeURIComponent(devis!.numero)}`}>ouvrir le document client</Link>.
                     </>
                   ) : (
