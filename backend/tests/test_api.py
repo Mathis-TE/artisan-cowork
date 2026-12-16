@@ -1,7 +1,7 @@
 from datetime import date
 
 from app.engine.alerts import alerte_accord
-from app.models import Accord
+from app.models import Accord, Devis
 from sqlalchemy import select
 
 
@@ -143,3 +143,136 @@ def test_suivi_attestation_tva(client):
         "client": "x", "pre_devis": BAIE | {"local_pro": True, "logement_plus_2ans": False}}).json()
     assert sans_tva_reduite["attestation_tva"] == "non_applicable"
     assert client.patch(f"/api/devis/{c['numero']}/attestation", json={"attestation_tva": "fournie"}).status_code == 409
+
+
+def test_pre_devis_multi_taux_sci_tilleuls_et_remise_fournisseur(client):
+    r = client.post("/api/pre-devis/calculer", params={"aujourdhui": "2026-12-15"}, json={
+        "logement_plus_2ans": True,
+        "local_pro": False,
+        "lignes": [
+            {"ref_produit": "KL-FEN-ALU-01", "quantite": 2},
+            {"ref_produit": "KL-BAIE-ALU-02", "quantite": 1, "local_pro": True},
+        ],
+    })
+    assert r.status_code == 200
+    b = r.json()
+    l_fen, l_baie = b["lignes"]
+    assert l_fen["code_regle_tva"] == "RGE-FEN-01"
+    assert float(l_fen["taux_tva"]) == 5.5
+    assert any("Sw >= 0.3" in res for res in l_fen["reserves_tva"])
+    assert float(l_fen["prix_achat_net_ht"]) == 386.40  # 420 x 0.92 (remise K-Line 8 %)
+    assert float(l_fen["taux_marge_reelle_pct"]) == 36.55  # (609 - 386.40) / 609 x 100
+    assert l_baie["code_regle_tva"] == "TVA-NEUF-AGENC-06"
+    assert float(l_baie["taux_tva"]) == 20.0
+    assert [float(t["taux"]) for t in b["tva"]] == [5.5, 20.0]
+
+
+def test_attestation_et_mention_tva_10_pct(client):
+    # VR-SOLAIRE-BUB-08 a Delta R = 0.22 (seuil strict > 0.22) -> TVA 10 % (TVA-RENO-STD-05)
+    pre = client.post("/api/pre-devis/calculer", params={"aujourdhui": "2026-12-15"}, json={
+        "lignes": [{"ref_produit": "VR-SOLAIRE-BUB-08", "quantite": 1}],
+    })
+    assert pre.status_code == 200
+    pb = pre.json()
+    assert pb["lignes"][0]["code_regle_tva"] == "TVA-RENO-STD-05"
+    assert any("279-0 bis" in m or "10%" in m for m in pb["mentions_obligatoires"])
+
+    c = client.post("/api/devis", json={
+        "client": "M. Volet", "ville": "Angers", "objet": "Volet solaire",
+        "pre_devis": {"lignes": [{"ref_produit": "VR-SOLAIRE-BUB-08", "quantite": 1}]},
+    })
+    assert c.status_code == 201
+    assert c.json()["attestation_tva"] == "a_fournir"
+    detail = client.get(f"/api/devis/{c.json()['numero']}").json()
+    assert any("279-0 bis" in m or "10%" in m for m in detail["mentions_obligatoires"])
+
+    # Agencement 20 % uniquement -> attestation non_applicable
+    c20 = client.post("/api/devis", json={
+        "client": "Mme Dressing", "ville": "Angers", "objet": "Dressing",
+        "pre_devis": {"lignes": [{"ref_produit": "AGENC-DRESSING-10", "quantite": 1}]},
+    })
+    assert c20.status_code == 201
+    assert c20.json()["attestation_tva"] == "non_applicable"
+
+
+def test_alertes_bloquantes_hors_catalogue_et_budget_cible(client):
+    r = client.post("/api/pre-devis/calculer", params={"aujourdhui": "2026-12-15"}, json={
+        "lignes": [{"ref_produit": "KL-BAIE-ALU-02", "quantite": 1}],
+        "hors_catalogue": ["Verrière acier sur mesure 3m x 2m"],
+        "budget_cible_ttc": "1000.00",
+    })
+    assert r.status_code == 200
+    b = r.json()
+    assert len(b["alertes_bloquantes"]) == 1
+    assert "Verrière acier sur mesure 3m x 2m" in b["alertes_bloquantes"][0]
+    assert any("hors catalogue" in a.lower() for a in b["alertes"])
+    assert any("budget cible" in a.lower() for a in b["alertes"])
+
+
+def test_suggestion_equivalent_partenaire_actif_millet(client):
+    r = client.post("/api/pre-devis/calculer", params={"aujourdhui": "2026-12-15"}, json={
+        "lignes": [{"ref_produit": "BOIS-FEN-MELEZE-13", "quantite": 1}],
+    })
+    assert r.status_code == 200
+    b = r.json()
+    assert any("Millet" in a for a in b["alertes"])
+    assert len(b["suggestions_equivalents"]) == 1
+    sugg = b["suggestions_equivalents"][0]
+    assert "BOIS-FEN-MELEZE-13" in sugg
+    assert any(ref in sugg for ref in ("KL-FEN-ALU-01", "PVC-FEN-CONF-04", "BOIS-FEN-CHENE-06"))
+
+
+def test_machine_a_etats_devis_et_relances(client):
+    c = client.post("/api/devis", json={
+        "client": "M. Workflow", "ville": "Angers", "objet": "Porte",
+        "pre_devis": {"lignes": [{"ref_produit": "KL-PORTE-ALU-03", "quantite": 1}]},
+    }).json()
+    num = c["numero"]
+
+    # Validation par Bruno obligatoire avant envoi
+    assert client.patch(f"/api/devis/{num}/statut", json={"statut": "envoye"}).status_code == 409
+    assert client.post(f"/api/devis/{num}/valider").status_code == 200
+
+    # Transition interdite : brouillon -> signe directement
+    assert client.patch(f"/api/devis/{num}/statut", json={"statut": "signe"}).status_code == 409
+
+    # Flux nominal : brouillon -> envoye -> relance (x2) -> signe
+    assert client.patch(f"/api/devis/{num}/statut", json={"statut": "envoye"}).json()["statut"] == "envoye"
+    r1 = client.patch(f"/api/devis/{num}/statut", json={"statut": "relance"})
+    assert r1.status_code == 200 and r1.json()["nb_relances"] == 1
+    r2 = client.patch(f"/api/devis/{num}/statut", json={"statut": "relance"})
+    assert r2.status_code == 200 and r2.json()["nb_relances"] == 2
+    assert client.patch(f"/api/devis/{num}/statut", json={"statut": "signe"}).json()["statut"] == "signe"
+
+    # État terminal : signe -> brouillon refusé (409)
+    assert client.patch(f"/api/devis/{num}/statut", json={"statut": "brouillon"}).status_code == 409
+
+
+def test_numerotation_devis_sans_collision_apres_suppression(client, db):
+    payload = {
+        "client": "M. Numero", "ville": "Angers", "objet": "Test",
+        "pre_devis": {"lignes": [{"ref_produit": "KL-FEN-ALU-01", "quantite": 1}]},
+    }
+    d1 = client.post("/api/devis", json=payload).json()
+    d2 = client.post("/api/devis", json=payload).json()
+    assert d1["numero"] != d2["numero"]
+
+    # Supprimer le 1er devis ne doit pas provoquer de collision de numéro sur le suivant
+    premier = db.scalar(select(Devis).where(Devis.numero == d1["numero"]))
+    db.delete(premier)
+    db.commit()
+
+    d3 = client.post("/api/devis", json=payload)
+    assert d3.status_code == 201
+    assert d3.json()["numero"] not in (d1["numero"], d2["numero"])
+
+
+def test_surcharge_coef_marge_manuel_api(client):
+    r = client.post("/api/pre-devis/calculer", params={"aujourdhui": "2026-12-15"}, json={
+        "lignes": [{"ref_produit": "KL-BAIE-ALU-02", "quantite": 1, "coef_marge_manuel": "1.60"}],
+    })
+    assert r.status_code == 200
+    l = r.json()["lignes"][0]
+    assert float(l["coef_marge_applique"]) == 1.60
+    assert float(l["pu_vente_ht"]) == 1568.00
+    assert float(l["pu_vente_bruno_ht"]) == 1580.65

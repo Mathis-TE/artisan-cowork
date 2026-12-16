@@ -13,7 +13,7 @@ Prérequis : Docker Desktop démarré. Pour le copilote (question au référenti
 
 ```bash
 ollama pull qwen3:8b              # environ 5 Go, une seule fois
-cp .env.example .env              # LLM_FOURNISSEUR=ollama par défaut ; groq + GROQ_API_KEY en option
+cp .env.example .env              # LLM_FOURNISSEUR=ollama par défaut ; huggingface + HF_TOKEN en option
 docker compose up -d --build
 ```
 

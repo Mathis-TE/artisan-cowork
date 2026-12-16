@@ -1,9 +1,9 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Coffee, OctagonAlert, AlertTriangle, Info } from 'lucide-react'
 import { Badge, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
-import { chargerAlertes } from '../api/alertes'
+import { chargerAlertes, type AlerteAffichee } from '../api/alertes'
 import { useApi } from '../api/useApi'
-import { AUJOURDHUI } from '../data/demo'
 import type { Severite } from '../data/types'
 import { formatDateLongue } from '../lib/format'
 import { severite } from '../lib/labels'
@@ -11,7 +11,29 @@ import { severite } from '../lib/labels'
 const icones = { critique: OctagonAlert, moderee: AlertTriangle, info: Info }
 const filtres: (Severite | 'toutes')[] = ['toutes', 'critique', 'moderee', 'info']
 
+const DATE_BRIEF =
+  (import.meta.env.VITE_DATE_DEMO as string | undefined)?.trim() || new Date().toISOString().slice(0, 10)
+
+function cibleAlerte(a: AlerteAffichee): string {
+  if (a.module === 'Partenariats') return '/partenariats'
+  if (a.module === 'Comptabilité') return '/comptabilite'
+  if (a.module === 'Devis') {
+    if (a.api && a.id.startsWith('attestation-')) {
+      const numero = a.id.slice('attestation-'.length)
+      if (numero) return `/devis/${encodeURIComponent(numero)}`
+    }
+    return '/pre-devis'
+  }
+  if (a.module === 'CRM') {
+    if (/note/i.test(a.source) || /note/i.test(a.titre)) return '/pre-devis/note-01'
+    return '/'
+  }
+  if (a.module === 'Planning') return '/'
+  return '/'
+}
+
 export function Alertes() {
+  const navigate = useNavigate()
   const [filtre, setFiltre] = useState<Severite | 'toutes'>('toutes')
   const { data, chargement, erreur, recharger } = useApi(chargerAlertes)
   const alertes = data ?? []
@@ -30,7 +52,7 @@ export function Alertes() {
       <section className="brief">
         <Coffee aria-hidden />
         <div>
-          <span className="eyebrow">Brief du {formatDateLongue(AUJOURDHUI)}</span>
+          <span className="eyebrow">Brief du {formatDateLongue(DATE_BRIEF)}</span>
           {data ? (
             <p>
               <strong>
@@ -51,7 +73,14 @@ export function Alertes() {
         <>
           <div className="tabs" role="tablist" aria-label="Gravité">
             {filtres.map((f) => (
-              <button key={f} role="tab" aria-selected={filtre === f} className={filtre === f ? 'tab active' : 'tab'} onClick={() => setFiltre(f)}>
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={filtre === f}
+                className={filtre === f ? 'tab active' : 'tab'}
+                onClick={() => setFiltre(f)}
+              >
                 {f === 'toutes' ? `Toutes (${alertes.length})` : `${severite[f].label} (${n(f)})`}
               </button>
             ))}
@@ -73,7 +102,13 @@ export function Alertes() {
                     <p className="muted">{a.detail}</p>
                     <Source rule>{a.source}</Source>
                   </div>
-                  <button className="btn btn--secondary btn--sm">{a.action}</button>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => navigate(cibleAlerte(a))}
+                  >
+                    {a.action}
+                  </button>
                 </article>
               )
             })}

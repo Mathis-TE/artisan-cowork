@@ -1,6 +1,10 @@
 """Choix du taux de TVA à partir des règles du référentiel (feuille Regles_RGE_2026)."""
-from dataclasses import dataclass
+from __future__ import annotations
+
+from dataclasses import dataclass, field
 from decimal import Decimal
+
+from ..graph.ontologie import CONDITIONS_NON_VERIFIABLES
 
 
 @dataclass
@@ -8,6 +12,7 @@ class DecisionTva:
     taux: Decimal
     code_regle: str
     explication: str
+    reserves: list[str] = field(default_factory=list)
 
 
 # catégorie du produit -> (code de règle RGE, seuil max)
@@ -63,7 +68,13 @@ def decider_tva(
             ok = {"<=": valeur_thermique <= limite, "<": valeur_thermique < limite,
                   ">=": valeur_thermique >= limite, ">": valeur_thermique > limite}[op]
             if ok:
-                return DecisionTva(Decimal(str(r.taux_tva)), r.code, f"Seuil respecté ({r.seuil_technique})")
+                reserves = list(CONDITIONS_NON_VERIFIABLES.get(r.code, []))
+                return DecisionTva(
+                    Decimal(str(r.taux_tva)),
+                    r.code,
+                    f"Seuil respecté ({r.seuil_technique})",
+                    reserves=reserves,
+                )
     # 4. Par défaut : rénovation standard, 10 %
     r = regles["TVA-RENO-STD-05"]
     return DecisionTva(Decimal(str(r.taux_tva)), r.code, "Rénovation standard (RGE non applicable ou seuil non respecté)")

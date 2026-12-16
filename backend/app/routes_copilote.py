@@ -108,17 +108,17 @@ class ReponseOut(BaseModel):
 def copilote_question(payload: QuestionIn, aujourdhui: date | None = None, driver: Driver = Depends(get_graphe),
                       chat: BaseChatModel = Depends(get_chat), schema: str | None = Depends(get_schema)):
     """Le LLM répond en appelant le graphe. `sources` liste ce que les outils ont réellement renvoyé."""
-    import groq
     import httpx
     import ollama
+    import openai
 
     executeur = Outils(driver, aujourdhui or date.today())
     try:
         r = repondre(payload.question, chat, outils_langchain(executeur, schema), executeur,
                      historique=[m.model_dump() for m in payload.historique], aujourdhui=executeur.aujourdhui)
-    except groq.RateLimitError as e:
-        raise HTTPException(429, "Quota du LLM atteint (offre gratuite Groq) : réessayez dans une minute.") from e
-    except groq.APIError as e:
+    except openai.RateLimitError as e:
+        raise HTTPException(429, "Quota du LLM atteint (Hugging Face) : réessayez dans une minute.") from e
+    except openai.APIError as e:
         raise HTTPException(502, f"Le LLM a renvoyé une erreur : {e.message}") from e
     except httpx.ConnectError as e:
         raise HTTPException(503, "Modèle local injoignable : lancez Ollama (voir OLLAMA_URL).") from e

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-StatutDevis = Literal["brouillon", "a_refaire", "envoye", "en_attente", "relance", "signe", "perdu"]
+StatutDevis = Literal["brouillon", "non_renseigne", "a_refaire", "envoye", "en_attente", "relance", "signe", "perdu"]
 Attestation = Literal["a_fournir", "fournie", "non_fournie", "non_applicable"]
 
 
@@ -57,6 +57,9 @@ class LigneIn(BaseModel):
     ref_produit: str
     quantite: int = Field(gt=0, le=1000)
     majorations: list[str] = []  # codes MAJ-CHNT-xxx
+    logement_plus_2ans: bool | None = None
+    local_pro: bool | None = None
+    coef_marge_manuel: Decimal | None = Field(default=None, gt=Decimal("1"), le=Decimal("5"))
 
 
 class PreDevisIn(BaseModel):
@@ -64,6 +67,8 @@ class PreDevisIn(BaseModel):
     majorations_chantier: list[str] = []  # appliquées à toutes les lignes de pose
     logement_plus_2ans: bool = True
     local_pro: bool = False
+    budget_cible_ttc: Decimal | None = Field(default=None, gt=0)
+    hors_catalogue: list[str] = []
 
 
 class LigneOut(BaseModel):
@@ -79,6 +84,11 @@ class LigneOut(BaseModel):
     explication_tva: str
     majorations: list[str]
     source_catalogue: str
+    prix_achat_net_ht: Decimal = Decimal("0")
+    coef_marge_applique: Decimal = Decimal("1")
+    pu_vente_bruno_ht: Decimal = Decimal("0")
+    taux_marge_reelle_pct: Decimal = Decimal("0")
+    reserves_tva: list[str] = []
 
 
 class TvaVentilee(BaseModel):
@@ -97,6 +107,8 @@ class PreDevisOut(BaseModel):
     total_ttc: Decimal
     mentions_obligatoires: list[str]
     alertes: list[str]
+    alertes_bloquantes: list[str] = []
+    suggestions_equivalents: list[str] = []
 
 
 class DevisCreate(BaseModel):
