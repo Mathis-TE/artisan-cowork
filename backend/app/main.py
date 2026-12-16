@@ -11,6 +11,7 @@ from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine, n
 from .graph.connexion import creer_driver
 from .routes import router
 from .routes_copilote import router as router_copilote
+from .routes_vocal import router as router_vocal
 from .seed import seed_referentiel
 
 
@@ -41,6 +42,7 @@ app.add_middleware(
 )
 app.include_router(router, prefix="/api")
 app.include_router(router_copilote, prefix="/api")
+app.include_router(router_vocal, prefix="/api")
 
 
 @app.exception_handler(ServiceUnavailable)

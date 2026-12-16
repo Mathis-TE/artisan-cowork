@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, FileDown, FilePlus2, FileSignature, NotebookPen, Pencil, Trash2 } from 'lucide-react'
+import { Check, FileDown, FilePlus2, FileSignature, Mic, NotebookPen, Pencil, Trash2 } from 'lucide-react'
 import { Alert, Badge, Card, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
 import { api, type DevisEnregistre } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -48,6 +48,9 @@ export function PreDevisListe() {
           <>
             <Link to="/pre-devis/note-01" className="btn btn--secondary">
               <NotebookPen aria-hidden /> Démo : note Gaudin
+            </Link>
+            <Link to="/pre-devis/vocal" className="btn btn--secondary">
+              <Mic aria-hidden /> Depuis un mémo vocal
             </Link>
             <Link to="/pre-devis/nouveau" className="btn btn--primary">
               <FilePlus2 aria-hidden /> Nouveau pré-devis
