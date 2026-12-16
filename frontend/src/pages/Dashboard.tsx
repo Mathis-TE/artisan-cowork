@@ -157,13 +157,13 @@ export function Dashboard() {
         <Kpi
           label="Devis en cours"
           value={enCours}
-          foot={`sur ${devisTotal} devis · ${sansStatut} sans statut`}
+          foot={`sur ${devisTotal} devis · ${pipelineBrut.find((p) => p.statut === 'en_attente')?.nombre ?? 0} en attente`}
         />
         <Kpi
           label="Taux de signature"
           value={Math.round(tauxSignature)}
           unit="%"
-          foot="Signés / (signés + perdus + envoyés)"
+          foot="Signés / (signés + refusés + envoyés)"
         />
         <Kpi
           label="Montant signé"

@@ -18,6 +18,17 @@ services:
       # Option en ligne : le jeton est lu dans le fichier .env (jamais commité)
       HF_TOKEN: ${HF_TOKEN:-}
       HF_BASE_URL: ${HF_BASE_URL:-https://router.huggingface.co/v1}
+      # Option en ligne : la clé est lu dans le fichier .env (jamais commité)
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      # Devis vocal : transcription (Whisper) puis rédaction par un second modèle
+      STT_FOURNISSEUR: ${STT_FOURNISSEUR:-groq}
+      STT_MODEL: ${STT_MODEL:-}
+      DEVIS_LLM_FOURNISSEUR: ${DEVIS_LLM_FOURNISSEUR:-}
+      DEVIS_LLM_MODEL: ${DEVIS_LLM_MODEL:-}
+      # Gemini (Google AI Studio) : la clé est lue dans le fichier .env (jamais commité)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_STT_MODEL: ${GEMINI_STT_MODEL:-}
     extra_hosts:
       - "host.docker.internal:host-gateway" # nécessaire sous Linux, sans effet sur Docker Desktop
     volumes:

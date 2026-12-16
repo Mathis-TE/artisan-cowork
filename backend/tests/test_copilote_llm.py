@@ -40,7 +40,7 @@ def test_huggingface_exige_un_jeton(monkeypatch):
 
 def test_fournisseur_inconnu_refuse(monkeypatch):
     monkeypatch.setenv("LLM_FOURNISSEUR", "openai")
-    with pytest.raises(LLMNonConfigure, match="ollama ou huggingface"):
+    with pytest.raises(LLMNonConfigure, match="ollama, huggingface, groq ou gemini"):
         creer_chat()
 
 

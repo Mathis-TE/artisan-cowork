@@ -1,4 +1,5 @@
 """Le graphe exposé par l'API : les mêmes outils pour Bruno (routes /graphe) et pour le LLM (route /copilote)."""
+from contextlib import contextmanager
 from datetime import date
 from functools import lru_cache
 
@@ -29,6 +30,41 @@ def get_chat() -> BaseChatModel:
         return _chat()
     except LLMNonConfigure as e:
         raise HTTPException(503, str(e)) from e
+
+
+@contextmanager
+def erreurs_llm(chat: BaseChatModel | None = None):
+    """Traduit les erreurs de Groq, Gemini, Hugging Face (OpenAI) et d'Ollama en réponses HTTP lisibles par le front."""
+    import groq
+    import httpx
+    import ollama
+    import openai
+    from google.genai import errors as gemini
+
+    try:
+        yield
+    except gemini.APIError as e:
+        if e.code == 429:
+            if "spending cap" in (e.message or ""):
+                raise HTTPException(429, "Gemini : plafond de dépenses mensuel du projet Google atteint. "
+                                         "Relevez-le sur https://aistudio.google.com/spend.") from e
+            raise HTTPException(429, "Quota de Gemini atteint : réessayez dans une minute.") from e
+        raise HTTPException(502, f"Gemini a renvoyé une erreur : {e.message or e.status}") from e
+    except groq.RateLimitError as e:
+        raise HTTPException(429, "Quota du LLM atteint (offre gratuite Groq) : réessayez dans une minute.") from e
+    except groq.APIError as e:
+        raise HTTPException(502, f"Le LLM a renvoyé une erreur : {e.message}") from e
+    except openai.RateLimitError as e:
+        raise HTTPException(429, "Quota du LLM atteint (Hugging Face) : réessayez dans une minute.") from e
+    except openai.APIError as e:
+        raise HTTPException(502, f"Le LLM a renvoyé une erreur : {e.message}") from e
+    except httpx.ConnectError as e:
+        raise HTTPException(503, "Modèle local injoignable : lancez Ollama (voir OLLAMA_URL).") from e
+    except ollama.ResponseError as e:
+        if e.status_code == 404:
+            modele = getattr(chat, "model", "")
+            raise HTTPException(503, f"Modèle local absent : lancez « ollama pull {modele} ».") from e
+        raise HTTPException(502, f"Le LLM a renvoyé une erreur : {e.error}") from e
 
 
 def get_schema() -> str | None:
@@ -108,24 +144,9 @@ class ReponseOut(BaseModel):
 def copilote_question(payload: QuestionIn, aujourdhui: date | None = None, driver: Driver = Depends(get_graphe),
                       chat: BaseChatModel = Depends(get_chat), schema: str | None = Depends(get_schema)):
     """Le LLM répond en appelant le graphe. `sources` liste ce que les outils ont réellement renvoyé."""
-    import httpx
-    import ollama
-    import openai
-
     executeur = Outils(driver, aujourdhui or date.today())
-    try:
+    with erreurs_llm(chat):
         r = repondre(payload.question, chat, outils_langchain(executeur, schema), executeur,
                      historique=[m.model_dump() for m in payload.historique], aujourdhui=executeur.aujourdhui)
-    except openai.RateLimitError as e:
-        raise HTTPException(429, "Quota du LLM atteint (Hugging Face) : réessayez dans une minute.") from e
-    except openai.APIError as e:
-        raise HTTPException(502, f"Le LLM a renvoyé une erreur : {e.message}") from e
-    except httpx.ConnectError as e:
-        raise HTTPException(503, "Modèle local injoignable : lancez Ollama (voir OLLAMA_URL).") from e
-    except ollama.ResponseError as e:
-        if e.status_code == 404:
-            modele = getattr(chat, "model", "")
-            raise HTTPException(503, f"Modèle local absent : lancez « ollama pull {modele} ».") from e
-        raise HTTPException(502, f"Le LLM a renvoyé une erreur : {e.error}") from e
     return ReponseOut(reponse=r.reponse, sources=r.sources, modele=r.modele, jetons=r.jetons, alertes=r.alertes,
                       outils=[AppelOutilOut(**vars(a)) for a in r.outils])

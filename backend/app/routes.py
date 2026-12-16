@@ -314,16 +314,21 @@ def _appliquer_chiffrage(d: Devis, payload: schemas.DevisCreate, db: Session, dr
     ) for l in calc.lignes]
 
 
-@router.post("/devis", response_model=schemas.DevisOut, status_code=201, tags=["Devis"])
-def creer_devis(payload: schemas.DevisCreate, request: Request, db: Session = Depends(get_db)):
-    """Enregistre un devis en brouillon, chiffré par le moteur. Il devra être validé avant envoi."""
-    driver = getattr(request.app.state, "graphe", None)
+def enregistrer_brouillon(payload: schemas.DevisCreate, db: Session, driver=None) -> Devis:
+    """Crée le devis en brouillon, chiffré par le moteur (aussi utilisé par le devis vocal)."""
     devis = Devis(numero=_prochain_numero(db, date.today().year), date_emission=date.today(),
                   statut="brouillon", attestation_tva="non_applicable")
     _appliquer_chiffrage(devis, payload, db, driver=driver)
     db.add(devis)
     db.commit()
     return devis
+
+
+@router.post("/devis", response_model=schemas.DevisOut, status_code=201, tags=["Devis"])
+def creer_devis(payload: schemas.DevisCreate, request: Request, db: Session = Depends(get_db)):
+    """Enregistre un devis en brouillon, chiffré par le moteur. Il devra être validé avant envoi."""
+    driver = getattr(request.app.state, "graphe", None)
+    return enregistrer_brouillon(payload, db, driver=driver)
 
 
 @router.put("/devis/{numero}", response_model=schemas.DevisOut, tags=["Devis"])
@@ -342,10 +347,10 @@ def modifier_devis(numero: str, payload: schemas.DevisCreate, request: Request, 
 
 @router.delete("/devis/{numero}", status_code=204, tags=["Devis"])
 def supprimer_devis(numero: str, db: Session = Depends(get_db)):
-    """Supprime un devis jamais envoyé (brouillon, à refaire, perdu). Refusé (409) sinon."""
+    """Supprime un devis jamais envoyé (brouillon, refusé). Refusé (409) sinon."""
     d = _devis_ou_404(numero, db)
     if d.statut in STATUTS_ENVOYES:
-        raise HTTPException(409, f"Devis {d.statut} : il ne se supprime pas (traçabilité). Passez-le en « perdu ».")
+        raise HTTPException(409, f"Devis {d.statut} : il ne se supprime pas (traçabilité). Passez-le en « refusé ».")
     db.delete(d)
     db.commit()
 

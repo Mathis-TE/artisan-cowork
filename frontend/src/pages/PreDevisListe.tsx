@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, FileDown, FilePlus2, FileSignature, NotebookPen, Pencil, Trash2 } from 'lucide-react'
+import { Check, FileDown, FilePlus2, FileSignature, Mic, NotebookPen, Pencil, Trash2 } from 'lucide-react'
 import { Alert, Badge, Card, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
 import { api, type DevisEnregistre } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -8,7 +8,7 @@ import { formatDate, formatEur } from '../lib/format'
 import { attestation as libelleAttestation, statutDevis } from '../lib/labels'
 import type { Attestation, StatutDevis } from '../data/types'
 
-const STATUTS: StatutDevis[] = ['brouillon', 'a_refaire', 'envoye', 'en_attente', 'relance', 'signe', 'perdu']
+const STATUTS: StatutDevis[] = ['brouillon', 'envoye', 'en_attente', 'relance', 'signe', 'refuse']
 /** Statuts qui supposent le devis parti chez le client : bloqués sans validation, et figent le devis. */
 const ENVOYES: StatutDevis[] = ['envoye', 'en_attente', 'relance', 'signe']
 const ATTESTATIONS: Attestation[] = ['a_fournir', 'fournie', 'non_fournie']
@@ -48,6 +48,9 @@ export function PreDevisListe() {
           <>
             <Link to="/pre-devis/note-01" className="btn btn--secondary">
               <NotebookPen aria-hidden /> Démo : note Gaudin
+            </Link>
+            <Link to="/pre-devis/vocal" className="btn btn--secondary">
+              <Mic aria-hidden /> Depuis un mémo vocal
             </Link>
             <Link to="/pre-devis/nouveau" className="btn btn--primary">
               <FilePlus2 aria-hidden /> Nouveau pré-devis

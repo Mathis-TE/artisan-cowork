@@ -276,3 +276,29 @@ def test_surcharge_coef_marge_manuel_api(client):
     assert float(l["coef_marge_applique"]) == 1.60
     assert float(l["pu_vente_ht"]) == 1568.00
     assert float(l["pu_vente_bruno_ht"]) == 1580.65
+
+
+def test_statuts_nettoyes(client):
+    """« perdu » est devenu « refusé », « à refaire » a disparu (ramené au brouillon)."""
+    numero = client.post("/api/devis", json={"client": "M. Test", "pre_devis": {
+        "lignes": [{"ref_produit": "KL-BAIE-ALU-02", "quantite": 1}]}}).json()["numero"]
+    for ancien in ("perdu", "a_refaire"):
+        assert client.patch(f"/api/devis/{numero}/statut", json={"statut": ancien}).status_code == 422
+    assert client.patch(f"/api/devis/{numero}/statut", json={"statut": "refuse"}).json()["statut"] == "refuse"
+    assert client.delete(f"/api/devis/{numero}").status_code == 204  # un devis refusé jamais envoyé se supprime
+
+
+def test_migration_des_anciens_statuts():
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.pool import StaticPool
+
+    from app.database import normaliser_statuts
+
+    eng = create_engine("sqlite://", poolclass=StaticPool)
+    with eng.begin() as cx:
+        cx.execute(text("CREATE TABLE devis (numero TEXT, statut TEXT)"))
+        cx.execute(text("INSERT INTO devis VALUES ('A', 'perdu'), ('B', 'a_refaire'), ('C', 'signe')"))
+    normaliser_statuts(eng)
+    with eng.connect() as cx:
+        assert dict(cx.execute(text("SELECT numero, statut FROM devis")).all()) == {
+            "A": "refuse", "B": "brouillon", "C": "signe"}
