@@ -264,7 +264,7 @@ class QuestionContexte(BaseModel):
 
 
 class BrouillonIn(BaseModel):
-    notes_ids: list[int] = []
+    notes_ids: list[int] | None = None  # absent : toutes les notes de l'affaire ; [] : aucune
     complement: str = Field(default="", max_length=4000)
     reponses: ContexteIn | None = None
     extraction: dict | None = None  # extraction précédente : recalcul sans rappeler le modèle
@@ -286,7 +286,7 @@ class BrouillonOut(BaseModel):
 
 class DevisAffaireIn(BaseModel):
     pre_devis: PreDevisIn
-    notes_ids: list[int] = []
+    notes_ids: list[int] | None = None  # absent : toutes les notes de l'affaire ; [] : aucune
     objet: str = ""
     contexte: ContexteIn  # contexte vu et confirmé par Bruno sur l'écran de revue
 

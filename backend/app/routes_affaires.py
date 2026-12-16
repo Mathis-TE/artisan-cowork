@@ -144,8 +144,8 @@ def chat_optionnel():
         return None
 
 
-def _notes_de(a: Affaire, ids: list[int]) -> list[Note]:
-    if not ids:
+def _notes_de(a: Affaire, ids: list[int] | None) -> list[Note]:
+    if ids is None:  # non précisé : toutes les notes ; une liste vide veut dire « aucune »
         return list(a.notes)
     a_moi = {n.id: n for n in a.notes}
     etrangeres = [i for i in ids if i not in a_moi]

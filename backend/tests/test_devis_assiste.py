@@ -164,3 +164,12 @@ def test_copilote_desactive_par_parametre(client, affaire, llm):
     r = client.post(f"/api/affaires/{affaire['id']}/brouillon-devis?copilote=false", json={})
     assert r.json()["extraction"]["methode"] == "secours" and llm.prompts == []
     assert r.json()["alertes"] == [] or "Copilote indisponible" not in r.json()["alertes"][0]
+
+
+def test_aucune_note_cochee_n_utilise_que_le_complement(client, affaire, llm):
+    """Bruno décoche toutes les notes et ne garde que son complément : les notes écartées ne sont pas lues."""
+    r = client.post(f"/api/affaires/{affaire['id']}/brouillon-devis",
+                    json={"notes_ids": [], "complement": "2 fenêtres pvc 2v"})
+    assert r.status_code == 200
+    assert not any(s.startswith("Note #") for s in r.json()["sources"])
+    assert "SANS ascenseur" not in llm.prompts[-1]
