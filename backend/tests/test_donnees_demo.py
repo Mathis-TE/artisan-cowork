@@ -42,7 +42,8 @@ def test_montants(g, brut, attendu):
 @pytest.mark.parametrize(("brut", "attendu"), [
     ("signé", ("signe", None)), ("OK", ("signe", None)), ("envoyé", ("envoye", None)),
     ("relancé 2x", ("relance", 2)), ("relance", ("relance", 1)), ("en attente", ("en_attente", None)),
-    ("à refaire", ("a_refaire", None)), ("perdu", ("perdu", None)), ("", ("non_renseigne", None)),
+    ("SIGNE", ("signe", None)), ("ok", ("signe", None)),
+    ("à refaire", ("brouillon", None)), ("perdu", ("refuse", None)), ("", ("en_attente", None)),
 ])
 def test_statuts(g, brut, attendu):
     assert g.statut_suivi(brut) == attendu
@@ -67,7 +68,7 @@ def test_suivi_complet_sans_doublon(g):
     numeros = [d["numero"] for d in devis]
     assert len(numeros) == len(set(numeros)), "un numéro de devis apparaît deux fois"
     assert doublons, "les doublons du fichier source doivent être signalés"
-    statuts = {"signe", "envoye", "relance", "en_attente", "a_refaire", "perdu", "non_renseigne"}
+    statuts = {"brouillon", "envoye", "en_attente", "relance", "signe", "refuse"}  # = StatutDevis de l'API
     assert {d["statut"] for d in devis} <= statuts
 
 

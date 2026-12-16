@@ -8,7 +8,7 @@ import { formatDate, formatEur } from '../lib/format'
 import { attestation as libelleAttestation, statutDevis } from '../lib/labels'
 import type { Attestation, StatutDevis } from '../data/types'
 
-const STATUTS: StatutDevis[] = ['brouillon', 'a_refaire', 'envoye', 'en_attente', 'relance', 'signe', 'perdu']
+const STATUTS: StatutDevis[] = ['brouillon', 'envoye', 'en_attente', 'relance', 'signe', 'refuse']
 /** Statuts qui supposent le devis parti chez le client : bloqués sans validation, et figent le devis. */
 const ENVOYES: StatutDevis[] = ['envoye', 'en_attente', 'relance', 'signe']
 const ATTESTATIONS: Attestation[] = ['a_fournir', 'fournie', 'non_fournie']

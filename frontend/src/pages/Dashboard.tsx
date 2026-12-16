@@ -56,13 +56,13 @@ export function Dashboard() {
         <Kpi
           label="Devis en cours"
           value={kpi.enCours}
-          foot={`sur ${kpi.devis} devis · ${pipeline.find((p) => p.statut === 'non_renseigne')?.nombre ?? 0} sans statut`}
+          foot={`sur ${kpi.devis} devis · ${pipeline.find((p) => p.statut === 'en_attente')?.nombre ?? 0} en attente`}
         />
         <Kpi
           label="Taux de signature"
           value={Math.round(kpi.tauxSignature)}
           unit="%"
-          foot="Signés / (signés + perdus + envoyés)"
+          foot="Signés / (signés + refusés + envoyés)"
         />
         <Kpi label="Montant signé" value={formatEurRond(kpi.caSigne)} foot={`Saisi au suivi · ${formatEurRond(kpi.encaisse)} encaissés en banque`} />
         <Kpi

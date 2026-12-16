@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-StatutDevis = Literal["brouillon", "a_refaire", "envoye", "en_attente", "relance", "signe", "perdu"]
+StatutDevis = Literal["brouillon", "envoye", "en_attente", "relance", "signe", "refuse"]
 Attestation = Literal["a_fournir", "fournie", "non_fournie", "non_applicable"]
 
 
