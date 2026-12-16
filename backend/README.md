@@ -29,8 +29,12 @@ uvicorn app.main:app --reload    # http://localhost:8000
 | GET | `/alertes` | Accords expirés ou proches de l'expiration (J-60 / J-30 / J-7), attestations TVA manquantes |
 | POST | `/pre-devis/calculer` | Chiffrage à blanc : prix, pose majorée, TVA par taux, TTC, mentions obligatoires, alertes |
 | GET / POST | `/devis` | Lister / enregistrer un devis (créé en **brouillon**) |
+| GET | `/devis/{numero}` | Devis complet (lignes, majorations, ventilation TVA, mentions) |
+| PUT | `/devis/{numero}` | Modifier client, lignes et contexte : rechiffré par le moteur, **validation de Bruno retirée** ; refusé (409) une fois envoyé |
+| DELETE | `/devis/{numero}` | Supprimer un devis jamais envoyé (brouillon, à refaire, perdu) ; refusé (409) sinon. Les numéros ne sont jamais réattribués |
 | POST | `/devis/{numero}/valider` | Validation humaine de Bruno |
-| PATCH | `/devis/{numero}/statut` | Changer le statut — **bloqué (409) tant que le devis n'est pas validé** |
+| PATCH | `/devis/{numero}/statut` | Changer le statut — **bloqué (409) tant que le devis n'est pas validé** ; passer en « relancé » incrémente le compteur de relances |
+| PATCH | `/devis/{numero}/attestation` | Suivi de l'attestation de TVA réduite (à fournir / fournie / non fournie) |
 | GET | `/graphe/catalogue` · `/graphe/produits/{ref}` · `/graphe/regles/{code}` | Référentiel lu dans le graphe Neo4j, avec sources |
 | GET | `/graphe/tva?ref=…&contextes=logement_plus_2_ans` | TVA décidée par le graphe : règle, justification, sources |
 | GET | `/graphe/majorations?contraintes=…` · `/graphe/accords` | Majorations de pose, accords en vigueur |

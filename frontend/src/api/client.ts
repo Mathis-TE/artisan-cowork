@@ -20,6 +20,7 @@ async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
+  if (r.status === 204) return undefined as T
   if (!r.ok) {
     const corps = await r.json().catch(() => null)
     const detail = typeof corps?.detail === 'string' ? corps.detail : `Erreur ${r.status}`
@@ -108,6 +109,8 @@ interface DevisApi {
   total_ht: Dec
   total_ttc: Dec
   valide_par_bruno: boolean
+  logement_plus_2ans: boolean
+  local_pro: boolean
 }
 
 interface LigneDevisApi {
@@ -122,6 +125,7 @@ interface LigneDevisApi {
   taux_horaire_pose: Dec
   heures_base: Dec
   montant_pose_base_ht: Dec
+  majorations: string[]
   majoration: { codes: string[]; libelle: string; pct: Dec; heures: Dec; montant_ht: Dec } | null
   heures_pose: Dec
   total_pose_ht: Dec
@@ -179,6 +183,8 @@ export interface DevisEnregistre {
   totalHt: number
   totalTtc: number
   valide: boolean
+  logementPlus2ans: boolean
+  localPro: boolean
 }
 
 export interface LigneDevis {
@@ -193,6 +199,7 @@ export interface LigneDevis {
   tauxHoraire: number
   heuresBase: number
   poseBaseHt: number
+  majorations: string[]
   majoration: { codes: string[]; libelle: string; pct: number; heures: number; montantHt: number } | null
   heuresPose: number
   totalPoseHt: number
@@ -220,6 +227,17 @@ export interface PreDevisDemande {
   majorations_chantier?: string[]
   logement_plus_2ans?: boolean
   local_pro?: boolean
+}
+
+export interface RegleApi {
+  code: string
+  categorie: string
+  condition: string
+  seuil_technique: string
+  taux_tva: number
+  majoration_pose_pct: number
+  mention_obligatoire: string
+  source_reglementaire: string
 }
 
 // ---------- Copilote (question au référentiel) ----------
@@ -309,6 +327,8 @@ const versDevis = (d: DevisApi): DevisEnregistre => ({
   totalHt: n(d.total_ht),
   totalTtc: n(d.total_ttc),
   valide: d.valide_par_bruno,
+  logementPlus2ans: d.logement_plus_2ans,
+  localPro: d.local_pro,
 })
 
 const versDevisDetail = (d: DevisDetailApi): DevisDetail => ({
@@ -325,6 +345,7 @@ const versDevisDetail = (d: DevisDetailApi): DevisDetail => ({
     tauxHoraire: n(l.taux_horaire_pose),
     heuresBase: n(l.heures_base),
     poseBaseHt: n(l.montant_pose_base_ht),
+    majorations: l.majorations,
     majoration: l.majoration && {
       codes: l.majoration.codes,
       libelle: l.majoration.libelle,
@@ -368,6 +389,24 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ question, historique }),
     }),
+  modifierDevis: (numero: string, client: string, ville: string, objet: string, pre_devis: PreDevisDemande) =>
+    requete<DevisApi>(`/devis/${encodeURIComponent(numero)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ client, ville, objet, pre_devis }),
+    }).then(versDevis),
+  supprimerDevis: (numero: string) =>
+    requete<void>(`/devis/${encodeURIComponent(numero)}`, { method: 'DELETE' }),
+  changerStatut: (numero: string, statut: StatutDevis) =>
+    requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/statut`, {
+      method: 'PATCH',
+      body: JSON.stringify({ statut }),
+    }).then(versDevis),
+  changerAttestation: (numero: string, attestation_tva: Attestation) =>
+    requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/attestation`, {
+      method: 'PATCH',
+      body: JSON.stringify({ attestation_tva }),
+    }).then(versDevis),
+  regles: () => requete<RegleApi[]>('/regles'),
   validerDevis: (numero: string) =>
     requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/valider`, { method: 'POST' }).then(versDevis),
 }

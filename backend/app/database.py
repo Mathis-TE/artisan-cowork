@@ -18,6 +18,26 @@ class Base(DeclarativeBase):
     pass
 
 
+def ajouter_colonnes_manquantes(eng=None) -> None:
+    """create_all ne modifie pas une table existante : ajoute les colonnes apparues depuis
+    (base SQLite déjà remplie dans le volume Docker). Pas d'outil de migration pour un MVP."""
+    from sqlalchemy import inspect, text
+
+    eng = eng or engine
+    insp = inspect(eng)
+    with eng.begin() as cx:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            existantes = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in existantes:
+                    continue
+                defaut = col.default.arg if col.default is not None and not callable(col.default.arg) else None
+                sql_defaut = "" if defaut is None else f" DEFAULT {int(defaut) if isinstance(defaut, bool) else repr(defaut)}"
+                cx.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(eng.dialect)}{sql_defaut}'))
+
+
 def get_db():
     db = SessionLocal()
     try:

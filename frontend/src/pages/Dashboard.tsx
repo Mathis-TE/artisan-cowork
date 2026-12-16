@@ -46,7 +46,7 @@ export function Dashboard() {
           </>
         }
         actions={
-          <Link to="/pre-devis" className="btn btn--primary">
+          <Link to="/pre-devis/note-01" className="btn btn--primary">
             <Plus aria-hidden /> Nouvelle note de chantier
           </Link>
         }
@@ -148,7 +148,7 @@ export function Dashboard() {
             <ul className="list">
               {notes.map((n) => (
                 <li key={n.id}>
-                  <Link to="/pre-devis" className="list__item">
+                  <Link to="/pre-devis/note-01" className="list__item">
                     <span className="list__icon">{n.source === 'vocal' ? <Mic aria-hidden /> : <NotebookPen aria-hidden />}</span>
                     <span className="list__main">
                       <strong>{n.client}</strong>

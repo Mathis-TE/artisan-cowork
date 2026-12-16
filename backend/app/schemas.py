@@ -119,6 +119,12 @@ class DevisOut(BaseModel):
     total_ht: Decimal
     total_ttc: Decimal
     valide_par_bruno: bool
+    logement_plus_2ans: bool
+    local_pro: bool
+
+
+class AttestationIn(BaseModel):
+    attestation_tva: Attestation
 
 
 class MajorationLigneOut(BaseModel):
@@ -141,6 +147,7 @@ class LigneDevisOut(BaseModel):
     taux_horaire_pose: Decimal
     heures_base: Decimal  # temps catalogue x quantité, hors majorations
     montant_pose_base_ht: Decimal
+    majorations: list[str]  # codes appliqués à la ligne : de quoi rouvrir le devis dans l'éditeur
     majoration: MajorationLigneOut | None  # surcoût de pose lié aux majorations (accès, dépose…)
     heures_pose: Decimal
     total_pose_ht: Decimal

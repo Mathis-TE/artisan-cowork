@@ -2,6 +2,8 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
 import { Dashboard } from './pages/Dashboard'
 import { PreDevis } from './pages/PreDevis'
+import { PreDevisListe } from './pages/PreDevisListe'
+import { PreDevisEditeur } from './pages/PreDevisEditeur'
 import { Partenariats } from './pages/Partenariats'
 import { Comptabilite } from './pages/Comptabilite'
 import { Alertes } from './pages/Alertes'
@@ -15,7 +17,10 @@ export default function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<Dashboard />} />
-          <Route path="pre-devis" element={<PreDevis />} />
+          <Route path="pre-devis" element={<PreDevisListe />} />
+          <Route path="pre-devis/note-01" element={<PreDevis />} />
+          <Route path="pre-devis/nouveau" element={<PreDevisEditeur />} />
+          <Route path="pre-devis/:numero" element={<PreDevisEditeur />} />
           <Route path="question" element={<Copilote />} />
           <Route path="partenariats" element={<Partenariats />} />
           <Route path="comptabilite" element={<Comptabilite />} />

@@ -69,6 +69,9 @@ class Devis(Base):
     total_ht: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
     total_ttc: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
     valide_par_bruno: Mapped[bool] = mapped_column(Boolean, default=False)
+    # contexte du chantier, gardé pour rechiffrer le devis quand on le modifie
+    logement_plus_2ans: Mapped[bool] = mapped_column(Boolean, default=True)
+    local_pro: Mapped[bool] = mapped_column(Boolean, default=False)
     lignes: Mapped[list["DevisLigne"]] = relationship(back_populates="devis", cascade="all, delete-orphan")
 
 

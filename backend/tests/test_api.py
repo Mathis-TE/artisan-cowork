@@ -80,3 +80,66 @@ def test_detail_devis_pour_document(client):
     assert sum(float(t["base"]) for t in d["tva"]) == float(d["total_ht"])
     assert d["mentions_obligatoires"]
     assert client.get("/api/devis/INCONNU").status_code == 404
+
+
+BAIE = {"lignes": [{"ref_produit": "KL-BAIE-ALU-02", "quantite": 1}]}
+
+
+def _creer(client, **kw):
+    corps = {"client": "M. Crud", "ville": "Angers", "objet": "Baie", "pre_devis": BAIE} | kw
+    r = client.post("/api/devis", json=corps)
+    assert r.status_code == 201
+    return r.json()
+
+
+def test_modifier_devis_rechiffre_et_retire_la_validation(client):
+    c = _creer(client)
+    client.post(f"/api/devis/{c['numero']}/valider")
+    r = client.put(f"/api/devis/{c['numero']}", json={
+        "client": "M. Crud modifié", "ville": "Tours", "objet": "Baie + VR",
+        "pre_devis": {"lignes": [{"ref_produit": "KL-BAIE-ALU-02", "quantite": 2},
+                                 {"ref_produit": "VR-ELEC-SOMFY-09", "quantite": 3}],
+                      "majorations_chantier": ["MAJ-CHNT-ACCES-08"], "logement_plus_2ans": False}})
+    assert r.status_code == 200
+    m = r.json()
+    assert m["numero"] == c["numero"] and m["client"] == "M. Crud modifié"
+    assert m["valide_par_bruno"] is False  # un devis modifié se revalide
+    assert m["logement_plus_2ans"] is False
+    assert float(m["total_ttc"]) > float(c["total_ttc"])
+    d = client.get(f"/api/devis/{c['numero']}").json()
+    assert [l["quantite"] for l in d["lignes"]] == [2, 3]
+    assert all(l["majorations"] == ["MAJ-CHNT-ACCES-08"] for l in d["lignes"])
+    assert client.put("/api/devis/INCONNU", json={"client": "x", "pre_devis": BAIE}).status_code == 404
+
+
+def test_devis_envoye_ni_modifiable_ni_supprimable(client):
+    c = _creer(client)
+    client.post(f"/api/devis/{c['numero']}/valider")
+    client.patch(f"/api/devis/{c['numero']}/statut", json={"statut": "envoye"})
+    assert client.put(f"/api/devis/{c['numero']}", json={"client": "x", "pre_devis": BAIE}).status_code == 409
+    assert client.delete(f"/api/devis/{c['numero']}").status_code == 409
+    r = client.patch(f"/api/devis/{c['numero']}/statut", json={"statut": "relance"})
+    assert r.json()["nb_relances"] == 1
+
+
+def test_supprimer_devis_et_numero_jamais_reattribue(client):
+    a, b = _creer(client), _creer(client)
+    assert client.delete(f"/api/devis/{a['numero']}").status_code == 204
+    assert client.get(f"/api/devis/{a['numero']}").status_code == 404
+    assert client.delete(f"/api/devis/{a['numero']}").status_code == 404
+    c = _creer(client)
+    assert c["numero"] not in (a["numero"], b["numero"])
+    assert [d["numero"] for d in client.get("/api/devis").json()].count(b["numero"]) == 1
+
+
+def test_suivi_attestation_tva(client):
+    c = _creer(client)
+    assert c["attestation_tva"] == "a_fournir"
+    r = client.patch(f"/api/devis/{c['numero']}/attestation", json={"attestation_tva": "fournie"})
+    assert r.json()["attestation_tva"] == "fournie"
+    # la modification garde l'attestation reçue tant qu'une ligne reste à 5,5 %
+    assert client.put(f"/api/devis/{c['numero']}", json={"client": "x", "pre_devis": BAIE}).json()["attestation_tva"] == "fournie"
+    sans_tva_reduite = client.put(f"/api/devis/{c['numero']}", json={
+        "client": "x", "pre_devis": BAIE | {"local_pro": True, "logement_plus_2ans": False}}).json()
+    assert sans_tva_reduite["attestation_tva"] == "non_applicable"
+    assert client.patch(f"/api/devis/{c['numero']}/attestation", json={"attestation_tva": "fournie"}).status_code == 409
