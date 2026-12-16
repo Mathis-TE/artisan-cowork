@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test'
 
 test('Bruno valide le pré-devis puis ouvre le document client', async ({ page }) => {
-  await page.goto('/pre-devis')
+  await page.goto('/pre-devis/note-01') // démo note Gaudin ; /pre-devis liste les devis enregistrés
   const valider = page.getByRole('button', { name: 'Valider et enregistrer le devis' })
   await expect(valider).toBeDisabled() // garde-fou : rien sans les contrôles cochés
 
