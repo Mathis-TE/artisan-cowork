@@ -6,6 +6,7 @@ import { Partenariats } from './pages/Partenariats'
 import { Comptabilite } from './pages/Comptabilite'
 import { Alertes } from './pages/Alertes'
 import { Charte } from './pages/Charte'
+import { Copilote } from './pages/Copilote'
 import { DevisDocument } from './pages/DevisDocument'
 
 export default function App() {
@@ -15,6 +16,7 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="pre-devis" element={<PreDevis />} />
+          <Route path="question" element={<Copilote />} />
           <Route path="partenariats" element={<Partenariats />} />
           <Route path="comptabilite" element={<Comptabilite />} />
           <Route path="alertes" element={<Alertes />} />
