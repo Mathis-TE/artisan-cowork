@@ -116,7 +116,7 @@ export function Dashboard() {
                 {lignesDevis.slice(0, 8).map((d) => (
                   <tr key={d.numero}>
                     <td className="mono">
-                      {d.numero}
+                      {d.api ? <Link to={`/devis/${encodeURIComponent(d.numero)}`}>{d.numero}</Link> : d.numero}
                       {d.api && (
                         <div style={{ marginTop: 4 }}>
                           <Origine api />

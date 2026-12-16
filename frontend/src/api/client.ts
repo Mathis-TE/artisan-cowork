@@ -110,6 +110,34 @@ interface DevisApi {
   valide_par_bruno: boolean
 }
 
+interface LigneDevisApi {
+  ref_produit: string
+  designation: string
+  categorie: string
+  dimensions: string
+  uw: Dec | null
+  quantite: number
+  pu_vente_ht: Dec
+  total_fourniture_ht: Dec
+  taux_horaire_pose: Dec
+  heures_base: Dec
+  montant_pose_base_ht: Dec
+  majoration: { codes: string[]; libelle: string; pct: Dec; heures: Dec; montant_ht: Dec } | null
+  heures_pose: Dec
+  total_pose_ht: Dec
+  taux_tva: Dec
+  code_regle_tva: string
+}
+
+interface DevisDetailApi extends DevisApi {
+  lignes: LigneDevisApi[]
+  fourniture_ht: Dec
+  pose_ht: Dec
+  heures: Dec
+  tva: { taux: Dec; base: Dec; montant: Dec }[]
+  mentions_obligatoires: string[]
+}
+
 // ---------- Types du front pour les réponses calculées ----------
 
 export interface LigneChiffree {
@@ -151,6 +179,34 @@ export interface DevisEnregistre {
   totalHt: number
   totalTtc: number
   valide: boolean
+}
+
+export interface LigneDevis {
+  ref: string
+  designation: string
+  categorie: string
+  dimensions: string
+  uw: number | null
+  quantite: number
+  puVenteHt: number
+  totalFournitureHt: number
+  tauxHoraire: number
+  heuresBase: number
+  poseBaseHt: number
+  majoration: { codes: string[]; libelle: string; pct: number; heures: number; montantHt: number } | null
+  heuresPose: number
+  totalPoseHt: number
+  tva: TauxTva
+  regleTva: string
+}
+
+export interface DevisDetail extends DevisEnregistre {
+  lignes: LigneDevis[]
+  fournitureHt: number
+  poseHt: number
+  heures: number
+  tva: { taux: number; base: number; montant: number }[]
+  mentions: string[]
 }
 
 export interface LigneDemande {
@@ -255,6 +311,39 @@ const versDevis = (d: DevisApi): DevisEnregistre => ({
   valide: d.valide_par_bruno,
 })
 
+const versDevisDetail = (d: DevisDetailApi): DevisDetail => ({
+  ...versDevis(d),
+  lignes: d.lignes.map((l) => ({
+    ref: l.ref_produit,
+    designation: l.designation,
+    categorie: l.categorie,
+    dimensions: l.dimensions,
+    uw: l.uw === null ? null : n(l.uw),
+    quantite: l.quantite,
+    puVenteHt: n(l.pu_vente_ht),
+    totalFournitureHt: n(l.total_fourniture_ht),
+    tauxHoraire: n(l.taux_horaire_pose),
+    heuresBase: n(l.heures_base),
+    poseBaseHt: n(l.montant_pose_base_ht),
+    majoration: l.majoration && {
+      codes: l.majoration.codes,
+      libelle: l.majoration.libelle,
+      pct: n(l.majoration.pct),
+      heures: n(l.majoration.heures),
+      montantHt: n(l.majoration.montant_ht),
+    },
+    heuresPose: n(l.heures_pose),
+    totalPoseHt: n(l.total_pose_ht),
+    tva: n(l.taux_tva) as TauxTva,
+    regleTva: l.code_regle_tva,
+  })),
+  fournitureHt: n(d.fourniture_ht),
+  poseHt: n(d.pose_ht),
+  heures: n(d.heures),
+  tva: d.tva.map((t) => ({ taux: n(t.taux), base: n(t.base), montant: n(t.montant) })),
+  mentions: d.mentions_obligatoires,
+})
+
 // ---------- Appels ----------
 
 export const api = {
@@ -267,6 +356,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(demande),
     }).then(versPreDevis),
+  devisDetail: (numero: string) =>
+    requete<DevisDetailApi>(`/devis/${encodeURIComponent(numero)}`).then(versDevisDetail),
   creerDevis: (client: string, ville: string, objet: string, pre_devis: PreDevisDemande) =>
     requete<DevisApi>('/devis', {
       method: 'POST',

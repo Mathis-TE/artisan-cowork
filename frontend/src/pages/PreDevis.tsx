@@ -96,9 +96,15 @@ export function PreDevis() {
             <button className="btn btn--secondary" disabled={valide}>
               <Pencil aria-hidden /> Modifier
             </button>
-            <button className="btn btn--primary" disabled title="Bientôt disponible : la génération du PDF n'existe pas encore dans le backend">
-              <FileDown aria-hidden /> Télécharger le PDF
-            </button>
+            {devis ? (
+              <Link to={`/devis/${encodeURIComponent(devis.numero)}`} className="btn btn--primary">
+                <FileDown aria-hidden /> Voir le devis / PDF
+              </Link>
+            ) : (
+              <button className="btn btn--primary" disabled title="Validez et enregistrez le devis pour générer le document">
+                <FileDown aria-hidden /> Voir le devis / PDF
+              </button>
+            )}
           </>
         }
       />
@@ -281,7 +287,8 @@ export function PreDevis() {
                   {valide ? (
                     <>
                       Enregistré en base au statut « Brouillon », validé ({formatEur(devis!.totalTtc)} TTC). Il apparaît dans le{' '}
-                      <Link to="/">tableau de bord</Link>.
+                      <Link to="/">tableau de bord</Link> ·{' '}
+                      <Link to={`/devis/${encodeURIComponent(devis!.numero)}`}>ouvrir le document client</Link>.
                     </>
                   ) : (
                     'Cochez chaque contrôle pour enregistrer et valider le devis.'

@@ -9,6 +9,7 @@ import './styles/base.css'
 import './styles/layout.css'
 import './styles/components.css'
 import './styles/pages.css'
+import './styles/devis.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
