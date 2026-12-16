@@ -20,8 +20,8 @@ import { useApi } from '../api/useApi'
 import { formatDateLongue } from '../lib/format'
 
 const liens = [
-  { to: '/affaires', label: 'Affaires', icon: KanbanSquare },
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
+  { to: '/affaires', label: 'Affaires', icon: KanbanSquare },
   { to: '/pre-devis', label: 'Devis', icon: FileSignature },
   { to: '/factures', label: 'Factures fournisseurs', icon: ReceiptText },
   { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
