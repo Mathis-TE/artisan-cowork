@@ -1,5 +1,7 @@
 # artisan-cowork — Copilote Ateliers Michel
 
+[![CI](https://github.com/Mathis-TE/artisan-cowork/actions/workflows/ci.yml/badge.svg)](https://github.com/Mathis-TE/artisan-cowork/actions/workflows/ci.yml)
+
 - `frontend/` : application React (voir `frontend/README.md`)
 - `scripts/generer_donnees_demo.py` : lit les fichiers bruts de `data/` et produit `frontend/src/data/demo.json` (tout ce que l'API ne fournit pas encore)
 - `backend/` : API FastAPI + SQLite (voir `backend/README.md`)
@@ -48,6 +50,23 @@ Dans http://localhost:8000/docs, chaque route se teste avec « Try it out », pa
 docker compose down        # arrête les conteneurs (la base SQLite est conservée)
 docker compose down -v     # arrête et efface la base SQL et le graphe (rechargés depuis l'Excel au prochain lancement)
 ```
+
+## Tests, CI/CD et suivi des tâches
+
+Les tâches sont suivies dans le [tableau GitHub Projects](https://github.com/users/Mathis-TE/projects/2) : une issue par tâche, fermée quand elle est livrée. Chaque issue indique les tests automatisés qui la couvrent.
+
+| Niveau | Outil | Où | Lancer |
+| :--- | :--- | :--- | :--- |
+| Backend (moteur, 9 règles, API, graphe, copilote avec LLM simulé, nettoyage des données) | pytest + ruff | `backend/tests/` | `cd backend && ruff check . && python -m pytest` |
+| Graphe Neo4j (tests ignorés sans base) | pytest | `backend/tests/test_graphe_*.py` | `NEO4J_TEST_URI=bolt://localhost:7687 python -m pytest` |
+| Front (formats, libellés, client API) | Vitest + oxlint | `frontend/src/**/*.test.ts` | `cd frontend && npm run lint && npm test` |
+| Bout en bout (appli complète) | Playwright | `frontend/e2e/` | `docker compose up -d --build backend frontend` puis `cd frontend && npx playwright install chromium && npm run test:e2e` |
+
+**Tâches à faire :** leurs tests d'acceptation existent déjà, marqués `xfail` (`backend/tests/test_a_faire.py`) ou `test.fixme` (`frontend/e2e/a-faire.spec.ts`). Ils ne bloquent pas la CI. Quand la tâche est livrée, pytest affiche `XPASS` : retirez le marqueur pour que le test la protège.
+
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque pull request et chaque push sur `main` : job *Backend* (ruff + pytest avec un Neo4j jetable), job *Frontend* (oxlint + Vitest + build), puis job *Docker compose + E2E* (build des images, `docker compose up`, Playwright ; rapport téléchargeable dans les artefacts du run).
+
+**CD** ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)), après une CI verte sur `main` : publication des images `backend` et `frontend` sur `ghcr.io`, puis, si la variable de dépôt `APP_URL` (URL Railway) est définie, vérification de l'appli en ligne (`/api/health` et tests E2E en lecture seule). Railway redéploie depuis GitHub avec l'option « Wait for CI ».
 
 ## Copilote et graphe de connaissances
 
