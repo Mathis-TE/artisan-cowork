@@ -8,6 +8,7 @@ test("le front joint l'API à travers nginx", async ({ page, request }) => {
 })
 
 const pages = [
+  { lien: 'Affaires', titre: 'Pipeline des affaires' },
   { lien: 'Tableau de bord', titre: 'Bonjour Bruno' },
   { lien: 'Pré-devis', titre: 'Devis enregistrés' },
   { lien: 'Question au référentiel', titre: 'Demandez au copilote' },

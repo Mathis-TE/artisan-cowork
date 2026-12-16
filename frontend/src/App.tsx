@@ -10,6 +10,8 @@ import { Alertes } from './pages/Alertes'
 import { Charte } from './pages/Charte'
 import { Copilote } from './pages/Copilote'
 import { DevisDocument } from './pages/DevisDocument'
+import { Affaires } from './pages/Affaires'
+import { ClientFiche } from './pages/ClientFiche'
 
 export default function App() {
   return (
@@ -17,6 +19,8 @@ export default function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="affaires" element={<Affaires />} />
+          <Route path="clients/:id" element={<ClientFiche />} />
           <Route path="pre-devis" element={<PreDevisListe />} />
           <Route path="pre-devis/note-01" element={<PreDevis />} />
           <Route path="pre-devis/nouveau" element={<PreDevisEditeur />} />

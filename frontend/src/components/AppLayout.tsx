@@ -4,6 +4,7 @@ import {
   Calculator,
   FileSignature,
   Handshake,
+  KanbanSquare,
   LayoutDashboard,
   MessageSquare,
   Palette,
@@ -17,6 +18,7 @@ import { useApi } from '../api/useApi'
 import { formatDateLongue } from '../lib/format'
 
 const liens = [
+  { to: '/affaires', label: 'Affaires', icon: KanbanSquare },
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
   { to: '/pre-devis', label: 'Pré-devis', icon: FileSignature },
   { to: '/question', label: 'Question au référentiel', icon: MessageSquare },

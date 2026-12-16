@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
+export async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api${chemin}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
