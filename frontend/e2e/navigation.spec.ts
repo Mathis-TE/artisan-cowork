@@ -9,7 +9,7 @@ test("le front joint l'API à travers nginx", async ({ page, request }) => {
 
 const pages = [
   { lien: 'Tableau de bord', titre: 'Bonjour Bruno' },
-  { lien: 'Pré-devis', titre: 'M. et Mme Gaudin' },
+  { lien: 'Pré-devis', titre: 'Devis enregistrés' },
   { lien: 'Question au référentiel', titre: 'Demandez au copilote' },
   { lien: 'Référentiel & partenaires', titre: 'Fournisseurs, accords et catalogue' },
   { lien: 'Comptabilité', titre: "Entrées et sorties d'argent" },
@@ -30,7 +30,7 @@ test('chaque page du menu s’ouvre sans erreur', async ({ page }) => {
 
 test('la charte graphique est consultable (issue #8)', async ({ page }) => {
   await page.goto('/charte')
-  await expect(page.getByRole('heading', { name: 'Ardoise & Chêne' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Les couleurs des Ateliers Michel' })).toBeVisible()
 })
 
 test('une route inconnue renvoie l’application (repli nginx)', async ({ request }) => {
