@@ -95,17 +95,26 @@ dépassement, l'application retente une fois, puis bascule sur l'extraction simp
 - **Menu Factures fournisseurs :** **Scanner une facture**, puis `scan_DOC_20260452.jpg`. Le copilote est nécessaire ici.
   - **À dire :** « Bruno photographie la facture Menuiz'Ouest. L'OCR lit les lignes, le code vérifie les totaux et
     compare chaque prix à l'accord négocié. »
-  - **Montrer :** le statut « avoir attendu », tiré de la mention manuscrite « voir avoir », et l'écart de tarif.
-    Le volet battant bois VB-BOIS reste non relié au catalogue, sans être inventé.
+  - **Montrer :** le statut « avoir attendu », tiré de la mention manuscrite « voir avoir », et le badge « Passée
+    depuis le scan » : la facture est entrée au journal des achats. Le volet battant bois VB-BOIS reste non relié au
+    catalogue, sans être inventé.
+  - **Menu Alertes & brief :** les nouvelles alertes « FA5369 : avoir attendu de Menuiz'Ouest » et « 1 ligne hors
+    catalogue » sont apparues. **À dire :** « Rien n'est saisi deux fois : le scan alimente la compta et les alertes. »
 - **Menu Comptabilité :**
-  - **Montrer :** le facturé 2026, l'encaissé, les achats et le reste à encaisser, issus de l'export du cabinet ;
+  - **Montrer :** le facturé 2026, l'encaissé, les achats (qui incluent maintenant la facture scannée) et le reste à
+    encaisser ;
   - **Montrer :** la TVA et la marge réelle par client ;
   - **À dire :** « Le bouton d'import accepte le prochain export CSV, sans doublons. »
 - **Menu Planning des poses :**
   - **Montrer :** les heures prévues face aux heures réelles, l'écart par ouvrage et les retours SAV ;
   - **À dire :** « C'est ce qui permettra d'ajuster les temps de pose du référentiel. »
 
-### 8:30 – 10:00 · Le graphe et les garde-fous
+### 8:30 – 10:00 · Le catalogue, le graphe et les garde-fous
+
+- **Menu Référentiel & partenaires :** **Ajouter un produit**, par exemple une fenêtre PVC Deceuninck avec un Uw de
+  1,1, puis **Enregistrer**. Le message « base et graphe du copilote à jour » s'affiche.
+  - **À dire :** « Bruno tient son catalogue lui-même. Le moteur de prix et le graphe du copilote changent en même
+    temps : le nouveau produit est tout de suite éligible à la TVA à 5,5 %, sans script ni Excel. »
 
 - **Neo4j Browser :**
   ```cypher

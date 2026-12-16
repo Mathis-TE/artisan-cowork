@@ -107,9 +107,14 @@ Le scénario complet, clic par clic, est dans [docs/demo/scenario-video.md](docs
    - posez vos questions au copilote ;
    - cliquez sur **Valider et générer le PDF**.
 4. **Factures fournisseurs** : **Scanner une facture**, avec une image de `data/03-Factures-fournisseurs-scannees/`.
-5. **Comptabilité** et **Planning des poses**.
+   Une facture aux totaux justes passe automatiquement au journal des achats de la **Comptabilité**.
+5. **Alertes & brief** : toutes les alertes sont calculées depuis la base (factures, devis sans réponse, dérives du
+   planning, accords fournisseurs), et chaque bouton ouvre la page concernée.
+6. **Référentiel & partenaires** : ajouter, modifier ou supprimer un produit. La base et le graphe du copilote sont
+   mis à jour ensemble.
+7. **Planning des poses**.
 
-Pour repartir d'une base de démo propre, sans toucher au graphe :
+Pour repartir d'une base de démo propre (à faire aussi après les tests e2e, qui écrivent dans cette base) :
 
 ```bash
 docker compose down && docker volume rm copilote-ateliers-michel_backend-data && docker compose up -d

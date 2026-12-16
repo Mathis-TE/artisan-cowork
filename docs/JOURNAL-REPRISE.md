@@ -126,8 +126,29 @@ Documents de référence de la branche :
   - `DevisRevue.tsx` : questions, revue, cases « Vérifié », sources, discussion avec le copilote (`CopiloteDevis`),
     puis le PDF par impression ;
   - `Factures.tsx`, `Comptabilite.tsx`, `Planning.tsx`, `Dashboard.tsx` : branchées sur l'API.
-- `PreDevis.tsx`, la démo figée, a été supprimée. `data/demo.ts` ne garde que `AUJOURDHUI` et les alertes CRM, qui
-  n'ont pas encore d'API.
+- `PreDevis.tsx`, la démo figée, a été supprimée. `data/demo.ts` ne garde que `AUJOURDHUI`, la date de la démo
+  (15/12/2026).
+
+### Cohérence métier (ajouté le 17/12)
+
+- **Factures → compta** : une facture scannée au calcul juste devient une écriture d'achat (journal AC,
+  `source_import="scan"`), mise à jour à chaque nouveau scan. Si le cabinet l'a déjà saisie, rien n'est ajouté. Un
+  import CSV ultérieur remplace l'écriture du scan, car le cabinet fait foi. Champ `comptabilisee` dans l'API :
+  `export`, `scan` ou `null`. Code : `routes_metier.comptabiliser`, `services/ingestion.importer_csv_compta`.
+- **Alertes** : toutes calculées depuis la base dans `backend/app/alertes_metier.py`, et plus aucune donnée de démo.
+  Le bouton de chaque alerte ouvre la page concernée. Elles couvrent :
+  - les factures : totaux faux (critique), avoir attendu, écart de tarif > 5 %, lignes hors catalogue ;
+  - les devis sans réponse depuis plus de 15 jours ;
+  - les dérives de pose ≥ 10 % sur au moins 3 poses ;
+  - celles qui existaient déjà : accords fournisseurs et attestations de TVA.
+- **Catalogue modifiable** (option 1 : la base fait foi, l'Excel ne sert qu'au premier chargement) :
+  - `POST`, `PUT` et `DELETE /api/produits`, plus `GET /api/referentiel/choix`, dans `routes_produits.py` ;
+  - chaque changement resynchronise les nœuds Produit du graphe (`graph/produits.py`) : propriétés, catégorie,
+    fournisseur, puis éligibilités RGE recalculées ;
+  - si Neo4j ne répond pas, la modification est annulée (503) ;
+  - la suppression est refusée (409) si le produit figure dans un devis ou une facture ;
+  - au démarrage, l'API réaligne le graphe sur la base. Le backend attend la fin de `graph-init`
+    (`depends_on: service_completed_successfully`).
 
 ## 6. Décisions prises en cours de route (à connaître)
 
@@ -142,7 +163,7 @@ Documents de référence de la branche :
 
 ## 7. Reste à faire (par priorité)
 
-1. **Avant de filmer** : la base de démo a été remise à zéro le 16/12 au soir. Elle contient les 4 affaires en
+1. **Avant de filmer** : la base de démo a été remise à zéro le 17/12. Elle contient les 4 affaires en
    phase Visite, aucun devis (le premier sera D2026-101), aucune facture, la comptabilité et 109 poses.
    - Si des essais la salissent de nouveau : `docker compose down`, puis
      `docker volume rm copilote-ateliers-michel_backend-data`, puis `docker compose up -d`.
@@ -155,9 +176,11 @@ Documents de référence de la branche :
    - l'écart de tarif d'une facture est comparé au prix catalogue même si le fournisseur facturé est différent,
      ce qui donne des écarts négatifs déroutants ;
    - la note vocale ne se fait qu'au micro, sans envoi de fichier audio ;
-   - les alertes CRM sont encore des données de démo.
-5. Après la démo : des endpoints CRUD pour le référentiel (produits, fournisseurs), pour éviter de recharger
-   l'Excel à chaque changement.
+   - le compteur d'alertes du menu ne se met à jour qu'au rechargement de la page ;
+   - les fournisseurs, les accords et les règles ne sont pas encore modifiables dans l'interface : seuls les produits
+     le sont.
+5. **Les tests e2e écrivent dans la base de démo** (devis, affaires, produit de test supprimé à la fin). Remettre la
+   base à zéro après les avoir lancés, et avant de filmer.
 6. En attente de décision :
    - pousser `docs/benchmark-modeles` ;
    - restaurer le stash du style Neo4j Browser ;
