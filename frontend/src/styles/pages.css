@@ -935,3 +935,14 @@ textarea.input {
   max-width: 100%;
   white-space: normal;
 }
+
+.copilote--devis .copilote__question {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.copilote--devis {
+  margin-bottom: 0;
+}

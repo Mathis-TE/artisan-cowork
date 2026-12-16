@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CircleHelp, FileCheck2, ListChecks, NotebookPen, RefreshCw, Wand2 } from 'lucide-react'
 import { Alert, Badge, Card, EtatChargement, PageHeader, Source, Tva } from '../components/ui'
+import { CopiloteDevis } from '../components/CopiloteDevis'
 import {
   affaires as api,
   CHAMPS_CONTEXTE,
@@ -34,14 +35,14 @@ export function DevisRevue() {
     document.title = a ? `Devis assisté · ${a.client_nom}` : 'Devis assisté'
   }, [a])
 
-  async function calculer(libelle: string, reutiliser: boolean) {
+  async function calculer(libelle: string, reutiliser: boolean, texteComplement = complement) {
     setEnCours(libelle)
     setErreur(null)
     try {
       const b = await devisAssiste.brouillon(
         id,
         notesIds,
-        complement,
+        texteComplement,
         Object.keys(reponses).length ? reponses : undefined,
         reutiliser ? brouillon?.extraction : undefined,
       )
@@ -321,6 +322,15 @@ export function DevisRevue() {
                       </div>
                     </Card>
                   )}
+
+                  <CopiloteDevis
+                    brouillon={brouillon}
+                    onAjouter={(texte) => {
+                      const nouveau = [complement.trim(), texte].filter(Boolean).join('\n')
+                      setComplement(nouveau)
+                      calculer('generer', false, nouveau)
+                    }}
+                  />
 
                   <Card title="Sources">
                     <ul className="sources">
