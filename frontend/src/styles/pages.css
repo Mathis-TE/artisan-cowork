@@ -59,6 +59,7 @@
 .seg--danger { background: var(--color-danger); }
 .seg--info { background: var(--color-info); }
 .seg--brand { background: var(--color-brand-accent); }
+.seg--neutral { background: var(--color-border-subtle); }
 
 .pipeline {
   display: grid;
@@ -945,4 +946,12 @@ textarea.input {
 
 .copilote--devis {
   margin-bottom: 0;
+}
+
+.pipeline--6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.negatif {
+  color: var(--color-danger);
 }

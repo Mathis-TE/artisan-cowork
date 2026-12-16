@@ -43,14 +43,14 @@ export function PreDevisListe() {
       <PageHeader
         eyebrow="Pré-devis"
         title="Devis enregistrés"
-        description="Créez un pré-devis chiffré par le moteur, modifiez-le tant qu'il n'est pas envoyé, puis validez-le avant tout envoi."
+        description="Les devis se génèrent depuis les notes d'une affaire. La saisie manuelle reste possible pour un cas particulier."
         actions={
           <>
-            <Link to="/pre-devis/note-01" className="btn btn--secondary">
-              <NotebookPen aria-hidden /> Démo : note Gaudin
+            <Link to="/pre-devis/nouveau" className="btn btn--secondary">
+              <FilePlus2 aria-hidden /> Saisie manuelle
             </Link>
-            <Link to="/pre-devis/nouveau" className="btn btn--primary">
-              <FilePlus2 aria-hidden /> Nouveau pré-devis
+            <Link to="/affaires" className="btn btn--primary">
+              <NotebookPen aria-hidden /> Devis depuis une affaire
             </Link>
           </>
         }

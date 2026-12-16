@@ -1,20 +1,16 @@
-// Pré-devis → validation de Bruno → document client (issues #12 et #14).
+// Devis validé par Bruno → document client (issues #12 et #14). Le parcours complet depuis\n// une affaire est couvert par devis-assiste.spec.ts.
 import { expect, test } from '@playwright/test'
 
-test('Bruno valide le pré-devis puis ouvre le document client', async ({ page }) => {
-  await page.goto('/pre-devis/note-01') // démo note Gaudin ; /pre-devis liste les devis enregistrés
-  const valider = page.getByRole('button', { name: 'Valider et enregistrer le devis' })
-  await expect(valider).toBeDisabled() // garde-fou : rien sans les contrôles cochés
+test('un devis validé par Bruno s’ouvre en document client', async ({ page, request }) => {
+  const c = await request.post('/api/devis', {
+    data: { client: 'M. E2E Document', ville: 'Angers', objet: 'Fenêtres', pre_devis: { lignes: [{ ref_produit: 'KL-BAIE-ALU-02', quantite: 1 }] } },
+  })
+  expect(c.status()).toBe(201)
+  const { numero } = await c.json()
+  expect((await request.post(`/api/devis/${numero}/valider`)).ok()).toBeTruthy()
 
-  const controles = page.locator('.guard__body input[type="checkbox"]')
-  await expect(controles.first()).toBeVisible()
-  for (const c of await controles.all()) await c.check()
-  await expect(valider).toBeEnabled()
-  await valider.click()
-
-  await expect(page.getByRole('heading', { name: /Devis D2026-\d+ validé par Bruno/ })).toBeVisible()
-  await page.getByRole('link', { name: 'ouvrir le document client' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: /^DEVIS N° D2026-\d+$/ })).toBeVisible()
+  await page.goto(`/devis/${numero}`)
+  await expect(page.getByRole('heading', { level: 1, name: `DEVIS N° ${numero}` })).toBeVisible()
 })
 
 test("l'API refuse d'envoyer un devis non validé", async ({ request }) => {

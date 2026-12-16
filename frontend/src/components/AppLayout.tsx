@@ -2,12 +2,14 @@ import { NavLink, Outlet } from 'react-router-dom'
 import {
   Bell,
   Calculator,
+  CalendarDays,
   FileSignature,
   Handshake,
   KanbanSquare,
   LayoutDashboard,
   MessageSquare,
   Palette,
+  ReceiptText,
   Search,
 } from 'lucide-react'
 import { Logo } from './Logo'
@@ -20,10 +22,12 @@ import { formatDateLongue } from '../lib/format'
 const liens = [
   { to: '/affaires', label: 'Affaires', icon: KanbanSquare },
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
-  { to: '/pre-devis', label: 'Pré-devis', icon: FileSignature },
+  { to: '/pre-devis', label: 'Devis', icon: FileSignature },
+  { to: '/factures', label: 'Factures fournisseurs', icon: ReceiptText },
+  { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
+  { to: '/planning', label: 'Planning des poses', icon: CalendarDays },
   { to: '/question', label: 'Question au référentiel', icon: MessageSquare },
   { to: '/partenariats', label: 'Référentiel & partenaires', icon: Handshake },
-  { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
   { to: '/alertes', label: 'Alertes & brief', icon: Bell, critiques: true },
 ]
 
