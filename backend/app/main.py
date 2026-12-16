@@ -11,9 +11,11 @@ from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine
 from .graph.connexion import creer_driver
 from .routes import router
 from .routes_affaires import router as router_affaires
+from .routes_metier import router as router_metier
 from .routes_copilote import router as router_copilote
-from .seed import seed_referentiel
+from .seed import chemin_referentiel, seed_referentiel
 from .seed_affaires import seed_affaires
+from .services.ingestion import seed_metier
 
 
 @asynccontextmanager
@@ -23,6 +25,10 @@ async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         seed_referentiel(db)
         seed_affaires(db)
+        try:
+            seed_metier(db, chemin_referentiel().parent)
+        except FileNotFoundError:
+            pass
     # le driver ne se connecte qu'à la première requête : l'API démarre même si Neo4j est absent
     app.state.graphe = creer_driver()
     yield
@@ -44,6 +50,7 @@ app.add_middleware(
 app.include_router(router, prefix="/api")
 app.include_router(router_copilote, prefix="/api")
 app.include_router(router_affaires, prefix="/api")
+app.include_router(router_metier, prefix="/api")
 
 
 @app.exception_handler(ServiceUnavailable)

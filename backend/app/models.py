@@ -150,3 +150,65 @@ class Note(Base):
     fichier: Mapped[str | None] = mapped_column(String, nullable=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     affaire: Mapped[Affaire] = relationship(back_populates="notes")
+
+
+# ---------- Modules métier (repris de la branche de Daryl) : factures, comptabilité, planning ----------
+class FactureFournisseur(Base):
+    __tablename__ = "factures_fournisseurs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fournisseur_id: Mapped[int | None] = mapped_column(ForeignKey("fournisseurs.id"), nullable=True)
+    fournisseur_nom: Mapped[str] = mapped_column(String)
+    numero_facture: Mapped[str] = mapped_column(String, unique=True)
+    date_facture: Mapped[date] = mapped_column(Date)
+    total_ht: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    tva_20: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    total_ttc: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    statut_paiement: Mapped[str] = mapped_column(String, default="en_attente")  # payee / en_attente / avoir_attendu
+    mention_manuscrite: Mapped[str] = mapped_column(String, default="")
+    chemin_scan: Mapped[str] = mapped_column(String, default="")
+    calcul_juste: Mapped[bool] = mapped_column(Boolean, default=True)
+    ecart_accord_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lignes: Mapped[list["FactureLigne"]] = relationship(back_populates="facture", cascade="all, delete-orphan")
+
+
+class FactureLigne(Base):
+    __tablename__ = "factures_lignes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    facture_id: Mapped[int] = mapped_column(ForeignKey("factures_fournisseurs.id"))
+    ref_fournisseur_brute: Mapped[str] = mapped_column(String, default="")
+    produit_ref_canonique: Mapped[str | None] = mapped_column(ForeignKey("produits_referentiel.ref"), nullable=True)
+    designation: Mapped[str] = mapped_column(String, default="")
+    quantite: Mapped[int] = mapped_column(Integer, default=1)
+    pu_ht_facture: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
+    ecart_accord_ht: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
+    facture: Mapped[FactureFournisseur] = relationship(back_populates="lignes")
+
+
+class MouvementComptable(Base):
+    __tablename__ = "mouvements_comptables"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sens: Mapped[str] = mapped_column(String)  # entree / sortie
+    journal: Mapped[str] = mapped_column(String)  # VE / BQ / AC / OD
+    date_operation: Mapped[date] = mapped_column(Date)
+    libelle: Mapped[str] = mapped_column(String, default="")
+    client_ou_tiers: Mapped[str] = mapped_column(String, default="")
+    piece_ref: Mapped[str] = mapped_column(String, default="")
+    montant_ht: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    taux_tva: Mapped[float] = mapped_column(Float, default=20.0)
+    montant_tva: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    montant_ttc: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    source_import: Mapped[str] = mapped_column(String, default="export_csv")
+
+
+class PlanningPose(Base):
+    __tablename__ = "planning_poses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    semaine: Mapped[str] = mapped_column(String, default="")
+    jour: Mapped[str] = mapped_column(String, default="")
+    equipe: Mapped[str] = mapped_column(String, default="")
+    client_nom: Mapped[str] = mapped_column(String, default="")
+    adresse: Mapped[str] = mapped_column(String, default="")
+    ouvrage: Mapped[str] = mapped_column(String, default="")
+    heures_prevues: Mapped[float] = mapped_column(Numeric(6, 2), default=0)
+    heures_reelles: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
+    note_incident: Mapped[str] = mapped_column(String, default="")
