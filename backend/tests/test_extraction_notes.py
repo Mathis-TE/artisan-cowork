@@ -103,3 +103,20 @@ def test_le_prompt_guide_le_modele():
     assert "BAIE ALU 240 → KL-BAIE-ALU-02" in prompt  # appellations de Bruno
     assert "avant 2024" in prompt  # année de construction -> logement de plus de 2 ans
     assert "budget" in prompt and "délai" in prompt  # ce qui n'est pas une ligne de devis
+
+
+def test_une_erreur_passagere_est_reessayee_avant_le_repli():
+    """Quota Groq par minute dépassé (429, « réessayez dans 200 ms ») : une seconde tentative suffit."""
+    reussite = _llm(lignes=[LigneExtraite(ref="PVC-FEN-CONF-04", quantite=4, justification="4 fenêtres pvc 2v")])
+    appels = []
+
+    def appeler(prompt):
+        appels.append(prompt)
+        if len(appels) == 1:
+            raise RuntimeError("429 rate_limit_exceeded")
+        return reussite(prompt)
+
+    e = extraire([NOTE_02], CATALOGUE, appeler, pause=0)
+    assert len(appels) == 2
+    assert e.methode == "llm"
+    assert [l.ref for l in e.lignes] == ["PVC-FEN-CONF-04"]

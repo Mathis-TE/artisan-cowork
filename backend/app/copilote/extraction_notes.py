@@ -5,7 +5,9 @@ la phrase qui le justifie. Le code contrôle ensuite : références hors catalog
 transformé en question. Aucun montant ni taux ne sort d'ici : le moteur chiffre ensuite.
 Sans LLM (absent ou en panne), un repli repère les appellations connues dans le texte.
 """
+import logging
 import re
+import time
 from collections.abc import Callable
 from datetime import date
 from typing import Literal
@@ -13,6 +15,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .alias import ALIAS_NORMALISES, normaliser
+
+log = logging.getLogger(__name__)
 
 QUESTION_LOGEMENT = "Le logement a-t-il plus de 2 ans ?"
 QUESTION_LOCAL_PRO = "S'agit-il d'un local professionnel ?"
@@ -140,11 +144,17 @@ def recontroler(precedente: dict, catalogue: list[dict]) -> Extraction:
 
 
 def extraire(notes: list[str], catalogue: list[dict], appeler: Appelant | None,
-             annee: int | None = None) -> Extraction:
+             annee: int | None = None, essais: int = 2, pause: float = 1.0) -> Extraction:
+    """Une erreur passagère (quota Groq par minute, réponse mal formée) est retentée une fois après une
+    courte pause ; au-delà, on bascule sur le repli."""
     refs = {p["ref"] for p in catalogue}
     if appeler is not None:
-        try:
-            return _controler(appeler(_prompt(notes, catalogue, annee or date.today().year)), refs, "llm")
-        except Exception:  # LLM absent, quota, réponse mal formée : on bascule sur le repli
-            pass
+        prompt = _prompt(notes, catalogue, annee or date.today().year)
+        for essai in range(1, essais + 1):
+            try:
+                return _controler(appeler(prompt), refs, "llm")
+            except Exception as e:  # LLM absent, quota, réponse mal formée
+                log.warning("Extraction LLM, essai %d/%d en échec : %s", essai, essais, str(e)[:300])
+                if essai < essais:
+                    time.sleep(pause)
     return _controler(_secours(notes), refs, "secours")
