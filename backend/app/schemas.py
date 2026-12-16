@@ -267,6 +267,7 @@ class BrouillonIn(BaseModel):
     notes_ids: list[int] = []
     complement: str = Field(default="", max_length=4000)
     reponses: ContexteIn | None = None
+    extraction: dict | None = None  # extraction précédente : recalcul sans rappeler le modèle
 
 
 class BrouillonOut(BaseModel):

@@ -150,3 +150,17 @@ def test_validation_rattache_le_devis_et_avance_la_phase(client, affaire, llm):
     a = client.get(f"/api/affaires/{affaire['id']}").json()
     assert a["phase"] == "devis_envoye" and a["devis_numero"] == d["numero"]
     assert [x["numero"] for x in a["devis"]] == [d["numero"]]
+
+
+def test_recalcul_reutilise_l_extraction_sans_rappeler_le_llm(client, affaire, llm):
+    b = _brouillon(client, affaire)
+    assert len(llm.prompts) == 1
+    b2 = _brouillon(client, affaire, extraction=b["extraction"], reponses={"logement_plus_2ans": True, "local_pro": False})
+    assert len(llm.prompts) == 1  # pas de second appel au modèle
+    assert b2["tva_bloquee"] is False and b2["chiffrage"]["tva"]
+
+
+def test_copilote_desactive_par_parametre(client, affaire, llm):
+    r = client.post(f"/api/affaires/{affaire['id']}/brouillon-devis?copilote=false", json={})
+    assert r.json()["extraction"]["methode"] == "secours" and llm.prompts == []
+    assert r.json()["alertes"] == [] or "Copilote indisponible" not in r.json()["alertes"][0]

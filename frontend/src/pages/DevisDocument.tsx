@@ -1,5 +1,5 @@
-import { Fragment, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Fragment, useEffect, type ReactNode } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Blinds, Columns2, DoorClosed, Library, Printer } from 'lucide-react'
 import { api, type DevisDetail, type LigneDevis } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -445,6 +445,15 @@ function Document({ d }: { d: DevisDetail }) {
 export function DevisDocument() {
   const { numero = '' } = useParams()
   const { data, erreur, chargement, recharger } = useApi(() => api.devisDetail(numero), [numero])
+  const [params] = useSearchParams()
+  const imprimer = params.get('imprimer') === '1'
+  // Arrivée depuis « Valider et générer le PDF » : on ouvre directement l'impression (Enregistrer en PDF).
+  useEffect(() => {
+    if (imprimer && data) {
+      const t = window.setTimeout(() => window.print(), 300)
+      return () => window.clearTimeout(t)
+    }
+  }, [imprimer, data])
 
   return (
     <div className="doc-viewer">

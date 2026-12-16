@@ -16,9 +16,11 @@ export function ClientFiche() {
 
   return (
     <>
-      <Link to="/affaires" className="btn btn--ghost btn--sm">
-        <ArrowLeft aria-hidden /> Pipeline
-      </Link>
+      <div>
+        <Link to="/affaires" className="btn btn--ghost btn--sm">
+          <ArrowLeft aria-hidden /> Pipeline
+        </Link>
+      </div>
       <EtatChargement chargement={client.chargement && !c} erreur={client.erreur} recharger={client.recharger} />
       {c && (
         <>

@@ -3,6 +3,7 @@ import json
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -145,7 +146,7 @@ def _notes_de(a: Affaire, ids: list[int]) -> list[Note]:
 
 
 @router.post("/affaires/{id}/brouillon-devis", response_model=schemas.BrouillonOut, tags=["Devis assisté"])
-def brouillon_devis(id: int, payload: schemas.BrouillonIn, aujourdhui: date | None = None,
+def brouillon_devis(id: int, payload: schemas.BrouillonIn, aujourdhui: date | None = None, copilote: bool = True,
                     db: Session = Depends(get_db), chat=Depends(chat_optionnel)):
     """Le copilote lit les notes, le moteur chiffre. Les réponses de Bruno sont d'abord enregistrées dans l'affaire."""
     a = affaire_ou_404(id, db)
@@ -153,8 +154,12 @@ def brouillon_devis(id: int, payload: schemas.BrouillonIn, aujourdhui: date | No
     if payload.reponses:
         appliquer_contexte(a, payload.reponses)
         db.commit()
-    appeler = appelant_depuis_chat(chat) if chat is not None else None
-    return construire_brouillon(db, a, notes, payload.complement, appeler, aujourdhui or date.today())
+    appeler = appelant_depuis_chat(chat) if chat is not None and copilote else None
+    try:
+        return construire_brouillon(db, a, notes, payload.complement, appeler, aujourdhui or date.today(),
+                                    payload.extraction)
+    except ValidationError as e:
+        raise HTTPException(422, "Extraction précédente illisible : régénérez le devis.") from e
 
 
 @router.post("/affaires/{id}/devis", response_model=schemas.DevisOut, status_code=201, tags=["Devis assisté"])

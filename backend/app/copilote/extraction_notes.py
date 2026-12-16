@@ -131,6 +131,14 @@ def _secours(notes: list[str]) -> ExtractionLLM:
                          depose_integrale=inconnu, etage=None, a_chiffrer_plus_tard=[], questions=[])
 
 
+def recontroler(precedente: dict, catalogue: list[dict]) -> Extraction:
+    """Réutilise une extraction déjà faite (recalcul après une réponse de Bruno) : pas de nouvel appel au modèle,
+    mais les références sont contrôlées à nouveau, car elles reviennent du navigateur."""
+    e = Extraction.model_validate(precedente)
+    return _controler(ExtractionLLM.model_validate(e.model_dump(exclude={"methode"})), {p["ref"] for p in catalogue},
+                      e.methode)
+
+
 def extraire(notes: list[str], catalogue: list[dict], appeler: Appelant | None,
              annee: int | None = None) -> Extraction:
     refs = {p["ref"] for p in catalogue}

@@ -11,7 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import schemas
-from .copilote.extraction_notes import QUESTION_LOCAL_PRO, QUESTION_LOGEMENT, Appelant, Extraction, extraire
+from .copilote.extraction_notes import (QUESTION_LOCAL_PRO, QUESTION_LOGEMENT, Appelant, Extraction, extraire,
+                                        recontroler)
 from .models import CHAMPS_CONTEXTE, Affaire, Note, Produit
 from .routes import _calculer
 
@@ -54,15 +55,16 @@ def majorations_chantier(c: dict) -> list[str]:
 
 
 def construire_brouillon(db: Session, affaire: Affaire, notes: list[Note], complement: str,
-                         appeler: Appelant | None, jour: date) -> schemas.BrouillonOut:
+                         appeler: Appelant | None, jour: date, precedente: dict | None = None) -> schemas.BrouillonOut:
     textes = [n.texte for n in notes] + ([complement.strip()] if complement.strip() else [])
-    e = extraire(textes, catalogue_compact(db), appeler, jour.year)
+    catalogue = catalogue_compact(db)
+    e = recontroler(precedente, catalogue) if precedente else extraire(textes, catalogue, appeler, jour.year)
     contexte, justifs = contexte_final(affaire, e)
     questions_contexte = [schemas.QuestionContexte(champ=c, question=q)
                           for c, q in QUESTIONS_TVA.items() if contexte[c] is None]
     points = [q for q in e.questions if q not in QUESTIONS_TVA.values()]
     tva_bloquee = bool(questions_contexte)
-    alertes = [ALERTE_SECOURS] if e.methode == "secours" and appeler is not None else []
+    alertes = [ALERTE_SECOURS] if e.methode == "secours" and appeler is not None and not precedente else []
     sources = [f"Note #{n.id} ({n.origine})" for n in notes]
 
     pre_devis_in = chiffrage = None

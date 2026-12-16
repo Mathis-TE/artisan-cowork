@@ -12,6 +12,7 @@ import { Copilote } from './pages/Copilote'
 import { DevisDocument } from './pages/DevisDocument'
 import { Affaires } from './pages/Affaires'
 import { ClientFiche } from './pages/ClientFiche'
+import { DevisRevue } from './pages/DevisRevue'
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="affaires" element={<Affaires />} />
           <Route path="clients/:id" element={<ClientFiche />} />
+          <Route path="affaires/:id/devis" element={<DevisRevue />} />
           <Route path="pre-devis" element={<PreDevisListe />} />
           <Route path="pre-devis/note-01" element={<PreDevis />} />
           <Route path="pre-devis/nouveau" element={<PreDevisEditeur />} />

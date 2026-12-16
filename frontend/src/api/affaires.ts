@@ -117,3 +117,86 @@ export const affaires = {
   modifierNote: (id: number, texte: string) => requete<Note>(`/notes/${id}`, json('PUT', { texte })),
   supprimerNote: (id: number) => requete<void>(`/notes/${id}`, { method: 'DELETE' }),
 }
+
+// ---------- Devis assisté ----------
+type Dec = string
+
+export interface LigneExtraite {
+  ref: string
+  quantite: number
+  justification: string
+  doute: string | null
+}
+
+/** Ce que le copilote a lu dans les notes (renvoyé tel quel au recalcul, pour ne pas rappeler le modèle). */
+export interface Extraction {
+  lignes: LigneExtraite[]
+  a_chiffrer_plus_tard: string[]
+  questions: string[]
+  methode: 'llm' | 'secours'
+  [champ: string]: unknown
+}
+
+export interface LigneChiffree {
+  ref_produit: string
+  designation: string
+  quantite: number
+  pu_vente_ht: Dec
+  total_fourniture_ht: Dec
+  heures_pose: Dec
+  total_pose_ht: Dec
+  taux_tva: Dec
+  code_regle_tva: string
+  explication_tva: string
+  majorations: string[]
+  source_catalogue: string
+}
+
+export interface PreDevisDemande {
+  lignes: { ref_produit: string; quantite: number; majorations: string[] }[]
+  majorations_chantier: string[]
+  logement_plus_2ans: boolean
+  local_pro: boolean
+}
+
+export interface Brouillon {
+  extraction: Extraction
+  contexte: Contexte
+  justifications: Partial<Record<keyof Contexte, string>>
+  questions_contexte: { champ: 'logement_plus_2ans' | 'local_pro'; question: string }[]
+  points_a_verifier: string[]
+  a_chiffrer_plus_tard: string[]
+  pre_devis_in: PreDevisDemande | null
+  chiffrage: {
+    lignes: LigneChiffree[]
+    fourniture_ht: Dec
+    pose_ht: Dec
+    total_ht: Dec
+    tva: { taux: Dec; base: Dec; montant: Dec }[]
+    total_ttc: Dec
+    mentions_obligatoires: string[]
+    alertes: string[]
+  } | null
+  tva_bloquee: boolean
+  alertes: string[]
+  sources: string[]
+}
+
+export const devisAssiste = {
+  brouillon: (
+    affaireId: number,
+    notesIds: number[],
+    complement: string,
+    reponses?: Partial<Contexte>,
+    extraction?: Extraction,
+  ) =>
+    requete<Brouillon>(
+      `/affaires/${affaireId}/brouillon-devis`,
+      json('POST', { notes_ids: notesIds, complement, reponses: reponses ?? null, extraction: extraction ?? null }),
+    ),
+  valider: (affaireId: number, preDevis: PreDevisDemande, notesIds: number[], objet: string, contexte: Partial<Contexte>) =>
+    requete<{ numero: string }>(
+      `/affaires/${affaireId}/devis`,
+      json('POST', { pre_devis: preDevis, notes_ids: notesIds, objet, contexte }),
+    ),
+}
