@@ -194,10 +194,10 @@ def modifier_devis(numero: str, payload: schemas.DevisCreate, db: Session = Depe
 
 @router.delete("/devis/{numero}", status_code=204, tags=["Devis"])
 def supprimer_devis(numero: str, db: Session = Depends(get_db)):
-    """Supprime un devis jamais envoyé (brouillon, à refaire, perdu). Refusé (409) sinon."""
+    """Supprime un devis jamais envoyé (brouillon, refusé). Refusé (409) sinon."""
     d = _devis_ou_404(numero, db)
     if d.statut in STATUTS_ENVOYES:
-        raise HTTPException(409, f"Devis {d.statut} : il ne se supprime pas (traçabilité). Passez-le en « perdu ».")
+        raise HTTPException(409, f"Devis {d.statut} : il ne se supprime pas (traçabilité). Passez-le en « refusé ».")
     db.delete(d)
     db.commit()
 

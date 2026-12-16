@@ -28,8 +28,8 @@ AUJOURDHUI = date(2026, 12, 15)  # date de référence de la démo
 SEUIL_SANS_REPONSE_J = 15  # CDCF module 1 : relance après N jours
 
 REGLES = [
-    "Statut « ok » interprété comme « signé » (accord du client).",
-    "Statut vide : « non renseigné », compté à part dans le pipeline.",
+    "Statuts normalisés : « ok » / « SIGNE » = signé, vide = en attente, « à refaire » = brouillon, « perdu » = refusé.",
+    "Anciens devis PDF absents du suivi : sans statut, donc « en attente ».",
     "Dates « jj/mm » sans année : année 2026.",
     "Montants du suivi : saisis sans préciser HT ou TTC ; traités comme HT.",
     "Relance « x » ou « oui » = 1 relance, « 2 » = 2, « relancé 2x » = 2.",
@@ -71,7 +71,7 @@ def date_suivi(v) -> date | None:
 def statut_suivi(v) -> tuple[str, int | None]:
     s = (v or "").strip().lower()
     if not s:
-        return "non_renseigne", None
+        return "en_attente", None
     if s.startswith("sign") or s == "ok":
         return "signe", None
     if s.startswith("envoy"):
@@ -82,9 +82,9 @@ def statut_suivi(v) -> tuple[str, int | None]:
     if s == "en attente":
         return "en_attente", None
     if "refaire" in s:
-        return "a_refaire", None
+        return "brouillon", None
     if s == "perdu":
-        return "perdu", None
+        return "refuse", None
     raise ValueError(f"Statut inconnu : {v!r}")
 
 
@@ -318,13 +318,13 @@ def main():
         else:
             devis.append({
                 "numero": num, "numeroBrut": p["numero"], "date": None, "client": p["client"], "ville": p["ville"],
-                "objet": p["objet"], "montantHt": p["totalHt"], "tva": p["tva"], "statut": "non_renseigne",
+                "objet": p["objet"], "montantHt": p["totalHt"], "tva": p["tva"], "statut": "en_attente",
                 "relances": 0, "attestation": "non_fournie" if p["attestation"] == "non_fournie" else "non_renseignee",
                 "remarque": f"Absent du suivi · {p['fichier']}", "origine": "pdf",
             })
 
     # Pipeline et indicateurs.
-    ordre = ["non_renseigne", "a_refaire", "envoye", "en_attente", "relance", "signe", "perdu"]
+    ordre = ["brouillon", "envoye", "en_attente", "relance", "signe", "refuse"]
     pipeline = [{"statut": s, "nombre": sum(1 for d in devis if d["statut"] == s),
                  "montantHt": round(sum(d["montantHt"] or 0 for d in devis if d["statut"] == s))} for s in ordre]
     nb = {p["statut"]: p["nombre"] for p in pipeline}
@@ -421,8 +421,8 @@ def main():
             "lignesSuivi": len(devis) + len(doublons) - sum(1 for d in devis if d["origine"] == "pdf"),
             "devis": len(devis),
             "doublonsRetires": len(doublons),
-            "enCours": sum(nb[s] for s in ("a_refaire", "envoye", "en_attente", "relance")),
-            "tauxSignature": round(nb["signe"] / (nb["signe"] + nb["perdu"] + nb["envoye"]) * 100, 1),
+            "enCours": sum(nb[s] for s in ("brouillon", "envoye", "en_attente", "relance")),
+            "tauxSignature": round(nb["signe"] / (nb["signe"] + nb["refuse"] + nb["envoye"]) * 100, 1),
             "caSigne": round(sum(d["montantHt"] or 0 for d in signes)),
             "encaisse": sum(m["encaisse"] for m in compta),
             "sansReponse": len(sans_reponse),

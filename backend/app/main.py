@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from neo4j.exceptions import ServiceUnavailable
 
 from . import models  # noqa: F401  (enregistre les tables)
-from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine
+from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine, normaliser_statuts
 from .graph.connexion import creer_driver
 from .routes import router
 from .routes_copilote import router as router_copilote
@@ -18,6 +18,7 @@ from .seed import seed_referentiel
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
     ajouter_colonnes_manquantes(engine)
+    normaliser_statuts(engine)
     with SessionLocal() as db:
         seed_referentiel(db)
     # le driver ne se connecte qu'à la première requête : l'API démarre même si Neo4j est absent

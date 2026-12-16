@@ -3,14 +3,12 @@ import type { Attestation, Severite, StatutDevis, StatutNote, StatutPaiement } f
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'brand' | 'dark'
 
 export const statutDevis: Record<StatutDevis, { label: string; tone: Tone }> = {
-  non_renseigne: { label: 'Non renseigné', tone: 'neutral' },
   brouillon: { label: 'Brouillon', tone: 'neutral' },
-  a_refaire: { label: 'À refaire', tone: 'warning' },
   envoye: { label: 'Envoyé', tone: 'info' },
   en_attente: { label: 'En attente', tone: 'brand' },
   relance: { label: 'Relancé', tone: 'warning' },
   signe: { label: 'Signé', tone: 'success' },
-  perdu: { label: 'Perdu', tone: 'danger' },
+  refuse: { label: 'Refusé', tone: 'danger' },
 }
 
 export const statutNote: Record<StatutNote, { label: string; tone: Tone }> = {

@@ -2,14 +2,12 @@
 // Ils serviront de contrat avec l'API back-end.
 
 export type StatutDevis =
-  | 'non_renseigne' // statut vide dans le suivi de Bruno (front uniquement)
   | 'brouillon'
-  | 'a_refaire'
   | 'envoye'
   | 'en_attente'
   | 'relance'
   | 'signe'
-  | 'perdu'
+  | 'refuse'
 
 export type StatutNote = 'a_analyser' | 'pre_devis' | 'valide' | 'incomplete'
 

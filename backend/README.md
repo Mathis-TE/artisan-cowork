@@ -31,7 +31,7 @@ uvicorn app.main:app --reload    # http://localhost:8000
 | GET / POST | `/devis` | Lister / enregistrer un devis (créé en **brouillon**) |
 | GET | `/devis/{numero}` | Devis complet (lignes, majorations, ventilation TVA, mentions) |
 | PUT | `/devis/{numero}` | Modifier client, lignes et contexte : rechiffré par le moteur, **validation de Bruno retirée** ; refusé (409) une fois envoyé |
-| DELETE | `/devis/{numero}` | Supprimer un devis jamais envoyé (brouillon, à refaire, perdu) ; refusé (409) sinon. Les numéros ne sont jamais réattribués |
+| DELETE | `/devis/{numero}` | Supprimer un devis jamais envoyé (brouillon, refusé) ; refusé (409) sinon. Les numéros ne sont jamais réattribués |
 | POST | `/devis/{numero}/valider` | Validation humaine de Bruno |
 | PATCH | `/devis/{numero}/statut` | Changer le statut — **bloqué (409) tant que le devis n'est pas validé** ; passer en « relancé » incrémente le compteur de relances |
 | PATCH | `/devis/{numero}/attestation` | Suivi de l'attestation de TVA réduite (à fournir / fournie / non fournie) |
