@@ -1,0 +1,133 @@
+"""Extraction structurée des notes de chantier.
+
+Le LLM lit les notes et propose des lignes (référence, quantité) et un contexte de chantier, chacun avec
+la phrase qui le justifie. Le code contrôle ensuite : références hors catalogue écartées, contexte inconnu
+transformé en question. Aucun montant ni taux ne sort d'ici : le moteur chiffre ensuite.
+Sans LLM (absent ou en panne), un repli repère les appellations connues dans le texte.
+"""
+import re
+from collections.abc import Callable
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from .alias import ALIAS_NORMALISES, normaliser
+
+QUESTION_LOGEMENT = "Le logement a-t-il plus de 2 ans ?"
+QUESTION_LOCAL_PRO = "S'agit-il d'un local professionnel ?"
+QUESTION_AUCUN_PRODUIT = "Aucun produit reconnu dans les notes : quels produits faut-il chiffrer ?"
+
+
+class LigneExtraite(BaseModel):
+    ref: str = Field(description="Référence exacte du catalogue fourni (colonne ref). Jamais une référence inventée.")
+    quantite: int = Field(description="Nombre d'unités demandées dans la note.")
+    justification: str = Field(description="Extrait de la note, mot pour mot, qui justifie cette ligne.")
+    doute: str | None = Field(default=None, description="Ce qui reste incertain sur cette ligne (dimension, modèle…).")
+
+
+class FaitExtrait(BaseModel):
+    valeur: bool | None = Field(description="true ou false si la note le dit clairement, sinon null.")
+    justification: str = Field(default="", description="Extrait de la note qui le dit, vide si valeur est null.")
+
+
+class ExtractionLLM(BaseModel):
+    lignes: list[LigneExtraite] = Field(description="Produits à chiffrer maintenant.")
+    logement_plus_2ans: FaitExtrait = Field(description="Logement d'habitation achevé depuis plus de 2 ans.")
+    local_pro: FaitExtrait = Field(description="Local professionnel ou commercial (pas un logement).")
+    sans_ascenseur: FaitExtrait = Field(description="Chantier en étage sans ascenseur.")
+    acces_difficile: FaitExtrait = Field(description="Accès difficile, manutention manuelle lourde.")
+    zone_abf: FaitExtrait = Field(description="Hyper-centre piéton ou zone protégée ABF.")
+    depose_integrale: FaitExtrait = Field(description="Dépose intégrale de l'ancien dormant (bois ou acier scellé).")
+    etage: int | None = Field(default=None, description="Étage du chantier, null si non précisé.")
+    a_chiffrer_plus_tard: list[str] = Field(default=[], description="Ce que le client reporte à plus tard.")
+    questions: list[str] = Field(default=[], description="Ce qu'il faut demander à Bruno pour chiffrer.")
+
+
+class Extraction(ExtractionLLM):
+    methode: Literal["llm", "secours"]
+
+
+Appelant = Callable[[str], ExtractionLLM]
+
+CONSIGNE = """Tu aides Bruno, menuisier, à préparer un devis à partir de ses notes de chantier.
+Lis les notes et remplis la structure demandée.
+Règles :
+- n'invente aucune référence : utilise uniquement une ref du catalogue ci-dessous ; si un produit n'y est pas, ne le mets pas dans les lignes et pose une question ;
+- si une information manque ou est ambiguë, mets valeur null et pose une question ;
+- ne donne aucun prix, aucun taux de TVA : un moteur de calcul s'en charge ;
+- cite pour chaque élément l'extrait exact de la note qui le justifie.
+
+Catalogue (ref | désignation | catégorie) :
+{catalogue}
+
+Notes de chantier :
+{notes}
+"""
+
+
+def appelant_depuis_chat(chat) -> Appelant:
+    return chat.with_structured_output(ExtractionLLM).invoke
+
+
+def _prompt(notes: list[str], catalogue: list[dict]) -> str:
+    cat = "\n".join(f"{p['ref']} | {p['designation']} | {p['categorie']}" for p in catalogue)
+    txt = "\n\n".join(f"--- Note {i} ---\n{n}" for i, n in enumerate(notes, 1))
+    return CONSIGNE.format(catalogue=cat, notes=txt)
+
+
+def _ref_catalogue(ref: str, refs: set[str]) -> str | None:
+    if ref.strip().upper() in refs:
+        return ref.strip().upper()
+    alias = ALIAS_NORMALISES.get(normaliser(ref))
+    return alias if alias in refs else None
+
+
+def _controler(brut: ExtractionLLM, refs: set[str], methode: Literal["llm", "secours"]) -> Extraction:
+    lignes, questions = [], list(brut.questions)
+    for l in brut.lignes:
+        ref = _ref_catalogue(l.ref, refs)
+        if ref is None or l.quantite <= 0:
+            questions.append(f"Produit non reconnu : « {l.justification or l.ref} ». Quelle référence ?")
+            continue
+        lignes.append(l.model_copy(update={"ref": ref}))
+    if not lignes and not any(q.startswith("Produit non reconnu") for q in questions):
+        questions.append(QUESTION_AUCUN_PRODUIT)
+    if brut.logement_plus_2ans.valeur is None:
+        questions.append(QUESTION_LOGEMENT)
+    if brut.local_pro.valeur is None:
+        questions.append(QUESTION_LOCAL_PRO)
+    return Extraction(**{**brut.model_dump(), "lignes": lignes, "questions": list(dict.fromkeys(questions))},
+                      methode=methode)
+
+
+# Repli : « 4 fenêtres pvc 2v » -> « 4 FEN PVC 2V » -> alias connu, quantité = nombre qui précède.
+_ABREVIATIONS = [(r"\bFENETRES?\b", "FEN"), (r"\bPORTES? D ?ENTREE\b", "PE"), (r"\bVOLETS? ROULANTS?\b", "VR")]
+
+
+def _secours(notes: list[str]) -> ExtractionLLM:
+    inconnu = FaitExtrait(valeur=None)
+    trouvees: dict[str, LigneExtraite] = {}
+    for note in notes:
+        for ligne in note.splitlines():
+            texte = normaliser(ligne).replace("'", " ")
+            for motif, abrege in _ABREVIATIONS:
+                texte = re.sub(motif, abrege, texte)
+            for alias in sorted(ALIAS_NORMALISES, key=len, reverse=True):
+                m = re.search(rf"(?:(\d+)\s+)?\b{re.escape(alias)}\b", texte)
+                if m and ALIAS_NORMALISES[alias] not in trouvees:
+                    trouvees[ALIAS_NORMALISES[alias]] = LigneExtraite(
+                        ref=ALIAS_NORMALISES[alias], quantite=int(m.group(1) or 1), justification=ligne.strip(),
+                        doute="Repéré sans le copilote : vérifiez la quantité et le modèle.")
+    return ExtractionLLM(lignes=list(trouvees.values()), logement_plus_2ans=inconnu, local_pro=inconnu,
+                         sans_ascenseur=inconnu, acces_difficile=inconnu, zone_abf=inconnu,
+                         depose_integrale=inconnu, etage=None, a_chiffrer_plus_tard=[], questions=[])
+
+
+def extraire(notes: list[str], catalogue: list[dict], appeler: Appelant | None) -> Extraction:
+    refs = {p["ref"] for p in catalogue}
+    if appeler is not None:
+        try:
+            return _controler(appeler(_prompt(notes, catalogue)), refs, "llm")
+        except Exception:  # LLM absent, quota, réponse mal formée : on bascule sur le repli
+            pass
+    return _controler(_secours(notes), refs, "secours")
