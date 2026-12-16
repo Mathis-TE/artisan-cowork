@@ -142,12 +142,11 @@ Documents de référence de la branche :
 
 ## 7. Reste à faire (par priorité)
 
-1. **Avant de filmer** :
-   - lancer `docker compose down`, puis `docker volume rm copilote-ateliers-michel_backend-data`, puis
-     `docker compose up -d`. La base actuelle contient des données de test : devis Pasquier, notes en trop,
-     factures FA4288, FA9615 et FA5369 ;
-   - vérifier que `LLM_FOURNISSEUR=groq` (c'est le cas actuellement) ;
-   - suivre `docs/demo/scenario-video.md`.
+1. **Avant de filmer** : la base de démo a été remise à zéro le 16/12 au soir. Elle contient les 4 affaires en
+   phase Visite, aucun devis (le premier sera D2026-101), aucune facture, la comptabilité et 109 poses.
+   - Si des essais la salissent de nouveau : `docker compose down`, puis
+     `docker volume rm copilote-ateliers-michel_backend-data`, puis `docker compose up -d`.
+   - Vérifier que `LLM_FOURNISSEUR=groq`, puis suivre `docs/demo/scenario-video.md`.
 2. Pousser `feature/parcours-devis-assiste` et ouvrir la PR vers main, **avec l'accord de l'utilisateur**.
 3. Facultatif : une relecture indépendante de toute la branche (seule une relecture par l'auteur a été faite).
 4. Points mineurs reportés :
