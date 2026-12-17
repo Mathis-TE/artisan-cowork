@@ -5,6 +5,7 @@
 // convertie ici vers les types du front (src/data/types.ts).
 
 import { AUJOURDHUI } from '../data/demo'
+import { signalerSiNonConnecte } from './auth'
 import type { Accord, Attestation, Produit, Severite, StatutDevis, TauxTva } from '../data/types'
 
 export class ApiError extends Error {
@@ -22,6 +23,7 @@ export async function requete<T>(chemin: string, init?: RequestInit): Promise<T>
   })
   if (r.status === 204) return undefined as T
   if (!r.ok) {
+    signalerSiNonConnecte(r.status, chemin)
     const corps = await r.json().catch(() => null)
     const detail =
       typeof corps?.detail === 'string'

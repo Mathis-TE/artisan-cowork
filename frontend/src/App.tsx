@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
+import { Garde } from './components/Garde'
 import { Dashboard } from './pages/Dashboard'
 import { PreDevisListe } from './pages/PreDevisListe'
 import { PreDevisEditeur } from './pages/PreDevisEditeur'
@@ -18,6 +19,7 @@ import { Planning } from './pages/Planning'
 export default function App() {
   return (
     <BrowserRouter>
+      <Garde>
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<Dashboard />} />
@@ -38,6 +40,7 @@ export default function App() {
         {/* Hors de la mise en page de l'appli : le document s'imprime seul. */}
         <Route path="devis/:numero" element={<DevisDocument />} />
       </Routes>
+      </Garde>
     </BrowserRouter>
   )
 }

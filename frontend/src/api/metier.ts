@@ -1,6 +1,7 @@
 // Modules métier : comptabilité (export du cabinet), factures fournisseurs scannées, planning des poses.
 import type { MoisCompta, StatutPaiement } from '../data/types'
 import { ApiError, requete } from './client'
+import { signalerSiNonConnecte } from './auth'
 
 export interface SyntheseCompta {
   serie_mensuelle: (MoisCompta & { mois_num: number })[]
@@ -81,6 +82,7 @@ async function envoyer<T>(chemin: string, fichier: File): Promise<T> {
   corps.append('fichier', fichier, fichier.name)
   const r = await fetch(`/api${chemin}`, { method: 'POST', body: corps })
   if (!r.ok) {
+    signalerSiNonConnecte(r.status, chemin)
     const detail = await r.json().catch(() => null)
     throw new ApiError(r.status, typeof detail?.detail === 'string' ? detail.detail : `Erreur ${r.status}`)
   }

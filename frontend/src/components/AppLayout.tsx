@@ -7,6 +7,7 @@ import {
   Handshake,
   KanbanSquare,
   LayoutDashboard,
+  LogOut,
   MessageSquare,
   Palette,
   ReceiptText,
@@ -17,6 +18,7 @@ import { ApiStatus } from './ApiStatus'
 import { AUJOURDHUI } from '../data/demo'
 import { chargerAlertes } from '../api/alertes'
 import { useApi } from '../api/useApi'
+import { useSession } from '../lib/session'
 import { formatDateLongue } from '../lib/format'
 
 const liens = [
@@ -34,6 +36,7 @@ const liens = [
 export function AppLayout() {
   const { data: alertes } = useApi(chargerAlertes)
   const critiques = alertes?.filter((a) => a.severite === 'critique').length ?? 0
+  const session = useSession()
 
   return (
     <div className="app">
@@ -83,6 +86,11 @@ export function AppLayout() {
           </label>
           <span className="topbar__date">{formatDateLongue(AUJOURDHUI)}</span>
           <ApiStatus />
+          {session.protection && (
+            <button className="btn btn--ghost btn--sm" onClick={() => session.deconnecter()} title="Se déconnecter">
+              <LogOut aria-hidden /> Se déconnecter
+            </button>
+          )}
         </header>
         <main className="content">
           <Outlet />

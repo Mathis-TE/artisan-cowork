@@ -1,6 +1,7 @@
 // Suivi commercial : pipeline des affaires, fiches clients et notes de chantier.
 import type { StatutDevis } from '../data/types'
 import { ApiError, requete } from './client'
+import { signalerSiNonConnecte } from './auth'
 
 export type Phase = 'contact' | 'visite' | 'devis_a_faire' | 'devis_envoye' | 'signe' | 'perdu'
 export type OrigineNote = 'saisie' | 'fichier' | 'photo' | 'vocal'
@@ -349,6 +350,7 @@ async function envoyerFichier(chemin: string, fichier: Blob, nom: string): Promi
   corps.append('fichier', fichier, nom)
   const r = await fetch(`/api${chemin}`, { method: 'POST', body: corps })
   if (!r.ok) {
+    signalerSiNonConnecte(r.status, chemin)
     const detail = await r.json().catch(() => null)
     throw new ApiError(r.status, typeof detail?.detail === 'string' ? detail.detail : `Erreur ${r.status}`)
   }
