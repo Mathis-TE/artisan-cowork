@@ -4,7 +4,8 @@ import time
 import pytest
 
 from app.main import app
-from app.socle.authentification import creer_jeton, lire_jeton, verifier_configuration
+from app.domaines.auth.routes import adresse_client
+from app.socle.authentification import LimiteurTentatives, creer_jeton, lire_jeton, verifier_configuration
 
 BRUNO = {"utilisateur": "bruno", "mot_de_passe": "secret-test"}
 
@@ -66,7 +67,7 @@ def test_cookie_falsifie_ou_expire_refuse(client, protege):
     assert lire_jeton(bon) == "bruno"
     falsifie = bon[:-1] + ("0" if bon[-1] != "0" else "1")
     expire = creer_jeton("bruno", maintenant=time.time() - 13 * 3600)
-    for jeton in (falsifie, "", "abc", "a.b.c", expire, None):
+    for jeton in (falsifie, "", "abc", "a.b.c", expire, None, "a.\xe9", "\xe9.abc"):
         assert lire_jeton(jeton) is None
     for jeton in (falsifie, "abc", expire):
         client.cookies.set("session", jeton)
@@ -94,3 +95,40 @@ def test_mot_de_passe_sans_secret_refuse_de_demarrer(monkeypatch):
         verifier_configuration()
     monkeypatch.delenv("AUTH_MOT_DE_PASSE")
     verifier_configuration()  # protection coupée : rien à vérifier
+
+
+def test_cookie_non_ascii_refuse_sans_erreur_500(client, protege):
+    r = client.get("/api/produits", headers={"Cookie": "session=a.\xe9".encode("latin-1")})
+    assert r.status_code == 401
+
+
+class _Requete:
+    def __init__(self, xff=None, hote="172.18.0.5"):
+        self.headers = {"x-forwarded-for": xff} if xff is not None else {}
+        self.client = type("C", (), {"host": hote})()
+
+
+def test_adresse_client_ignore_ce_que_le_client_ajoute():
+    """Derrière Railway puis nginx : « ce que le client a écrit…, IP réelle (ajoutée par Railway), IP de Railway (ajoutée
+    par nginx) ». L'avant-dernière est la seule fiable ; en local (nginx seul), il n'y en a qu'une."""
+    assert adresse_client(_Requete("10.0.0.1, 203.0.113.5, 100.64.0.2")) == "203.0.113.5"
+    assert adresse_client(_Requete("203.0.113.5, 100.64.0.2")) == "203.0.113.5"
+    assert adresse_client(_Requete("172.18.0.1")) == "172.18.0.1"
+    assert adresse_client(_Requete()) == "172.18.0.5"
+
+
+def test_fausses_adresses_ne_contournent_pas_le_blocage(client, protege):
+    for i in range(5):
+        r = client.post("/api/auth/connexion", json={**BRUNO, "mot_de_passe": "faux"},
+                        headers={"X-Forwarded-For": f"10.0.0.{i}, 203.0.113.5, 100.64.0.2"})
+        assert r.status_code == 401
+    r = client.post("/api/auth/connexion", json=BRUNO, headers={"X-Forwarded-For": "10.9.9.9, 203.0.113.5, 100.64.0.2"})
+    assert r.status_code == 429
+
+
+def test_plafond_global_d_echecs():
+    """En secours, si l'adresse réelle était quand même falsifiable : 50 échecs toutes adresses confondues bloquent."""
+    limiteur = LimiteurTentatives(max_echecs=5, max_global=50)
+    for i in range(50):
+        limiteur.echec(f"10.0.{i // 250}.{i % 250}")
+    assert limiteur.bloque("198.51.100.7")

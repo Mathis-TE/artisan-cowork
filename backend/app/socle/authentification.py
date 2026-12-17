@@ -52,7 +52,8 @@ def creer_jeton(utilisateur: str, maintenant: float | None = None) -> str:
 
 def lire_jeton(jeton: str | None, maintenant: float | None = None) -> str | None:
     """L'utilisateur d'un jeton valide (bonne signature, pas expiré), sinon None."""
-    if not jeton or jeton.count(".") != 1:
+    # un cookie forgé peut contenir n'importe quel caractère : compare_digest refuserait le non-ASCII (erreur 500)
+    if not jeton or not jeton.isascii() or jeton.count(".") != 1:
         return None
     charge, signature = jeton.split(".")
     if not hmac.compare_digest(signature, _signature(charge)):
@@ -76,25 +77,34 @@ def identifiants_valides(utilisateur: str, mot_de_passe: str) -> bool:
 
 class LimiteurTentatives:
     """Contre la force brute : après `max_echecs` échecs en `fenetre_s` secondes, une adresse est bloquée jusqu'à la
-    fin de la fenêtre. En mémoire : l'API tourne dans un seul processus."""
+    fin de la fenêtre. En secours, `max_global` échecs toutes adresses confondues bloquent tout le monde : si une adresse
+    était malgré tout falsifiable, l'attaque reste lente. En mémoire : l'API tourne dans un seul processus."""
 
-    def __init__(self, max_echecs: int = 5, fenetre_s: int = 900):
-        self.max_echecs, self.fenetre_s = max_echecs, fenetre_s
+    def __init__(self, max_echecs: int = 5, fenetre_s: int = 900, max_global: int = 50):
+        self.max_echecs, self.fenetre_s, self.max_global = max_echecs, fenetre_s, max_global
         self._echecs: dict[str, list[float]] = {}
         self._verrou = threading.Lock()
 
-    def _recents(self, ip: str, maintenant: float) -> list[float]:
-        recents = [t for t in self._echecs.get(ip, []) if maintenant - t < self.fenetre_s]
-        self._echecs[ip] = recents
-        return recents
+    def _purger(self, maintenant: float) -> None:
+        """Oublie les échecs sortis de la fenêtre : la mémoire ne grandit pas avec des adresses de passage."""
+        for ip in list(self._echecs):
+            recents = [t for t in self._echecs[ip] if maintenant - t < self.fenetre_s]
+            if recents:
+                self._echecs[ip] = recents
+            else:
+                del self._echecs[ip]
 
     def bloque(self, ip: str) -> bool:
         with self._verrou:
-            return len(self._recents(ip, time.time())) >= self.max_echecs
+            self._purger(time.time())
+            total = sum(len(t) for t in self._echecs.values())
+            return len(self._echecs.get(ip, [])) >= self.max_echecs or total >= self.max_global
 
     def echec(self, ip: str) -> None:
         with self._verrou:
-            self._recents(ip, time.time()).append(time.time())
+            maintenant = time.time()
+            self._purger(maintenant)
+            self._echecs.setdefault(ip, []).append(maintenant)
 
     def reussite(self, ip: str) -> None:
         with self._verrou:

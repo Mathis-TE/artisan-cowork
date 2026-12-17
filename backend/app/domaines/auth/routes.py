@@ -12,10 +12,18 @@ TROP_DE_TENTATIVES = "Trop de tentatives : réessayez dans quelques minutes."
 IDENTIFIANTS_FAUX = "Identifiant ou mot de passe incorrect."
 
 
-def adresse_client(request: Request) -> str:
-    """Derrière nginx et Railway, la vraie adresse est la première de X-Forwarded-For."""
-    transmise = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    return transmise or (request.client.host if request.client else "inconnue")
+def adresse_client(request) -> str:
+    """Adresse réelle du client, pour le limiteur de tentatives.
+
+    En ligne, X-Forwarded-For vaut « ce que le client a écrit…, IP réelle, IP du proxy Railway » : Railway ajoute l'IP
+    réelle, puis nginx ajoute celle de Railway. Le début de la liste est choisi par le client (falsifiable) ; seule
+    l'avant-dernière adresse est fiable. En local, nginx seul n'en ajoute qu'une : on la prend."""
+    adresses = [a.strip() for a in request.headers.get("x-forwarded-for", "").split(",") if a.strip()]
+    if len(adresses) >= 2:
+        return adresses[-2]
+    if adresses:
+        return adresses[0]
+    return request.client.host if request.client else "inconnue"
 
 
 @router.get("/session", response_model=schemas.SessionOut)
