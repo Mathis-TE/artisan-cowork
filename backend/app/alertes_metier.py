@@ -54,14 +54,28 @@ def alertes_factures(db: Session) -> list[schemas.AlerteOut]:
 
 
 def alertes_devis(db: Session, jour: date) -> list[schemas.AlerteOut]:
+    """Regroupées : une alerte pour les devis sans réponse (les plus anciens cités), une pour les devis de l'ancien
+    suivi dont le statut était vide (impossible de savoir s'ils attendent une réponse : à trier)."""
+    sans_reponse, sans_statut = [], []
+    for d in db.scalars(select(Devis).where(Devis.statut.in_(STATUTS_EN_ATTENTE)).order_by(Devis.date_emission)):
+        if "statut absent" in (d.remarque or ""):
+            sans_statut.append(d)
+        elif (jour - d.date_emission).days > DELAI_SANS_REPONSE_JOURS:
+            sans_reponse.append(d)
     alertes = []
-    for d in db.scalars(select(Devis).where(Devis.statut.in_(STATUTS_EN_ATTENTE))):
-        jours = (jour - d.date_emission).days
-        if jours > DELAI_SANS_REPONSE_JOURS:
-            alertes.append(schemas.AlerteOut(
-                id=f"devis-sans-reponse-{d.numero}", severite="moderee", module="Devis",
-                titre=f"{d.numero} : sans réponse depuis {jours} jours",
-                detail=f"{d.client} · {d.objet or 'devis'} · {d.nb_relances} relance(s).", source=f"Devis {d.numero}"))
+    if sans_reponse:
+        cites = ", ".join(f"{d.numero} ({d.client}, {(jour - d.date_emission).days} j)" for d in sans_reponse[:3])
+        alertes.append(schemas.AlerteOut(
+            id="devis-sans-reponse", severite="moderee", module="Devis",
+            titre=f"{len(sans_reponse)} devis sans réponse depuis plus de {DELAI_SANS_REPONSE_JOURS} jours",
+            detail=f"Les plus anciens : {cites}. À relancer.", source="Devis envoyés, en attente ou relancés"))
+    if sans_statut:
+        alertes.append(schemas.AlerteOut(
+            id="devis-sans-statut", severite="info", module="Devis",
+            titre=f"{len(sans_statut)} devis de l'ancien suivi sans statut",
+            detail=f"À trier (signé, perdu, à relancer) : {', '.join(d.numero for d in sans_statut[:6])}"
+                   f"{'…' if len(sans_statut) > 6 else '.'}",
+            source="Import du tableur SUIVI DEVIS 2026"))
     return alertes
 
 

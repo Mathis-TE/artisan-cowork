@@ -10,7 +10,7 @@ export interface AlerteAffichee extends Alerte {
 
 const actionParModule: Record<string, string> = {
   Partenariats: 'Renégocier',
-  Devis: 'Relancer le client',
+  Devis: 'Voir les devis',
   Factures: 'Voir la facture',
   Planning: 'Revoir le temps de pose',
 }
@@ -18,6 +18,7 @@ const actionParModule: Record<string, string> = {
 const ordre = { critique: 0, moderee: 1, info: 2 }
 
 const pageParModule: Record<string, string> = {
+  Devis: '/pre-devis',
   Partenariats: '/partenariats',
   Factures: '/factures',
   Planning: '/planning',

@@ -51,15 +51,21 @@ def test_ligne_hors_catalogue(client, db):
     assert a["severite"] == "info" and "VB-BOIS" in a["detail"]
 
 
-def test_devis_sans_reponse_depuis_plus_de_15_jours(client, db):
-    for numero, emis, statut in [("D2026-101", date(2026, 11, 20), "envoye"), ("D2026-102", date(2026, 12, 10), "envoye"),
-                                 ("D2026-103", date(2026, 11, 1), "signe")]:
-        db.add(Devis(numero=numero, date_emission=emis, client="M. Test", statut=statut))
+def test_devis_sans_reponse_regroupes_en_une_alerte(client, db):
+    for numero, emis, statut, remarque in [("D2026-101", date(2026, 11, 20), "envoye", ""),
+                                           ("D2026-104", date(2026, 10, 1), "relance", ""),
+                                           ("D2026-102", date(2026, 12, 10), "envoye", ""),
+                                           ("D2026-103", date(2026, 11, 1), "signe", ""),
+                                           ("D2026-105", date(2026, 9, 1), "en_attente", "statut absent du suivi")]:
+        db.add(Devis(numero=numero, date_emission=emis, client="M. Test", statut=statut, remarque=remarque))
     db.commit()
     alertes = _alertes(client)
-    a = alertes["devis-sans-reponse-D2026-101"]
-    assert a["module"] == "Devis" and "25 jours" in a["titre"]
-    assert "devis-sans-reponse-D2026-102" not in alertes and "devis-sans-reponse-D2026-103" not in alertes
+    a = alertes["devis-sans-reponse"]
+    assert a["module"] == "Devis" and a["titre"] == "2 devis sans réponse depuis plus de 15 jours"
+    assert a["detail"].index("D2026-104") < a["detail"].index("D2026-101")  # les plus anciens d'abord
+    assert "D2026-102" not in a["detail"] and "D2026-105" not in a["detail"]
+    t = alertes["devis-sans-statut"]
+    assert t["severite"] == "info" and t["titre"] == "1 devis de l'ancien suivi sans statut" and "D2026-105" in t["detail"]
 
 
 def test_derive_du_planning(client, db):
