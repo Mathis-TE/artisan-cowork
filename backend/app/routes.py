@@ -1,3 +1,4 @@
+import threading
 from datetime import date
 from decimal import Decimal
 
@@ -43,7 +44,7 @@ def lister_accords(aujourdhui: date | None = None, db: Session = Depends(get_db)
     accords = db.scalars(select(Accord).options(joinedload(Accord.fournisseur))).unique()
     return [
         schemas.AccordOut(
-            fournisseur=a.fournisseur.nom, actif=accord_en_vigueur(a, jour),
+            id=a.id, accord_actif=a.accord_actif, fournisseur=a.fournisseur.nom, actif=accord_en_vigueur(a, jour),
             remise_pct=a.remise_pct if accord_en_vigueur(a, jour) else 0,
             date_fin=a.date_fin, produits=nb_produits.get(a.fournisseur_id, 0), note=a.note,
         )
@@ -145,6 +146,11 @@ def lister_devis(statut: schemas.StatutDevis | None = None, db: Session = Depend
 STATUTS_ENVOYES = ("envoye", "en_attente", "relance", "signe")
 
 
+# Deux validations simultanées (double-clic, deux onglets) liraient le même « plus grand numéro » : l'attribution
+# du numéro et l'enregistrement se font sous ce verrou (l'API tourne dans un seul processus uvicorn).
+VERROU_NUMEROTATION = threading.Lock()
+
+
 def _prochain_numero(db: Session, annee: int) -> str:
     """Numéro suivant le plus grand de l'année : jamais réattribué, même après une suppression."""
     prefixe = f"D{annee}-"
@@ -174,11 +180,12 @@ def _appliquer_chiffrage(d: Devis, payload: schemas.DevisCreate, db: Session) ->
 @router.post("/devis", response_model=schemas.DevisOut, status_code=201, tags=["Devis"])
 def creer_devis(payload: schemas.DevisCreate, db: Session = Depends(get_db)):
     """Enregistre un devis en brouillon, chiffré par le moteur. Il devra être validé avant envoi."""
-    devis = Devis(numero=_prochain_numero(db, date.today().year), date_emission=date.today(),
-                  statut="brouillon", attestation_tva="non_applicable")
-    _appliquer_chiffrage(devis, payload, db)
-    db.add(devis)
-    db.commit()
+    with VERROU_NUMEROTATION:
+        devis = Devis(numero=_prochain_numero(db, date.today().year), date_emission=date.today(),
+                      statut="brouillon", attestation_tva="non_applicable")
+        _appliquer_chiffrage(devis, payload, db)
+        db.add(devis)
+        db.commit()
     return devis
 
 
