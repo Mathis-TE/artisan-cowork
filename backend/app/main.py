@@ -11,6 +11,7 @@ from . import models  # noqa: F401  (enregistre les tables)
 from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine
 from .domaines.affaires.routes import router as routes_affaires
 from .domaines.alertes.routes import router as routes_alertes
+from .domaines.auth.routes import router as routes_auth
 from .domaines.comptabilite.routes import router as routes_comptabilite
 from .domaines.copilote.routes import router as routes_copilote
 from .domaines.devis.routes import router as routes_devis
@@ -20,14 +21,16 @@ from .domaines.referentiel.routes import router as routes_referentiel
 from .graph.connexion import creer_driver
 from .graph.synchro import SynchroGraphe
 from .imports.chargement import ChargementInitial
+from .socle.authentification import LimiteurTentatives, NOM_COOKIE, lire_jeton, protection_active, verifier_configuration
 from .socle.erreurs import installer_gestionnaires
 
-ROUTES = (routes_referentiel, routes_devis, routes_affaires, routes_planning, routes_comptabilite, routes_factures,
+ROUTES = (routes_auth, routes_referentiel, routes_devis, routes_affaires, routes_planning, routes_comptabilite, routes_factures,
           routes_alertes, routes_copilote)
 
 
 @asynccontextmanager
 async def demarrage(app: FastAPI):
+    verifier_configuration()
     Base.metadata.create_all(engine)
     ajouter_colonnes_manquantes(engine)
     with SessionLocal() as db:
@@ -38,6 +41,20 @@ async def demarrage(app: FastAPI):
         SynchroGraphe(app.state.graphe).au_demarrage(db)
     yield
     app.state.graphe.close()
+
+
+# Ouvertes sans session : la santé (sonde de l'hébergeur) et la connexion elle-même.
+CHEMINS_OUVERTS = ("/api/health", "/api/auth/")
+
+
+async def exiger_session(request: Request, suite):
+    """Toute route /api demande une session dès qu'un mot de passe est configuré (même une route inconnue :
+    401 plutôt que 404, rien n'est révélé)."""
+    chemin = request.url.path
+    if (protection_active() and request.method != "OPTIONS" and chemin.startswith("/api")
+            and not chemin.startswith(CHEMINS_OUVERTS) and lire_jeton(request.cookies.get(NOM_COOKIE)) is None):
+        return JSONResponse(status_code=401, content={"detail": "Connexion requise."})
+    return await suite(request)
 
 
 def graphe_injoignable(request: Request, exc: ServiceUnavailable) -> JSONResponse:
@@ -58,6 +75,8 @@ def creer_application() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.middleware("http")(exiger_session)
+    app.state.limiteur = LimiteurTentatives()
     installer_gestionnaires(app)
     app.add_exception_handler(ServiceUnavailable, graphe_injoignable)
     for routes in ROUTES:

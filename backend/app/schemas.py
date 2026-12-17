@@ -402,3 +402,15 @@ class ReponseOut(BaseModel):
     modele: str
     jetons: int
     alertes: list[str]
+
+
+# ---------- Connexion ----------
+class ConnexionIn(BaseModel):
+    utilisateur: str = Field(max_length=100)
+    mot_de_passe: str = Field(max_length=200)
+
+
+class SessionOut(BaseModel):
+    connecte: bool
+    utilisateur: str | None
+    protection: bool  # faux : aucun mot de passe configuré, l'application est ouverte (local)
