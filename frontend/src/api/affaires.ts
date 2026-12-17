@@ -61,6 +61,7 @@ export interface Affaire extends Contexte {
   nb_notes: number
   devis_numero: string | null
   devis_statut: StatutDevis | null
+  devis_total_ht: string | number | null // total HT du dernier devis : le prix réel une fois signé
 }
 
 export interface Note {
@@ -231,7 +232,12 @@ export function filtrerAffaires(liste: Affaire[], recherche: string): Affaire[] 
   return liste.filter((a) => sansAccent(`${a.client_nom} ${a.titre} ${a.ville ?? ''}`).includes(q))
 }
 
-/** Somme des budgets HT renseignés. */
-export function totalBudget(liste: Affaire[]): number {
-  return liste.reduce((s, a) => s + (a.budget_ht ?? 0), 0)
+/** Montant HT d'une affaire signée : celui de son devis. Le budget des notes n'est qu'une estimation. */
+export function montantSigne(a: Affaire): number | null {
+  return a.phase === 'signe' && a.devis_total_ht != null ? Number(a.devis_total_ht) : null
+}
+
+/** Total HT des affaires signées, d'après leurs devis. */
+export function totalSigne(liste: Affaire[]): number {
+  return liste.reduce((s, a) => s + (montantSigne(a) ?? 0), 0)
 }

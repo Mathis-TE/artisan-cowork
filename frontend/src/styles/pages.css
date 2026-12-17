@@ -875,6 +875,10 @@ a.list__item:hover {
   color: var(--color-text-muted);
 }
 
+.deal__budget--signe {
+  color: var(--color-success);
+}
+
 .deal__titre {
   display: -webkit-box;
   overflow: hidden;

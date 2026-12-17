@@ -19,6 +19,7 @@ def affaire_out(a: Affaire) -> schemas.AffaireOut:
         id=a.id, client_id=a.client_id, client_nom=a.client.nom, titre=a.titre, adresse=a.adresse, ville=a.ville,
         phase=a.phase, budget_ht=a.budget_ht, echeance=a.echeance, nb_notes=len(a.notes),
         devis_numero=dernier.numero if dernier else None, devis_statut=dernier.statut if dernier else None,
+        devis_total_ht=dernier.total_ht if dernier else None,
         **{c: getattr(a, c) for c in CHAMPS_CONTEXTE},
     )
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PHASES, filtrerAffaires, libelleContexte, totalBudget, type Affaire } from './affaires'
+import { PHASES, filtrerAffaires, libelleContexte, totalSigne, type Affaire } from './affaires'
 
 describe('phases du pipeline', () => {
   it('suivent exactement les phases de la conception, dans l’ordre', () => {
@@ -38,8 +38,13 @@ describe('filtre et totaux du pipeline', () => {
     expect(filtrerAffaires(liste, '  ').map((a) => a.id)).toEqual([1, 2, 3])
   })
 
-  it('additionne les budgets connus', () => {
-    expect(totalBudget(liste)).toBe(15500)
-    expect(totalBudget([])).toBe(0)
+  it('ne totalise que les devis signés, jamais les budgets évoqués dans les notes', () => {
+    const signees = [
+      { ...liste[0], phase: 'signe', devis_statut: 'signe', devis_total_ht: '8450.00' },
+      { ...liste[1], phase: 'signe', devis_statut: 'signe', devis_total_ht: '1550.50' },
+      { ...liste[2], phase: 'signe', devis_total_ht: null }, // signée sans devis : prix inconnu
+    ] as unknown as Affaire[]
+    expect(totalSigne([...liste, ...signees])).toBe(10000.5)
+    expect(totalSigne(liste)).toBe(0)
   })
 })

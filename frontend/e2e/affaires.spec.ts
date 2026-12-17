@@ -57,6 +57,23 @@ test('la vue liste montre les affaires dans un tableau filtrable et se retient',
   await expect(page.getByRole('region', { name: 'Visite' })).toBeVisible()
 })
 
+test('seule la colonne Signé affiche un total : celui des devis signés', async ({ page, request }) => {
+  const a = await (await request.post('/api/affaires', { data: { client_nom: `Mme Total ${Date.now()}`, titre: '1 baie' } })).json()
+  const d = await request.post(`/api/affaires/${a.id}/devis`, {
+    data: {
+      pre_devis: { lignes: [{ ref_produit: 'KL-BAIE-ALU-02', quantite: 1 }] },
+      notes_ids: [],
+      contexte: { logement_plus_2ans: true, local_pro: false },
+    },
+  })
+  await request.patch(`/api/devis/${(await d.json()).numero}/statut`, { data: { statut: 'signe' } })
+
+  await page.goto('/affaires')
+  await expect(page.getByRole('region', { name: 'Signé' }).getByText(/HT signés/)).toBeVisible()
+  // le budget évoqué dans les notes de Pasquier ne doit plus apparaître comme total de la phase
+  await expect(page.getByRole('region', { name: 'Visite' }).getByText(/ HT/)).toHaveCount(0)
+})
+
 test('la fiche client permet d’ajouter une note saisie', async ({ page }) => {
   await page.goto('/affaires')
   await page.getByRole('article', { name: /Rouxel/ }).getByRole('link', { name: 'Rouxel' }).click()

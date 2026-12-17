@@ -74,3 +74,13 @@ def test_supprimer_une_pose(client):
                                                        "heures_prevues": 4}).json()["id"]
     assert client.delete(f"/api/crm/planning/poses/{pid}").status_code == 204
     assert client.delete(f"/api/crm/planning/poses/{pid}").status_code == 404
+
+
+def test_l_affaire_expose_le_total_ht_de_son_dernier_devis(client, affaire_devisee):
+    """Le pipeline additionne les devis signés : le montant réel, pas le budget évoqué dans les notes."""
+    aid, numero = affaire_devisee
+    total = client.get(f"/api/devis/{numero}").json()["total_ht"]
+    affaire = next(a for a in client.get("/api/affaires").json() if a["id"] == aid)
+    assert float(affaire["devis_total_ht"]) == float(total) > 0
+    sans_devis = client.post("/api/affaires", json={"client_nom": "Sans Devis", "titre": "Visite"}).json()
+    assert sans_devis["devis_total_ht"] is None

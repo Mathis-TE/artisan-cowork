@@ -180,6 +180,9 @@ dans la plateforme.
 - **Correctif** : deux validations simultanées prenaient le même numéro de devis (erreur 500). Un verrou
   (classe `Numerotation`, `domaines/devis/service.py`) le règle, car l'API tourne dans un seul processus. Si plusieurs workers uvicorn
   sont un jour ajoutés, il faudra une vraie séquence en base.
+- **Pipeline** (18/12) : glisser-déposer des cartes, vue Kanban ou Liste (retenue par le navigateur), recherche.
+  Seule la colonne « Signé » affiche un total : celui des devis signés (`devis_total_ht` dans l'API des affaires).
+  Le budget évoqué dans les notes n'est qu'une estimation : il reste sur la carte, préfixé de « ~ ».
 - **Reste en lecture seule, volontairement** : les règles TVA et RGE (réglementaires). Les fournisseurs se créent
   encore seulement par le référentiel initial.
 

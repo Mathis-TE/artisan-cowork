@@ -2,7 +2,7 @@ import { useState, type DragEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Columns3, FilePlus2, KanbanSquare, List, NotebookPen, Search } from 'lucide-react'
 import { Alert, Badge, Card, EtatChargement, PageHeader } from '../components/ui'
-import { affaires as api, filtrerAffaires, PHASES, totalBudget, type Affaire, type Phase, type TypeClient } from '../api/affaires'
+import { affaires as api, filtrerAffaires, montantSigne, PHASES, totalSigne, type Affaire, type Phase, type TypeClient } from '../api/affaires'
 import { useApi } from '../api/useApi'
 import { formatEurRond } from '../lib/format'
 import { statutDevis } from '../lib/labels'
@@ -48,7 +48,8 @@ export function Affaires() {
 
   const toutes = (liste.data ?? []).map((a) => (enCours[a.id] ? { ...a, phase: enCours[a.id] } : a))
   const visibles = filtrerAffaires(toutes, recherche)
-  const actives = toutes.filter((a) => a.phase !== 'perdu' && a.phase !== 'signe')
+  const enCoursNb = toutes.filter((a) => a.phase !== 'perdu' && a.phase !== 'signe').length
+  const signe = totalSigne(toutes)
 
   return (
     <>
@@ -81,7 +82,7 @@ export function Affaires() {
             Affaires en cours
             {liste.data && (
               <span className="pipeline__resume">
-                {actives.length} en cours · {formatEurRond(totalBudget(actives))} HT
+                {enCoursNb} en cours{signe > 0 && ` · ${formatEurRond(signe)} HT signés`}
               </span>
             )}
           </>
@@ -137,7 +138,8 @@ function Kanban({ affaires, onPhase }: { affaires: Affaire[]; onPhase: (a: Affai
     <div className="kanban">
       {PHASES.map((p) => {
         const ici = affaires.filter((a) => a.phase === p.code)
-        const budget = totalBudget(ici)
+        // seul le total des devis signés est un montant réel ; les autres phases n'ont que des estimations
+        const signeIci = p.code === 'signe' ? totalSigne(ici) : 0
         const classes = ['kanban__col', `kanban__col--${p.code}`]
         if (glissee && cible === p.code && glissee.phase !== p.code) classes.push('kanban__col--cible')
         return (
@@ -160,7 +162,7 @@ function Kanban({ affaires, onPhase }: { affaires: Affaire[]; onPhase: (a: Affai
               <span>{p.label}</span>
               <span className="kanban__count">{ici.length}</span>
             </header>
-            {budget > 0 && <span className="kanban__budget">{formatEurRond(budget)} HT</span>}
+            {signeIci > 0 && <span className="kanban__budget">{formatEurRond(signeIci)} HT signés</span>}
             {ici.map((a) => (
               <CarteAffaire
                 key={a.id}
@@ -211,7 +213,7 @@ function CarteAffaire({
         <Link to={`/clients/${a.client_id}`} className="deal__client" draggable={false}>
           {a.client_nom}
         </Link>
-        {a.budget_ht !== null && <span className="deal__budget">{formatEurRond(a.budget_ht)}</span>}
+        <MontantCarte affaire={a} />
       </div>
       <span className="deal__titre" title={a.titre}>
         {a.titre}
@@ -229,6 +231,23 @@ function CarteAffaire({
         <SelectPhase phase={a.phase} onPhase={onPhase} className="deal__phase" />
       </div>
     </article>
+  )
+}
+
+function MontantCarte({ affaire: a }: { affaire: Affaire }) {
+  const signe = montantSigne(a)
+  if (signe !== null) {
+    return (
+      <span className="deal__budget deal__budget--signe" title="Montant HT du devis signé">
+        {formatEurRond(signe)}
+      </span>
+    )
+  }
+  if (a.budget_ht === null) return null
+  return (
+    <span className="deal__budget" title="Budget évoqué dans les notes (estimation)">
+      ~{formatEurRond(a.budget_ht)}
+    </span>
   )
 }
 

@@ -239,6 +239,7 @@ class AffaireOut(BaseModel):
     nb_notes: int
     devis_numero: str | None
     devis_statut: StatutDevis | None
+    devis_total_ht: Decimal | None = None  # total du dernier devis : le prix réel une fois signé
     logement_plus_2ans: bool | None
     local_pro: bool | None
     etage: int | None
