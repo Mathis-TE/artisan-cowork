@@ -1,7 +1,9 @@
+import time
 from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from neo4j.exceptions import DriverError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -85,6 +87,11 @@ def lister_alertes(aujourdhui: date | None = None, db: Session = Depends(get_db)
 
 
 # ---------- Pré-devis (moteur déterministe) ----------
+def marquer_graphe_injoignable(driver, duree_s: float = 120.0) -> None:
+    """Disjoncteur : pendant `duree_s`, le calcul des devis n'interroge plus Neo4j et utilise engine/tva.py."""
+    driver._injoignable_jusqua = time.monotonic() + duree_s
+
+
 def _decider_tva_unifie(
     p: Produit,
     regles: dict,
@@ -93,6 +100,9 @@ def _decider_tva_unifie(
     driver=None,
 ) -> tuple[DecisionTva, bool]:
     """Interroge d'abord le graphe Neo4j si disponible, sinon bascule sur engine/tva.py."""
+    # disjoncteur : si Neo4j vient d'être injoignable, on ne le réinterroge pas à chaque requête
+    if driver is not None and time.monotonic() < getattr(driver, "_injoignable_jusqua", 0.0):
+        driver = None
     graphe_ok = driver is not None
     if driver is not None:
         try:
@@ -110,8 +120,10 @@ def _decider_tva_unifie(
                     ),
                     True,
                 )
-        except Exception:
+        except Exception as exc:
             graphe_ok = False
+            if isinstance(exc, (DriverError, OSError)):
+                marquer_graphe_injoignable(driver)
     decision = decider_tva(
         p.categorie,
         Decimal(str(p.uw)) if p.uw is not None else None,
