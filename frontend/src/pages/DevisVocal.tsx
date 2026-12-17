@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AudioLines, Check, FileDown, Mic, Pencil, RefreshCw, ScanSearch, Square, Upload } from 'lucide-react'
-import { Alert, Badge, Card, PageHeader, Source } from '../components/ui'
+import { Alert, Badge, Card, PageHeader } from '../components/ui'
 import { api, type DevisVocal as Resultat } from '../api/client'
 import { formatEur } from '../lib/format'
+
+const LIBELLE_MAJORATION: Record<string, string> = {
+  'MAJ-CHNT-DEPOSE-07': 'Dépose ancien dormant',
+  'MAJ-CHNT-ACCES-08': 'Accès difficile',
+  'MAJ-CHNT-CENTRE-09': 'Hyper-centre / ABF',
+}
 
 type Phase = 'attente' | 'enregistrement' | 'transcription' | 'redaction' | 'fini'
 
@@ -107,7 +113,7 @@ export function DevisVocal() {
       <PageHeader
         eyebrow="Pré-devis · mémo vocal"
         title="Devis depuis un mémo vocal"
-        description="Le commercial dicte sa visite. Whisper la transcrit, un LLM en tire les produits du catalogue et les contraintes du chantier, puis le moteur chiffre le devis. Il est enregistré en brouillon : rien ne part sans la validation de Bruno."
+        description="Dictez votre visite : le mémo est transcrit et transformé en devis brouillon prêt à être relu et validé avant tout envoi."
         actions={
           devis && (
             <>
@@ -142,7 +148,7 @@ export function DevisVocal() {
 
       <div className="grid grid--devis">
         <div className="stack">
-          <Card title="Mémo vocal" icon={<Mic aria-hidden />} action={<Source>POST /api/vocal/transcrire</Source>}>
+          <Card title="Mémo vocal" icon={<Mic aria-hidden />}>
             <div className="stack">
               <div className="row">
                 {phase === 'enregistrement' ? (
@@ -169,10 +175,22 @@ export function DevisVocal() {
                   />
                 </label>
               </div>
+              <div className={phase === 'enregistrement' ? 'waveform waveform--recording' : 'waveform'} aria-hidden>
+                <AudioLines style={{ width: 18, height: 18, color: 'var(--color-brand-accent)', flexShrink: 0 }} />
+                <div className="waveform__bars">
+                  {[35, 65, 45, 85, 55, 95, 40, 75, 60, 90, 50, 70, 35, 80, 55, 95, 65, 45, 75, 50, 85, 40, 60, 35].map(
+                    (h, idx) => (
+                      <span key={idx} style={{ height: `${h}%`, animationDelay: `${(idx % 6) * 110}ms` }} />
+                    ),
+                  )}
+                </div>
+                <span className="mono muted" style={{ fontSize: 'var(--text-xs)' }}>
+                  {phase === 'enregistrement' ? mmss : 'Audio'}
+                </span>
+              </div>
               {audioUrl && <audio controls src={audioUrl} style={{ width: '100%' }} />}
               <p className="muted" style={{ fontSize: 'var(--text-xs)', margin: 0 }}>
-                mp3, m4a, wav, webm, ogg · 25 Mo maximum. Le mémo est envoyé au service de transcription configuré
-                (Whisper sur Groq par défaut).
+                Formats acceptés : mp3, m4a, wav, webm, ogg · 25 Mo maximum.
               </p>
             </div>
           </Card>
@@ -180,7 +198,6 @@ export function DevisVocal() {
           <Card
             title="Transcription"
             icon={<AudioLines aria-hidden />}
-            action={modeleStt ? <Source>{modeleStt}</Source> : undefined}
           >
             {phase === 'transcription' ? (
               <div className="empty">Transcription en cours…</div>
@@ -210,10 +227,9 @@ export function DevisVocal() {
 
         <div className="stack">
           <Card
-            title="Ce que le LLM a compris"
+            title="Éléments identifiés"
             icon={<ScanSearch aria-hidden />}
             flush
-            action={resultat ? <Source>{resultat.modeleLlm}</Source> : <Source>POST /api/vocal/devis</Source>}
           >
             {phase === 'redaction' && <div className="empty">Rédaction du pré-devis…</div>}
             {!resultat && phase !== 'redaction' && <div className="empty">—</div>}
@@ -231,7 +247,7 @@ export function DevisVocal() {
                   <dt>Majorations</dt>
                   <dd>
                     {resultat.majorations.length ? (
-                      <div className="row">{resultat.majorations.map((m) => <Source key={m} rule>{m}</Source>)}</div>
+                      <div className="row">{resultat.majorations.map((m) => <Badge key={m} plain>{LIBELLE_MAJORATION[m] ?? m}</Badge>)}</div>
                     ) : (
                       'Aucune'
                     )}
@@ -252,9 +268,6 @@ export function DevisVocal() {
                             <td className="num">{l.quantite}</td>
                             <td>
                               <strong>{l.designation}</strong>
-                              <div className="row" style={{ marginTop: 4 }}>
-                                <Source>{l.ref}</Source>
-                              </div>
                               <div className="muted" style={{ fontSize: 'var(--text-xs)', marginTop: 2 }}>
                                 Entendu : « {l.entendu} »
                               </div>
@@ -288,7 +301,7 @@ export function DevisVocal() {
                     Devis {devis.numero} enregistré en brouillon · {formatEur(devis.totalTtc)} TTC
                   </h3>
                   <p className="muted">
-                    Prix, pose et TVA calculés par le moteur à partir du catalogue. Relisez-le dans l'éditeur, puis
+                    Prix, pose et TVA calculés à partir du catalogue. Relisez-le dans l'éditeur, puis
                     validez-le depuis la <Link to="/pre-devis">liste des devis</Link> avant tout envoi.
                   </p>
                 </div>

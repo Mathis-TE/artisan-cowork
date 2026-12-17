@@ -7,6 +7,7 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: sqlite:////app/data/app.db
+      UPLOADS_DIR: /app/uploads
       CORS_ORIGINS: http://localhost:3000,http://localhost:5173
       NEO4J_URI: bolt://neo4j:7687
       # Copilote : en développement, un modèle local servi par Ollama sur la machine hôte (voir .env.example).
@@ -14,7 +15,10 @@ services:
       LLM_FOURNISSEUR: ${LLM_FOURNISSEUR:-ollama}
       LLM_MODEL: ${LLM_MODEL:-}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
-      # Option en ligne : la clé est lue dans le fichier .env (jamais commité)
+      # Option en ligne : le jeton est lu dans le fichier .env (jamais commité)
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_BASE_URL: ${HF_BASE_URL:-https://router.huggingface.co/v1}
+      # Option en ligne : la clé est lu dans le fichier .env (jamais commité)
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       # Devis vocal : transcription (Whisper) puis rédaction par un second modèle
       STT_FOURNISSEUR: ${STT_FOURNISSEUR:-groq}
@@ -29,6 +33,7 @@ services:
       - "host.docker.internal:host-gateway" # nécessaire sous Linux, sans effet sur Docker Desktop
     volumes:
       - backend-data:/app/data
+      - backend-uploads:/app/uploads
     ports:
       - "${API_PORT:-8000}:8000" # API + documentation : http://localhost:8000/docs
     healthcheck:
@@ -81,4 +86,5 @@ services:
 
 volumes:
   backend-data:
+  backend-uploads:
   neo4j-data:

@@ -13,4 +13,8 @@ def creer_driver() -> Driver:
     uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
     mot_de_passe = os.getenv("NEO4J_PASSWORD")
     auth = (os.getenv("NEO4J_USER", "neo4j"), mot_de_passe) if mot_de_passe else None
-    return GraphDatabase.driver(uri, auth=auth)
+    # Neo4j absent (ex. CI sans graphe) : on échoue vite pour que l'API bascule sur le moteur SQL,
+    # au lieu de réessayer 30 s (valeur par défaut du driver) à chaque requête.
+    return GraphDatabase.driver(
+        uri, auth=auth, connection_timeout=2, max_transaction_retry_time=0, connection_acquisition_timeout=3,
+    )

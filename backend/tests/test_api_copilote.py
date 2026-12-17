@@ -78,8 +78,9 @@ def test_question_au_copilote_de_bout_en_bout(api):
 def test_copilote_non_configure(monkeypatch):
     from app.routes_copilote import _chat as cache_chat
 
-    monkeypatch.setenv("LLM_FOURNISSEUR", "groq")
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("LLM_FOURNISSEUR", "huggingface")
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("HUGGINGFACEHUB_API_TOKEN", raising=False)
     cache_chat.cache_clear()
     app.dependency_overrides[get_graphe] = lambda: None
     try:
@@ -87,7 +88,7 @@ def test_copilote_non_configure(monkeypatch):
     finally:
         app.dependency_overrides.clear()
         cache_chat.cache_clear()
-    assert r.status_code == 503 and "GROQ_API_KEY" in r.json()["detail"]
+    assert r.status_code == 503 and "HF_TOKEN" in r.json()["detail"]
 
 
 def test_question_vide_refusee():

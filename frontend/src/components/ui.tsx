@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, Info, Link2, OctagonAlert } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Info, OctagonAlert } from 'lucide-react'
 import type { Tone } from '../lib/labels'
 import { formatTva } from '../lib/format'
 
@@ -8,23 +8,48 @@ export function Badge({ tone = 'neutral', plain, children }: { tone?: Tone; plai
   return <span className={cls}>{children}</span>
 }
 
-/** Puce de traçabilité : cite la règle ou la source d'un chiffre. */
-export function Source({ children, rule }: { children: ReactNode; rule?: boolean }) {
-  return (
-    <span className={rule ? 'source source--rule' : 'source'} title="Source">
-      <Link2 aria-hidden />
-      {children}
-    </span>
-  )
-}
-
 export function Tva({ taux }: { taux: number }) {
   const cls = taux === 5.5 ? 'tva--5' : taux === 10 ? 'tva--10' : 'tva--20'
   return <span className={`tva ${cls}`}>{formatTva(taux)}</span>
 }
 
+const AVATAR_PALETTES = [
+  { bg: '#fff0e8', fg: '#d94814', border: '#ffd8c4' },
+  { bg: '#eaf2fb', fg: '#235fa1', border: '#cde0f7' },
+  { bg: '#eaf6ef', fg: '#1d7548', border: '#c6e8d4' },
+  { bg: '#f4eefc', fg: '#6b3fa0', border: '#dfd0f5' },
+  { bg: '#fef4e2', fg: '#9e5d06', border: '#f8dfaf' },
+]
+
+/** Pastille d'initiales chaleureuse pour humaniser les tableaux CRM (style HubSpot / Recallo). */
+export function ClientAvatar({ name }: { name: string }) {
+  const mots = name
+    .replace(/^(m\.|mme|mr|mlle|dr)\s+/gi, '')
+    .replace(/\bet\s+(m\.|mme)\s+/gi, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  const initiales =
+    mots.length >= 2
+      ? `${mots[0][0] ?? ''}${mots[mots.length - 1][0] ?? ''}`.toUpperCase()
+      : (mots[0]?.slice(0, 2) ?? 'CL').toUpperCase()
+  const hash = [...name].reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
+  const pal = AVATAR_PALETTES[hash % AVATAR_PALETTES.length]
+
+  return (
+    <span
+      className="avatar avatar--sm"
+      style={{ background: pal.bg, color: pal.fg, border: `1px solid ${pal.border}` }}
+      aria-hidden
+    >
+      {initiales}
+    </span>
+  )
+}
+
 export function Card({
   title,
+  subtitle,
   icon,
   action,
   flush,
@@ -32,6 +57,7 @@ export function Card({
   className,
 }: {
   title?: ReactNode
+  subtitle?: ReactNode
   icon?: ReactNode
   action?: ReactNode
   flush?: boolean
@@ -42,10 +68,13 @@ export function Card({
     <section className={['card', className].filter(Boolean).join(' ')}>
       {title && (
         <header className="card__header">
-          <h3>
-            {icon}
-            {title}
-          </h3>
+          <div className="card__title-wrap">
+            {icon && <span className="card__icon-box">{icon}</span>}
+            <div>
+              <h3>{title}</h3>
+              {subtitle && <span className="card__subtitle">{subtitle}</span>}
+            </div>
+          </div>
           {action}
         </header>
       )}
@@ -54,10 +83,27 @@ export function Card({
   )
 }
 
-export function Kpi({ label, value, unit, foot }: { label: string; value: ReactNode; unit?: string; foot?: ReactNode }) {
+export function Kpi({
+  label,
+  value,
+  unit,
+  foot,
+  icon,
+  featured,
+}: {
+  label: string
+  value: ReactNode
+  unit?: string
+  foot?: ReactNode
+  icon?: ReactNode
+  featured?: boolean
+}) {
   return (
-    <div className="card kpi">
-      <span className="kpi__label">{label}</span>
+    <div className={featured ? 'card kpi kpi--featured' : 'card kpi'}>
+      <div className="kpi__top">
+        <span className="kpi__label">{label}</span>
+        {icon && <span className="kpi__icon">{icon}</span>}
+      </div>
       <span className="kpi__value">
         {value}
         {unit && <small>{unit}</small>}
@@ -118,19 +164,7 @@ export function Alert({
   )
 }
 
-/** D'où viennent les données d'un bloc : l'API (base de données) ou les fichiers
- *  bruts de /data, lus par scripts/generer_donnees_demo.py (pas encore d'API). */
-export function Origine({ api }: { api: boolean }) {
-  return api ? (
-    <Badge tone="success" plain>
-      Base de données
-    </Badge>
-  ) : (
-    <Badge plain>Fichiers sources</Badge>
-  )
-}
-
-/** États de chargement et d'erreur d'un appel à l'API. */
+/** États de chargement et d'erreur. */
 export function EtatChargement({
   chargement,
   erreur,
@@ -143,8 +177,8 @@ export function EtatChargement({
   if (erreur)
     return (
       <div style={{ padding: 'var(--space-5)' }}>
-        <Alert tone="danger" title="L'API ne répond pas">
-          {erreur}. Vérifiez que le backend est lancé (docker compose ps).{' '}
+        <Alert tone="danger" title="Chargement impossible">
+          {erreur}.{' '}
           {recharger && (
             <button className="btn btn--secondary btn--sm" onClick={recharger}>
               Réessayer

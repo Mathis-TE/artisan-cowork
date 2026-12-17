@@ -5,6 +5,7 @@ quelle règle vise quelle catégorie, quelle grandeur thermique on compare au se
 Ces liens sont écrits ici, une fois, et versionnés. Le chargeur refuse une catégorie ou
 une règle absente de ces tables plutôt que de deviner.
 """
+from __future__ import annotations
 
 # Catégorie telle qu'écrite dans Grille_Tarifs_Fournisseurs -> famille d'ouvrage.
 FAMILLE_PAR_CATEGORIE = {
@@ -46,7 +47,7 @@ FAMILLES_PAR_REGLE = {
 
 # À incrémenter à chaque changement de ce fichier ou du chargeur : le service graph-init de
 # docker compose recharge alors un graphe chargé avec une version précédente.
-VERSION = 2
+VERSION = 3
 
 TYPE_PAR_PREFIXE = {"RGE-": "eligibilite_rge", "TVA-": "tva", "MAJ-": "majoration"}
 
@@ -113,3 +114,60 @@ PRIORITE_TVA = {
 CONDITIONS_NON_VERIFIABLES = {
     "RGE-FEN-01": ["Sw >= 0.3 : le facteur solaire des produits ne figure pas dans le référentiel"],
 }
+
+# --- Étape 3 : alias de références (factures / notes de chantier) et fournisseurs externes ---
+
+# Alias (code brut sur facture ou note terrain) -> référence canonique dans Grille_Tarifs_Fournisseurs.
+ALIAS_PRODUITS: dict[str, str] = {
+    "FENPVC2V": "PVC-FEN-CONF-04",
+    "FEN PVC 2V": "PVC-FEN-CONF-04",
+    "FEN-PVC-2V": "PVC-FEN-CONF-04",
+    "PF PVC": "PVC-PORTE-FEN-05",
+    "PF-PVC": "PVC-PORTE-FEN-05",
+    "PFPVC": "PVC-PORTE-FEN-05",
+    "FEN-ALU-1V": "KL-FEN-ALU-01",
+    "FEN ALU 1V": "KL-FEN-ALU-01",
+    "FEN-ALU-2V": "KL-FEN-ALU-01",
+    "FEN ALU 2V": "KL-FEN-ALU-01",
+    "BAIE ALU 240": "KL-BAIE-ALU-02",
+    "BAIE-ALU-240": "KL-BAIE-ALU-02",
+    "BAIEALU240": "KL-BAIE-ALU-02",
+    "BAIE GALANDAGE": "KL-BAIE-GALAND-14",
+    "PE ALU": "KL-PORTE-ALU-03",
+    "PE-ALU": "KL-PORTE-ALU-03",
+    "PORTE ALU": "KL-PORTE-ALU-03",
+    "FEN-BOIS-2V": "BOIS-FEN-CHENE-06",
+    "FEN BOIS 2V": "BOIS-FEN-CHENE-06",
+    "FENBOIS2V": "BOIS-FEN-CHENE-06",
+    "PE BOIS": "BOIS-PORTE-MASSIF-07",
+    "PE-BOIS": "BOIS-PORTE-MASSIF-07",
+    "VR-ELEC": "VR-ELEC-SOMFY-09",
+    "VR ELEC": "VR-ELEC-SOMFY-09",
+    "VR ELEC SOMFY": "VR-ELEC-SOMFY-09",
+    "VR-ELEC-SOMFY": "VR-ELEC-SOMFY-09",
+    "VR-SOLAIRE": "VR-SOLAIRE-BUB-08",
+    "VR SOLAIRE": "VR-SOLAIRE-BUB-08",
+    "FEN-PVC-1V": "PVC-OSCILLO-015",
+    "FEN PVC 1V": "PVC-OSCILLO-015",
+}
+
+# Fournisseurs externes présents sur les factures scannées / exports comptables (hors grille tarifaire principale).
+FOURNISSEURS_EXTERNES: dict[str, list[str]] = {
+    "KPRO Menuiseries": ["KPRO", "KPRO MENUISERIES", "K-PRO"],
+    "Menuiz'Ouest": ["MENUIZ'OUEST", "MENUIZ OUEST", "MENUIZOUEST"],
+    "FenêtrAlu SAS": ["FENETRALU", "FENETRALU SAS", "FENÊTRALU", "FENÊTRALU SAS"],
+}
+
+
+def resoudre_alias_produit(code_brut: str | None) -> str | None:
+    """Résout une référence fournisseur brute (ex. 'FENPVC2V', 'BAIE ALU 240') vers la réf canonique."""
+    if not code_brut:
+        return None
+    cle = " ".join(code_brut.strip().upper().split())
+    if cle in ALIAS_PRODUITS:
+        return ALIAS_PRODUITS[cle]
+    compact = cle.replace("-", "").replace(" ", "")
+    for alias, ref in ALIAS_PRODUITS.items():
+        if alias.replace("-", "").replace(" ", "") == compact:
+            return ref
+    return None

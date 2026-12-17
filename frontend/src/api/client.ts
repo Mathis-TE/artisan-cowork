@@ -4,8 +4,16 @@
 // Pydantic sérialise les Decimal en texte ("1470.00") : chaque réponse est
 // convertie ici vers les types du front (src/data/types.ts).
 
-import { AUJOURDHUI } from '../data/demo'
-import type { Accord, Attestation, Produit, Severite, StatutDevis, TauxTva } from '../data/types'
+import type {
+  Accord,
+  Attestation,
+  Produit,
+  Severite,
+  StatutDevis,
+  StatutNote,
+  StatutPaiement,
+  TauxTva,
+} from '../data/types'
 
 export class ApiError extends Error {
   status: number
@@ -31,14 +39,15 @@ async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
   return r.json() as Promise<T>
 }
 
-const n = (v: string | number | null): number => (v === null ? 0 : Number(v))
+const n = (v: string | number | null | undefined): number => (v === null || v === undefined ? 0 : Number(v))
 
-/** La maquette se place au 15/12/2026 : on rejoue les alertes à cette date. */
-const DATE_DEMO = `aujourdhui=${AUJOURDHUI}`
+/** Date de démo optionnelle via VITE_DATE_DEMO (aucun forçage par défaut). */
+const DATE_DEMO_VAL = (import.meta.env.VITE_DATE_DEMO as string | undefined)?.trim()
+const DATE_QUERY = DATE_DEMO_VAL ? `?aujourdhui=${encodeURIComponent(DATE_DEMO_VAL)}` : ''
 
-// ---------- Formats bruts renvoyés par l'API ----------
+// ---------- Formats bruts renvoyés par l'API P0 ----------
 
-type Dec = string
+type Dec = string | number
 
 interface ProduitApi {
   ref: string
@@ -85,6 +94,11 @@ interface LigneApi {
   explication_tva: string
   majorations: string[]
   source_catalogue: string
+  prix_achat_net_ht?: Dec
+  coef_marge_applique?: Dec
+  pu_vente_bruno_ht?: Dec
+  taux_marge_reelle_pct?: Dec
+  reserves_tva?: string[]
 }
 
 interface PreDevisApi {
@@ -97,6 +111,8 @@ interface PreDevisApi {
   total_ttc: Dec
   mentions_obligatoires: string[]
   alertes: string[]
+  alertes_bloquantes?: string[]
+  suggestions_equivalents?: string[]
 }
 
 interface DevisApi {
@@ -144,7 +160,7 @@ interface DevisDetailApi extends DevisApi {
   mentions_obligatoires: string[]
 }
 
-// ---------- Types du front pour les réponses calculées ----------
+// ---------- Types du front pour les réponses calculées P0 ----------
 
 export interface LigneChiffree {
   ref: string
@@ -159,6 +175,11 @@ export interface LigneChiffree {
   explicationTva: string
   majorations: string[]
   source: string
+  prixAchatNetHt: number
+  coefMargeApplique: number
+  puVenteBrunoHt: number
+  tauxMargeReellePct: number
+  reservesTva: string[]
 }
 
 export interface PreDevisChiffre {
@@ -171,6 +192,8 @@ export interface PreDevisChiffre {
   totalTtc: number
   mentions: string[]
   alertes: string[]
+  alertesBloquantes: string[]
+  suggestionsEquivalents: string[]
 }
 
 export interface DevisEnregistre {
@@ -222,6 +245,9 @@ export interface LigneDemande {
   ref_produit: string
   quantite: number
   majorations?: string[]
+  logement_plus_2ans?: boolean | null
+  local_pro?: boolean | null
+  coef_marge_manuel?: number | null
 }
 
 export interface PreDevisDemande {
@@ -229,6 +255,284 @@ export interface PreDevisDemande {
   majorations_chantier?: string[]
   logement_plus_2ans?: boolean
   local_pro?: boolean
+  budget_cible_ttc?: number | null
+  hors_catalogue?: string[]
+}
+
+export interface RegleApi {
+  code: string
+  categorie: string
+  condition: string
+  seuil_technique: string
+  taux_tva: number
+  majoration_pose_pct: number
+  mention_obligatoire: string
+  source_reglementaire: string
+}
+
+// ---------- Types P1 (routes_metier.py) ----------
+
+export interface OuvrageExtrait {
+  ref_produit: string
+  quantite: number
+  extrait: string
+  local_pro?: boolean | null
+}
+
+export interface EntitesNote {
+  client?: string
+  type_client?: string
+  ville?: string
+  date_visite?: string | null
+  source_type?: string
+  type_bien?: string
+  annee_construction?: number | null
+  logement_plus_2ans?: boolean
+  local_pro?: boolean
+  mixte_local_pro?: boolean
+  etage?: number
+  contraintes?: string[]
+  ouvrages?: OuvrageExtrait[]
+  hors_catalogue?: string[]
+  zones_ombre?: string[]
+  budget_cible_ttc?: number | null
+  facturation_echelonnee?: boolean
+  statut_suggere?: StatutNote
+  methode_extraction?: string
+}
+
+export interface NoteChantierApi {
+  id: number
+  chantier_id: number | null
+  fichier: string | null
+  client_nom: string
+  source_type: string
+  contenu_brut: string
+  entites_extraites: EntitesNote
+  pre_devis_propose: PreDevisDemande | null
+  statut_note: StatutNote
+  created_at: string | null
+}
+
+export interface NotesChantierCompteurs {
+  a_analyser: number
+  pre_devis: number
+  valide: number
+  incomplete: number
+  total: number
+}
+
+export interface NotesChantierListe {
+  notes: NoteChantierApi[]
+  compteurs: NotesChantierCompteurs
+}
+
+export interface NoteChantierCreatePayload {
+  contenu_brut: string
+  client_nom?: string | null
+  source_type?: 'texte' | 'vocal' | 'upload'
+  fichier?: string | null
+  utiliser_llm?: boolean
+}
+
+export interface NoteChantierActionRes {
+  note: NoteChantierApi
+  entites: EntitesNote
+  pre_devis_propose: PreDevisDemande | null
+}
+
+export interface PipelineItemApi {
+  statut: StatutDevis
+  nombre: number
+  montant_ht: number
+}
+
+export interface DevisRecentCrmApi {
+  numero: string
+  date_emission: string | null
+  client: string
+  ville: string
+  objet: string
+  statut: StatutDevis
+  nb_relances: number
+  attestation_tva: Attestation
+  total_ht: number
+  total_ttc: number
+  taux_tva_resume: number | null
+  valide_par_bruno: boolean
+  source_import: string | null
+}
+
+export interface CrmDashboardApi {
+  devis_total: number
+  en_cours: number
+  taux_signature: number
+  ca_signe_ht: number
+  ca_encaisse_ht: number
+  pipeline: PipelineItemApi[]
+  notes_compteurs: NotesChantierCompteurs
+  doublons_detectes: number
+  devis_recents: DevisRecentCrmApi[]
+}
+
+export interface CrmClientChantierApi {
+  id: number
+  adresse: string | null
+  ville: string
+  annee_construction: number | null
+  est_local_pro: boolean
+  etage: number
+  sans_ascenseur: boolean
+  acces_difficile: boolean
+  zone_abf: boolean
+}
+
+export interface CrmClientApi {
+  id: number
+  nom: string
+  type_client: string
+  telephone: string | null
+  email: string | null
+  nb_devis: number
+  ca_signe_ht: number
+  chantiers: CrmClientChantierApi[]
+  devis: {
+    numero: string
+    date_emission: string | null
+    objet: string
+    statut: StatutDevis
+    total_ht: number
+    total_ttc: number
+  }[]
+  notes: {
+    id: number
+    fichier: string | null
+    source_type: string
+    statut_note: StatutNote
+  }[]
+  planning: {
+    id: number
+    semaine: string
+    jour: string
+    equipe: string
+    ouvrage: string
+    heures_prevues: number
+    heures_reelles: number | null
+    note_incident: string | null
+  }[]
+}
+
+export interface CrmPlanningPoseApi {
+  id: number
+  devis_id: number | null
+  semaine: string
+  jour: string
+  equipe: string
+  client_nom: string
+  adresse: string | null
+  ouvrage: string
+  heures_prevues: number
+  heures_reelles: number | null
+  ecart_heures: number | null
+  note_incident: string | null
+}
+
+export interface CrmPlanningApi {
+  poses: CrmPlanningPoseApi[]
+  resume: {
+    total_poses: number
+    poses_terminees: number
+    sans_heures_reelles: number
+    heures_prevues_totales: number
+    heures_reelles_totales: number
+    ecart_total_heures: number
+    nb_incidents_sav: number
+  }
+  par_ouvrage: {
+    ouvrage: string
+    poses: number
+    prevues: number
+    reelles: number
+    ecart_heures: number
+    ecart_pct: number
+    sav: number
+  }[]
+}
+
+export interface MoisComptaApi {
+  mois: string
+  mois_num: number
+  facture: number
+  encaisse: number
+  achats: number
+}
+
+export interface MargeChantierApi {
+  client: string
+  ca_facture_ht: number
+  ca_encaisse: number
+  cout_achats: number
+  heures_prevues: number
+  heures_reelles: number
+  cout_mo_reelle: number
+  marge_reelle_ht: number
+  taux_marge_pct: number
+}
+
+export interface ComptabiliteSyntheseApi {
+  serie_mensuelle: MoisComptaApi[]
+  totaux: {
+    facture_ht: number
+    encaisse_ht: number
+    achats_ht: number
+    reste_a_encaisser: number
+  }
+  tva_collectee: number
+  tva_deductible: number
+  solde_tva: number
+  nb_mouvements: number
+  marges_chantiers: MargeChantierApi[]
+}
+
+export interface ImportCsvComptaRes {
+  fichier: string
+  import: {
+    lignes_importees: number
+    doublons_ignores: number
+    total_facture_ht: number
+    total_encaisse_ht: number
+    total_achats_ht: number
+  }
+  synthese: ComptabiliteSyntheseApi
+}
+
+export interface FactureFournisseurLigneApi {
+  id: number
+  ref_fournisseur_brute: string
+  produit_ref_canonique: string | null
+  designation: string
+  quantite: number
+  pu_ht_facture: number
+  ecart_accord_ht: number | null
+}
+
+export interface FactureFournisseurApi {
+  id: number
+  fournisseur_id: number | null
+  fournisseur_nom: string
+  numero_facture: string
+  date_facture: string | null
+  total_ht: number
+  tva_20: number
+  total_ttc: number
+  statut_paiement: StatutPaiement
+  mention_manuscrite: string | null
+  chemin_scan: string | null
+  calcul_juste: boolean
+  ecart_accord_pct: number | null
+  dans_compta: boolean
+  lignes: FactureFournisseurLigneApi[]
+  methode_extraction?: string
 }
 
 export interface RegleApi {
@@ -344,6 +648,11 @@ const versPreDevis = (d: PreDevisApi): PreDevisChiffre => ({
     explicationTva: l.explication_tva,
     majorations: l.majorations,
     source: l.source_catalogue,
+    prixAchatNetHt: n(l.prix_achat_net_ht),
+    coefMargeApplique: n(l.coef_marge_applique ?? 1),
+    puVenteBrunoHt: n(l.pu_vente_bruno_ht),
+    tauxMargeReellePct: n(l.taux_marge_reelle_pct),
+    reservesTva: l.reserves_tva ?? [],
   })),
   fournitureHt: n(d.fourniture_ht),
   poseHt: n(d.pose_ht),
@@ -353,6 +662,8 @@ const versPreDevis = (d: PreDevisApi): PreDevisChiffre => ({
   totalTtc: n(d.total_ttc),
   mentions: d.mentions_obligatoires,
   alertes: d.alertes,
+  alertesBloquantes: d.alertes_bloquantes ?? [],
+  suggestionsEquivalents: d.suggestions_equivalents ?? [],
 })
 
 const versDevis = (d: DevisApi): DevisEnregistre => ({
@@ -423,12 +734,13 @@ const versDevisDetail = (d: DevisDetailApi): DevisDetail => ({
 // ---------- Appels ----------
 
 export const api = {
+  // P0 Référentiel, Alertes, Pré-devis & Devis
   produits: () => requete<ProduitApi[]>('/produits').then((l) => l.map(versProduit)),
-  accords: () => requete<AccordApi[]>(`/accords?${DATE_DEMO}`).then((l) => l.map(versAccord)),
-  alertes: () => requete<AlerteApi[]>(`/alertes?${DATE_DEMO}`),
+  accords: () => requete<AccordApi[]>(`/accords${DATE_QUERY}`).then((l) => l.map(versAccord)),
+  alertes: () => requete<AlerteApi[]>(`/alertes${DATE_QUERY}`),
   devis: () => requete<DevisApi[]>('/devis').then((l) => l.map(versDevis)),
   calculerPreDevis: (demande: PreDevisDemande) =>
-    requete<PreDevisApi>(`/pre-devis/calculer?${DATE_DEMO}`, {
+    requete<PreDevisApi>(`/pre-devis/calculer${DATE_QUERY}`, {
       method: 'POST',
       body: JSON.stringify(demande),
     }).then(versPreDevis),
@@ -439,8 +751,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ client, ville, objet, pre_devis }),
     }).then(versDevis),
+  validerDevis: (numero: string) =>
+    requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/valider`, { method: 'POST' }).then(versDevis),
+  changerStatutDevis: (numero: string, statut: StatutDevis) =>
+    requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/statut`, {
+      method: 'PATCH',
+      body: JSON.stringify({ statut }),
+    }).then(versDevis),
   questionCopilote: (question: string, historique: MessageCopilote[]) =>
-    requete<ReponseCopilote>(`/copilote/question?${DATE_DEMO}`, {
+    requete<ReponseCopilote>(`/copilote/question${DATE_QUERY}`, {
       method: 'POST',
       body: JSON.stringify({ question, historique }),
     }),
@@ -462,6 +781,49 @@ export const api = {
       body: JSON.stringify({ attestation_tva }),
     }).then(versDevis),
   regles: () => requete<RegleApi[]>('/regles'),
+
+  // P1 Notes de chantier
+  notesChantier: () => requete<NotesChantierListe>('/notes-chantier'),
+  creerNoteChantier: (payload: NoteChantierCreatePayload) =>
+    requete<NoteChantierActionRes>('/notes-chantier', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  uploadNoteChantier: (file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requete<NoteChantierActionRes>('/notes-chantier/upload', {
+      method: 'POST',
+      body: fd,
+    })
+  },
+  analyserNoteChantier: (id: number) =>
+    requete<NoteChantierActionRes>(`/notes-chantier/${id}/analyser`, { method: 'POST' }),
+
+  // P1 CRM & Planning
+  crmDashboard: () => requete<CrmDashboardApi>('/crm/dashboard'),
+  crmClients: () => requete<CrmClientApi[]>('/crm/clients'),
+  crmPlanning: () => requete<CrmPlanningApi>('/crm/planning'),
+
+  // P1 Comptabilité & Factures fournisseurs
+  comptabiliteSynthese: () => requete<ComptabiliteSyntheseApi>('/comptabilite/synthese'),
+  importerCsvCompta: (file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requete<ImportCsvComptaRes>('/comptabilite/import-csv', {
+      method: 'POST',
+      body: fd,
+    })
+  },
+  facturesFournisseurs: () => requete<FactureFournisseurApi[]>('/factures-fournisseurs'),
+  scannerFacture: (file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requete<FactureFournisseurApi>('/factures-fournisseurs/scanner', {
+      method: 'POST',
+      body: fd,
+    })
+  },
   /** Étape 1 du devis vocal : Whisper transcrit le mémo. */
   transcrireMemo: (audio: Blob, nomFichier: string) => {
     const corps = new FormData()
@@ -474,6 +836,4 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ transcription, modele_stt }),
     }).then(versDevisVocal),
-  validerDevis: (numero: string) =>
-    requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/valider`, { method: 'POST' }).then(versDevis),
 }

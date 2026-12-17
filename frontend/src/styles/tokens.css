@@ -1,51 +1,47 @@
 /* ==========================================================================
-   Charte graphique — Copilote Ateliers Michel
-   Couleurs et polices reprises du site lesateliersmichel.fr (thème « ateliers-michel ») :
-   noir #222221, orange #F26100, texte #414B5A, gris #F0F0F0, titres Raleway, texte Open Sans.
-   Source de vérité des design tokens. Voir docs/charte_graphique.md.
-   Les noms de primitives (ardoise, papier, chêne) sont conservés pour ne pas toucher aux composants.
-   Ne jamais utiliser de valeur brute (hex, px) dans un composant :
-   passer par une variable sémantique ci-dessous.
+   Design System — Copilote Ateliers Michel (HubSpot × Recallo Product Edition)
+   Palette chaleureuse albâtre/pierre, cartes Bento blanches à rayons généreux,
+   accents corail-orange vibrants (#FF5C35 → #F26100) et pilules anthracite.
    ========================================================================== */
 
 :root {
   /* ---------- 1. Primitives couleur ---------- */
 
-  /* Noir et ardoise du site : encre, navigation, structure */
-  --ardoise-950: #161615;
-  --ardoise-900: #222221; /* « primary » du site : titres, navigation, boutons */
-  --ardoise-800: #333a45;
-  --ardoise-700: #414b5a; /* « default » du site : texte courant (8.8:1 sur blanc) */
-  --ardoise-600: #5c6573; /* texte secondaire (5.2:1 sur gris clair) */
-  --ardoise-500: #7d8590; /* placeholder, désactivé — jamais du texte courant */
-  --ardoise-400: #a0a6ae;
-  --ardoise-300: #c3c7cc;
-  --ardoise-200: #e0e2e5;
+  /* Anthracite chaud : encre éditoriale, pilules actives, structure */
+  --ardoise-950: #121110;
+  --ardoise-900: #191817;
+  --ardoise-800: #292725;
+  --ardoise-700: #3d3a37;
+  --ardoise-600: #5c5853;
+  --ardoise-500: #85807a;
+  --ardoise-400: #a8a39d;
+  --ardoise-300: #cfc9c2;
+  --ardoise-200: #e6e2dc;
 
-  /* Gris du site : fonds et surfaces */
+  /* Albâtre & pierre chaude : toile de fond et surfaces Bento */
   --papier-0: #ffffff;
-  --papier-50: #fafafa;
-  --papier-100: #f0f0f0; /* « accent » du site */
-  --papier-200: #eaeaea;
-  --papier-300: #dcdcdc;
+  --papier-50: #faf9f6;
+  --papier-100: #f4f2ec;
+  --papier-200: #ebe7df;
+  --papier-300: #ded9cf;
 
-  /* Orange Ateliers Michel : couleur de marque */
-  --chene-50: #fef0e6;
-  --chene-100: #fcd9c0;
-  --chene-300: #ff8a3d; /* accent sur fond noir (6.8:1) */
-  --chene-500: #f26100; /* « secondary » du site : filets, pastilles, accents (3.2:1, jamais du petit texte sur blanc) */
-  --chene-600: #c24e00; /* liens et texte orange sur blanc (4.8:1) */
-  --chene-700: #9e3f00; /* survol, texte sur chene-50 */
+  /* Corail-Orange (HubSpot × Ateliers Michel) */
+  --chene-50: #fff2eb;
+  --chene-100: #ffe0cf;
+  --chene-300: #ff8b57;
+  --chene-500: #ff5c35;
+  --chene-600: #e84e1b;
+  --chene-700: #c43d10;
 
-  /* Sémantiques métier */
-  --sauge-50: #eaf3ec;
-  --sauge-600: #3d7550; /* succès, signé, RGE 5,5 % */
-  --ocre-50: #fbf1de;
-  --ocre-600: #95610f; /* attention, J-30 */
-  --brique-50: #fbeae7;
-  --brique-600: #a8362a; /* critique, expiré, bloquant */
-  --loire-50: #e7f0f7;
-  --loire-600: #2f6690; /* information, TVA 10 % */
+  /* Sémantiques métier douces et lumineuses */
+  --sauge-50: #eaf6ef;
+  --sauge-600: #1f7a4c;
+  --ocre-50: #fef4e2;
+  --ocre-600: #a66308;
+  --brique-50: #fdeceb;
+  --brique-600: #c4362c;
+  --loire-50: #eaf2fb;
+  --loire-600: #2563a6;
 
   /* ---------- 2. Tokens sémantiques ---------- */
 
@@ -53,29 +49,35 @@
   --color-surface: var(--papier-0);
   --color-surface-sunken: var(--papier-50);
   --color-surface-muted: var(--papier-200);
-  --color-border: var(--papier-300);
-  --color-border-subtle: var(--papier-200);
-  --color-border-strong: var(--ardoise-300);
+  --color-border: rgb(25 24 23 / 0.08);
+  --color-border-subtle: rgb(25 24 23 / 0.05);
+  --color-border-strong: rgb(25 24 23 / 0.14);
 
   --color-text: var(--ardoise-900);
   --color-text-body: var(--ardoise-700);
   --color-text-muted: var(--ardoise-600);
   --color-text-faint: var(--ardoise-500);
-  --color-text-inverse: var(--papier-50);
+  --color-text-inverse: var(--papier-0);
 
   --color-brand: var(--chene-600);
   --color-brand-hover: var(--chene-700);
   --color-brand-soft: var(--chene-50);
   --color-brand-accent: var(--chene-500);
 
-  --color-nav-bg: var(--ardoise-900);
-  --color-nav-text: var(--ardoise-300);
-  --color-nav-text-active: var(--papier-0);
-  --color-nav-accent: var(--chene-500); /* orange du site sur noir : 4.9:1 */
+  /* Dégradés signatures (cartes héros & CTA) */
+  --gradient-brand: linear-gradient(135deg, #ff6438 0%, #f2551a 55%, #e0460c 100%);
+  --gradient-hero: linear-gradient(135deg, #ff6e42 0%, #f2541b 52%, #ff8a4c 100%);
+  --gradient-dark: linear-gradient(135deg, #1f1d1b 0%, #141312 100%);
 
-  /* Boutons principaux : noir en pilule, comme sur le site */
-  --color-action: var(--ardoise-900);
-  --color-action-hover: var(--chene-700); /* orange foncé : texte blanc lisible (6.6:1) */
+  /* Navigation claire et aérienne */
+  --color-nav-bg: rgb(255 255 255 / 0.82);
+  --color-nav-text: var(--ardoise-600);
+  --color-nav-text-active: var(--papier-0);
+  --color-nav-accent: var(--chene-500);
+
+  /* Boutons principaux : pilule corail-orange */
+  --color-action: var(--chene-500);
+  --color-action-hover: var(--chene-600);
   --color-action-text: var(--papier-0);
 
   --color-success: var(--sauge-600);
@@ -89,30 +91,29 @@
 
   --color-focus: var(--chene-500);
 
-  /* Séries de graphiques — ordre fixe, validé daltonisme (ΔE CVD ≥ 9,5)
-     et contraste ≥ 3:1 sur blanc. Ne jamais réutiliser les couleurs de statut. */
-  --viz-1: #c24e00; /* orange Ateliers Michel */
-  --viz-2: #2f78b4; /* bleu Loire vif */
-  --viz-3: #6e9a2e; /* vert vigne */
-  --viz-grid: var(--papier-200);
+  /* Séries de graphiques */
+  --viz-1: #ff5c35;
+  --viz-2: #2f78c4;
+  --viz-3: #269962;
+  --viz-grid: rgb(25 24 23 / 0.06);
   --viz-axis: var(--ardoise-500);
 
   /* ---------- 3. Typographie ---------- */
 
-  --font-display: 'Raleway Variable', 'Raleway', 'Segoe UI', sans-serif; /* titres, montants clés (comme les titres du site) */
-  --font-sans: 'Open Sans Variable', 'Open Sans', 'Segoe UI', system-ui, sans-serif; /* interface (texte du site) */
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'Consolas', monospace; /* codes règles, réfs, n° */
+  --font-display: 'Raleway Variable', 'Raleway', 'Segoe UI', sans-serif;
+  --font-sans: 'Open Sans Variable', 'Open Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Consolas', monospace;
 
-  --text-xs: 0.75rem;   /* 12 — légendes, chips */
-  --text-sm: 0.8125rem; /* 13 — tableaux, labels */
-  --text-base: 0.9375rem; /* 15 — corps */
-  --text-md: 1.0625rem; /* 17 — titres de carte */
-  --text-lg: 1.375rem;  /* 22 — sous-titres */
-  --text-xl: 1.875rem;  /* 30 — titres de page */
-  --text-2xl: 2.5rem;   /* 40 — chiffres KPI */
+  --text-xs: 0.75rem;     /* 12 */
+  --text-sm: 0.8125rem;   /* 13 */
+  --text-base: 0.9375rem; /* 15 */
+  --text-md: 1.0625rem;   /* 17 */
+  --text-lg: 1.375rem;    /* 22 */
+  --text-xl: 2rem;        /* 32 */
+  --text-2xl: 2.5rem;     /* 40 */
 
-  --leading-tight: 1.2;
-  --leading-normal: 1.5;
+  --leading-tight: 1.18;
+  --leading-normal: 1.55;
 
   --weight-regular: 400;
   --weight-medium: 500;
@@ -131,28 +132,30 @@
   --space-10: 2.5rem;
   --space-12: 3rem;
 
-  /* ---------- 5. Formes & élévation ---------- */
+  /* ---------- 5. Formes & élévation Bento ---------- */
 
-  --radius-sm: 4px;  /* chips, badges */
-  --radius-md: 8px;  /* boutons, champs */
-  --radius-lg: 12px; /* cartes */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
   --radius-full: 999px;
 
-  --shadow-sm: 0 1px 2px rgb(34 34 33 / 0.06);
-  --shadow-md: 0 1px 2px rgb(34 34 33 / 0.05), 0 4px 12px rgb(34 34 33 / 0.07);
-  --shadow-lg: 0 0.5rem 1rem rgb(0 0 0 / 0.15); /* ombre par défaut du site */
+  --shadow-sm: 0 1px 3px rgb(25 24 23 / 0.04), 0 1px 2px rgb(25 24 23 / 0.02);
+  --shadow-md: 0 10px 28px -8px rgb(25 24 23 / 0.08), 0 2px 6px -1px rgb(25 24 23 / 0.04);
+  --shadow-lg: 0 18px 42px -10px rgb(25 24 23 / 0.14), 0 4px 12px -2px rgb(25 24 23 / 0.06);
+  --shadow-brand: 0 8px 20px -4px rgb(242 85 26 / 0.36);
 
   /* ---------- 6. Mise en page ---------- */
 
-  --sidebar-width: 248px;
-  --topbar-height: 64px;
-  --content-max: 1360px;
+  --sidebar-width: 268px;
+  --topbar-height: 70px;
+  --content-max: 1380px;
 
   /* ---------- 7. Mouvement ---------- */
 
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --duration-fast: 120ms;
-  --duration-base: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 150ms;
+  --duration-base: 240ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -162,9 +165,9 @@
   }
 }
 
-/* ---------- Document devis (gabarit papier des Ateliers Michel) ---------- */
+/* ---------- Document devis (gabarit papier A4 conservé intact) ---------- */
 :root {
-  --doc-accent: #f26100; /* orange du site, en-tête et filets du devis */
+  --doc-accent: #f26100;
   --doc-accent-50: #fef0e6;
   --doc-ink: #222221;
   --doc-muted: #5c6573;

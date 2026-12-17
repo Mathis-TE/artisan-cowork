@@ -1,7 +1,7 @@
 """Agent du copilote, construit avec LangChain et LangGraph.
 
 Le graphe d'exécution LangGraph alterne deux nœuds jusqu'à la réponse finale :
-  modele  le LLM (ChatOllama en local, ChatGroq en ligne) lit la conversation et choisit les outils à appeler ;
+  modele  le LLM (ChatOllama en local, Hugging Face en ligne) lit la conversation et choisit les outils à appeler ;
   outils  un ToolNode exécute ces outils sur le graphe Neo4j et renvoie leurs résultats au LLM.
 Au premier tour, le LLM est obligé d'appeler un outil (tool_choice="required") : il ne peut pas répondre
 de mémoire sans avoir consulté le graphe. Ollama ignore tool_choice : si la première réponse n'appelle aucun
@@ -73,7 +73,7 @@ class Reponse:
     sources: list[str] = field(default_factory=list)
     outils: list[AppelOutil] = field(default_factory=list)
     modele: str = ""
-    jetons: int = 0  # consommés sur tous les tours (l'offre gratuite de Groq en limite le nombre par minute)
+    jetons: int = 0  # consommés sur tous les tours (utile pour suivre la consommation et les quotas)
     alertes: list[str] = field(default_factory=list)  # ce que le texte affirme sans appui dans le graphe
 
 

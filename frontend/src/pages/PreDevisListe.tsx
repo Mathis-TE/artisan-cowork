@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, FileDown, FilePlus2, FileSignature, Mic, NotebookPen, Pencil, Trash2 } from 'lucide-react'
-import { Alert, Badge, Card, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
+import { Alert, Badge, Card, ClientAvatar, EtatChargement, PageHeader } from '../components/ui'
 import { api, type DevisEnregistre } from '../api/client'
 import { useApi } from '../api/useApi'
 import { formatDate, formatEur } from '../lib/format'
@@ -43,11 +43,11 @@ export function PreDevisListe() {
       <PageHeader
         eyebrow="Pré-devis"
         title="Devis enregistrés"
-        description="Créez un pré-devis chiffré par le moteur, modifiez-le tant qu'il n'est pas envoyé, puis validez-le avant tout envoi."
+        description="Créez un pré-devis, modifiez-le tant qu'il n'est pas envoyé, puis validez-le avant tout envoi."
         actions={
           <>
             <Link to="/pre-devis/note-01" className="btn btn--secondary">
-              <NotebookPen aria-hidden /> Démo : note Gaudin
+              <NotebookPen aria-hidden /> Depuis une note
             </Link>
             <Link to="/pre-devis/vocal" className="btn btn--secondary">
               <Mic aria-hidden /> Depuis un mémo vocal
@@ -69,17 +69,11 @@ export function PreDevisListe() {
         title="Devis"
         icon={<FileSignature aria-hidden />}
         flush
-        action={
-          <div className="row">
-            <Origine api />
-            <Source>GET /api/devis</Source>
-          </div>
-        }
       >
         <EtatChargement chargement={liste.chargement && !liste.data} erreur={liste.erreur} recharger={liste.recharger} />
         {liste.data && devis.length === 0 && (
           <div className="empty">
-            Aucun devis en base. <Link to="/pre-devis/nouveau">Créer le premier pré-devis</Link>.
+            Aucun devis enregistré. <Link to="/pre-devis/nouveau">Créer le premier pré-devis</Link>.
           </div>
         )}
         {devis.length > 0 && (
@@ -106,9 +100,14 @@ export function PreDevisListe() {
                         <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>{formatDate(d.date)}</div>
                       </td>
                       <td>
-                        <strong>{d.client}</strong>
-                        <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                          {[d.ville, d.objet].filter(Boolean).join(' · ') || '—'}
+                        <div className="client-cell">
+                          <ClientAvatar name={d.client} />
+                          <div className="client-cell__info">
+                            <strong>{d.client}</strong>
+                            <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
+                              {[d.ville, d.objet].filter(Boolean).join(' · ') || '—'}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="right num">{formatEur(d.totalTtc)}</td>
