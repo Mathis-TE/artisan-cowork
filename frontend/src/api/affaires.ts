@@ -127,6 +127,10 @@ export interface LigneExtraite {
   quantite: number
   justification: string
   doute: string | null
+  // saisis par Bruno à la revue (jamais par le copilote) ; absent ou null : valeur du catalogue
+  pu_vente_ht?: Dec | number | null
+  temps_pose_h?: Dec | number | null
+  manuelle?: boolean
 }
 
 /** Ce que le copilote a lu dans les notes (renvoyé tel quel au recalcul, pour ne pas rappeler le modèle). */
@@ -151,6 +155,9 @@ export interface LigneChiffree {
   explication_tva: string
   majorations: string[]
   source_catalogue: string
+  pu_catalogue_ht?: Dec | null
+  temps_pose_unitaire_h?: Dec | null // par unité, avant majorations
+  temps_pose_catalogue_h?: Dec | null
 }
 
 export interface PreDevisDemande {
@@ -201,6 +208,140 @@ export const devisAssiste = {
       json('POST', { pre_devis: preDevis, notes_ids: notesIds, objet, contexte }),
     ),
 }
+
+// ---------- Modifications de Bruno à la revue ----------
+/** Ce que Bruno a changé sur une ligne. Absent : inchangé ; null : revenir à la valeur du catalogue. */
+export interface ModifLigne {
+  quantite?: number
+  pu_vente_ht?: number | null
+  temps_pose_h?: number | null
+  manuelle?: boolean // ligne ajoutée par Bruno
+}
+
+/** Gardées d'une génération à l'autre : « Relancer le copilote » ne les efface pas. */
+export interface Modifications {
+  lignes: Record<string, ModifLigne>
+  retirees: string[]
+}
+
+export const AUCUNE_MODIFICATION: Modifications = { lignes: {}, retirees: [] }
+
+export const estSansModification = (m: Modifications) => Object.keys(m.lignes).length === 0 && m.retirees.length === 0
+
+export const JUSTIFICATION_MANUELLE = 'Ajoutée par Bruno'
+
+/** Applique les modifications de Bruno à une extraction (celle du copilote ou la précédente). Le moteur recalcule
+ * ensuite : le navigateur ne calcule aucun montant. */
+export function appliquerModifications(e: Extraction, m: Modifications): Extraction {
+  const lignes: LigneExtraite[] = e.lignes
+    .filter((l) => !m.retirees.includes(l.ref))
+    .map((l) => {
+      const { manuelle, ...valeurs } = m.lignes[l.ref] ?? {}
+      return { ...l, ...valeurs, manuelle: l.manuelle || !!manuelle }
+    })
+  for (const [ref, mod] of Object.entries(m.lignes)) {
+    if (mod.manuelle && !m.retirees.includes(ref) && !lignes.some((l) => l.ref === ref)) {
+      lignes.push({
+        ref,
+        quantite: mod.quantite ?? 1,
+        justification: JUSTIFICATION_MANUELLE,
+        doute: null,
+        pu_vente_ht: mod.pu_vente_ht ?? null,
+        temps_pose_h: mod.temps_pose_h ?? null,
+        manuelle: true,
+      })
+    }
+  }
+  return { ...e, lignes }
+}
+
+/** Ligne du tableau en cours de modification (les nombres restent du texte saisi : la virgule est acceptée). */
+export interface LigneSaisie {
+  ref: string
+  designation: string
+  quantite: string
+  pu: string
+  temps: string
+  manuelle: boolean
+}
+
+export const lireNombre = (texte: string): number => Number(texte.trim().replace(/\s/g, '').replace(',', '.'))
+
+/** Erreur de saisie à afficher, ou null si toutes les lignes sont valides. */
+export function verifierSaisie(lignes: LigneSaisie[]): string | null {
+  if (lignes.length === 0) return 'Le devis doit garder au moins une ligne.'
+  for (const l of lignes) {
+    const q = lireNombre(l.quantite)
+    if (!Number.isInteger(q) || q <= 0 || q > 1000) return `${l.ref} : quantité entière entre 1 et 1000.`
+    const pu = lireNombre(l.pu) // vide : prix du catalogue
+    if (l.pu.trim() && (!Number.isFinite(pu) || pu <= 0)) return `${l.ref} : prix unitaire HT positif attendu.`
+    const t = lireNombre(l.temps)
+    if (l.temps.trim() && (!Number.isFinite(t) || t < 0)) return `${l.ref} : temps de pose positif ou nul attendu.`
+  }
+  return null
+}
+
+/** Compare la saisie aux lignes chiffrées et en déduit les nouvelles modifications. Un prix ou un temps égal à celui
+ * du catalogue redevient « catalogue » (null). Renvoie aussi les références changées, à revérifier. */
+export function modificationsDepuisSaisie(
+  avant: Modifications,
+  lignes: LigneChiffree[],
+  saisie: LigneSaisie[],
+): { modifications: Modifications; changees: string[] } {
+  const res: Modifications = { lignes: { ...avant.lignes }, retirees: [...avant.retirees] }
+  const changees: string[] = []
+  const gardees = new Set(saisie.map((s) => s.ref))
+  for (const l of lignes) {
+    if (!gardees.has(l.ref_produit)) {
+      if (res.lignes[l.ref_produit]?.manuelle) delete res.lignes[l.ref_produit]
+      else res.retirees.push(l.ref_produit)
+    }
+  }
+  for (const s of saisie) {
+    const l = lignes.find((x) => x.ref_produit === s.ref)
+    const quantite = lireNombre(s.quantite)
+    // vide ou égal au catalogue : null, la valeur du catalogue
+    const saisi = (texte: string, ref?: Dec | null) =>
+      !texte.trim() || (ref != null && lireNombre(texte) === Number(ref)) ? null : lireNombre(texte)
+    const mod: ModifLigne = { ...res.lignes[s.ref] }
+    if (!l) {
+      res.retirees = res.retirees.filter((r) => r !== s.ref)
+      res.lignes[s.ref] = { manuelle: true, quantite, pu_vente_ht: saisi(s.pu), temps_pose_h: saisi(s.temps) }
+      changees.push(s.ref)
+      continue
+    }
+    let change = false
+    if (quantite !== l.quantite) {
+      mod.quantite = quantite
+      change = true
+    }
+    const pu = saisi(s.pu, l.pu_catalogue_ht)
+    if ((pu ?? Number(l.pu_catalogue_ht)) !== Number(l.pu_vente_ht)) {
+      mod.pu_vente_ht = pu
+      change = true
+    }
+    const temps = saisi(s.temps, l.temps_pose_catalogue_h)
+    if ((temps ?? Number(l.temps_pose_catalogue_h)) !== Number(l.temps_pose_unitaire_h)) {
+      mod.temps_pose_h = temps
+      change = true
+    }
+    if (change) {
+      res.lignes[s.ref] = mod
+      changees.push(s.ref)
+    }
+  }
+  return { modifications: res, changees }
+}
+
+export const saisieDepuisLignes = (lignes: LigneChiffree[]): LigneSaisie[] =>
+  lignes.map((l) => ({
+    ref: l.ref_produit,
+    designation: l.designation,
+    quantite: String(l.quantite),
+    pu: String(Number(l.pu_vente_ht)).replace('.', ','),
+    temps: String(Number(l.temps_pose_unitaire_h ?? 0)).replace('.', ','),
+    manuelle: false,
+  }))
 
 // ---------- Notes par photo et par la voix ----------
 async function envoyerFichier(chemin: string, fichier: Blob, nom: string): Promise<{ texte: string; fichier: string }> {

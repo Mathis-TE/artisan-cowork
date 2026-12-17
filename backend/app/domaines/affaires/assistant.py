@@ -125,7 +125,8 @@ class AssistantDevis:
         pre_devis_in = chiffrage = None
         if e.lignes:
             pre_devis_in = schemas.PreDevisIn(
-                lignes=[schemas.LigneIn(ref_produit=l.ref, quantite=l.quantite) for l in e.lignes],
+                lignes=[schemas.LigneIn(ref_produit=l.ref, quantite=l.quantite, pu_vente_ht=l.pu_vente_ht,
+                                        temps_pose_h=l.temps_pose_h) for l in e.lignes],
                 majorations_chantier=majorations_chantier(contexte),
                 logement_plus_2ans=bool(contexte["logement_plus_2ans"]), local_pro=bool(contexte["local_pro"]),
             )
@@ -140,11 +141,13 @@ class AssistantDevis:
             regles = {l.code_regle_tva for l in chiffrage.lignes if not tva_bloquee}
             regles |= {c for l in chiffrage.lignes for c in l.majorations}
             sources = ([f"Catalogue {l.ref_produit} : {l.source_catalogue}" for l in chiffrage.lignes]
-                       + [f"Règle {c}" for c in sorted(regles)] + sources)
+                       + [f"Règle {c}" for c in sorted(regles)] + sources
+                       + [f"Modifié par Bruno : {l.ref}" for l in e.lignes
+                          if l.manuelle or l.pu_vente_ht is not None or l.temps_pose_h is not None])
             alertes += chiffrage.alertes
 
         return schemas.BrouillonOut(
-            extraction=e.model_dump(), contexte=contexte, justifications=justifs, questions_contexte=questions_contexte,
+            extraction=e.model_dump(mode="json"), contexte=contexte, justifications=justifs, questions_contexte=questions_contexte,
             points_a_verifier=points, a_chiffrer_plus_tard=e.a_chiffrer_plus_tard, pre_devis_in=pre_devis_in,
             chiffrage=chiffrage, tva_bloquee=tva_bloquee, alertes=alertes, sources=sources,
         )

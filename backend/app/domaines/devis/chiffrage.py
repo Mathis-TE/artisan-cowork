@@ -45,10 +45,19 @@ class MoteurChiffrage:
                 raise DonneeInvalide(f"Majoration inconnue : {', '.join(inconnus)}")
             decision = decider_tva(p.categorie, dec(p.uw) if p.uw is not None else None, regles,
                                    entree.logement_plus_2ans, entree.local_pro)
+            catalogue = pricing.ProduitCalc(p.ref, dec(p.prix_achat_ht), dec(p.coef_marge), dec(p.temps_pose_h),
+                                            dec(p.taux_horaire_pose))
+            pu_catalogue = pricing.arrondi(catalogue.prix_achat_ht * catalogue.coef_marge)
+            produit = catalogue
+            if l.pu_vente_ht is not None or l.temps_pose_h is not None:
+                # Prix ou temps saisi par Bruno : le moteur part de ce prix de vente (coef 1) ; le calcul reste le sien.
+                produit = pricing.ProduitCalc(
+                    p.ref, dec(l.pu_vente_ht) if l.pu_vente_ht is not None else pu_catalogue,
+                    Decimal(1), dec(l.temps_pose_h) if l.temps_pose_h is not None else catalogue.temps_pose_h,
+                    catalogue.taux_horaire_pose)
             calc = pricing.calculer_ligne(
-                pricing.ProduitCalc(p.ref, dec(p.prix_achat_ht), dec(p.coef_marge), dec(p.temps_pose_h),
-                                    dec(p.taux_horaire_pose)),
-                l.quantite, {c: dec(regles[c].majoration_pose_pct) for c in codes}, decision.taux, decision.code_regle,
+                produit, l.quantite, {c: dec(regles[c].majoration_pose_pct) for c in codes}, decision.taux,
+                decision.code_regle,
             )
             lignes_calc.append(calc)
             lignes_out.append(schemas.LigneOut(
@@ -56,6 +65,8 @@ class MoteurChiffrage:
                 total_fourniture_ht=calc.total_fourniture_ht, heures_pose=calc.heures_totales,
                 total_pose_ht=calc.total_pose_ht, taux_tva=calc.taux_tva, code_regle_tva=calc.code_regle_tva,
                 explication_tva=decision.explication, majorations=codes, source_catalogue=p.source,
+                pu_catalogue_ht=pu_catalogue, temps_pose_unitaire_h=produit.temps_pose_h,
+                temps_pose_catalogue_h=catalogue.temps_pose_h,
             ))
             mention = regles[decision.code_regle].mention_obligatoire
             if decision.taux == TVA_REDUITE and mention not in mentions:

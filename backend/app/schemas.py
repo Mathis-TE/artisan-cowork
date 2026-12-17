@@ -61,6 +61,9 @@ class LigneIn(BaseModel):
     ref_produit: str
     quantite: int = Field(gt=0, le=1000)
     majorations: list[str] = []  # codes MAJ-CHNT-xxx
+    # Saisis par Bruno à la revue : remplacent le prix (achat x coef) et le temps de pose unitaire du catalogue.
+    pu_vente_ht: Decimal | None = Field(default=None, gt=0, le=1_000_000)
+    temps_pose_h: Decimal | None = Field(default=None, ge=0, le=1000)
 
 
 class PreDevisIn(BaseModel):
@@ -83,6 +86,9 @@ class LigneOut(BaseModel):
     explication_tva: str
     majorations: list[str]
     source_catalogue: str
+    pu_catalogue_ht: Decimal | None = None  # prix du catalogue, pour comparer avec un prix saisi par Bruno
+    temps_pose_unitaire_h: Decimal | None = None  # par unité, avant majorations
+    temps_pose_catalogue_h: Decimal | None = None
 
 
 class TvaVentilee(BaseModel):

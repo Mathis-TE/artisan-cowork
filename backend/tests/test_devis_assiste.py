@@ -173,3 +173,46 @@ def test_aucune_note_cochee_n_utilise_que_le_complement(client, affaire, llm):
     assert r.status_code == 200
     assert not any(s.startswith("Note #") for s in r.json()["sources"])
     assert "SANS ascenseur" not in llm.prompts[-1]
+
+
+# ---------- Modifications de Bruno à la revue ----------
+CONTEXTE_OK = {"logement_plus_2ans": True, "local_pro": False}
+
+
+def test_bruno_modifie_quantite_prix_et_temps_le_moteur_recalcule(client, affaire, llm):
+    b = _brouillon(client, affaire, reponses=CONTEXTE_OK)
+    catalogue = b["chiffrage"]["lignes"][0]
+    e = b["extraction"]
+    e["lignes"][0].update(quantite=2, pu_vente_ht="500", temps_pose_h="1.5")
+    b2 = _brouillon(client, affaire, extraction=e)
+    assert len(llm.prompts) == 1
+    l = b2["chiffrage"]["lignes"][0]
+    assert l["quantite"] == 2 and float(l["pu_vente_ht"]) == 500 and float(l["total_fourniture_ht"]) == 1000
+    assert float(l["temps_pose_unitaire_h"]) == 1.5
+    assert float(l["pu_catalogue_ht"]) == float(catalogue["pu_vente_ht"])
+    assert float(l["temps_pose_catalogue_h"]) == float(catalogue["temps_pose_unitaire_h"])
+    assert l["code_regle_tva"] == catalogue["code_regle_tva"]  # la TVA reste décidée par les règles
+    assert "Modifié par Bruno : PVC-FEN-CONF-04" in b2["sources"]
+    # la validation chiffre avec les valeurs de Bruno
+    r = client.post(f"/api/affaires/{affaire['id']}/devis",
+                    json={"pre_devis": b2["pre_devis_in"], "notes_ids": [affaire["note_id"]], "contexte": CONTEXTE_OK})
+    assert r.status_code == 201, r.text
+    d = client.get(f"/api/devis/{r.json()['numero']}").json()
+    assert float(d["lignes"][0]["pu_vente_ht"]) == 500
+
+
+def test_bruno_ajoute_et_retire_des_lignes(client, affaire, llm):
+    b = _brouillon(client, affaire, reponses=CONTEXTE_OK)
+    e = b["extraction"]
+    e["lignes"] = [{"ref": "KL-BAIE-ALU-02", "quantite": 1, "justification": "Ajouté par Bruno", "manuelle": True}]
+    b2 = _brouillon(client, affaire, extraction=e)
+    assert [l["ref_produit"] for l in b2["chiffrage"]["lignes"]] == ["KL-BAIE-ALU-02"]
+    assert b2["extraction"]["lignes"][0]["manuelle"] is True
+
+
+def test_prix_saisi_invalide_refuse(client, affaire, llm):
+    b = _brouillon(client, affaire)
+    e = b["extraction"]
+    e["lignes"][0]["pu_vente_ht"] = "-3"
+    r = client.post(f"/api/affaires/{affaire['id']}/brouillon-devis", json={"extraction": e})
+    assert r.status_code == 422

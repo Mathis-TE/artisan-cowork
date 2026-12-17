@@ -1024,6 +1024,37 @@ textarea.input {
   font-size: 13px;
 }
 
+.revue__edition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.contexte-saisie {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--space-3);
+}
+
+.revue__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.input--nombre {
+  width: 90px;
+  text-align: right;
+}
+
+.texte-erreur {
+  margin: 0;
+  color: var(--color-danger, #b42318);
+  font-size: 13px;
+}
+
 .revue__pied {
   display: flex;
   flex-direction: column;
