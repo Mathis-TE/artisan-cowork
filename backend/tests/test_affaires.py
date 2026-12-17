@@ -4,8 +4,8 @@ from sqlalchemy import create_engine, inspect, select, text
 
 from app.database import Base, ajouter_colonnes_manquantes
 from app.models import Affaire, Client, Note
-from app.seed import chemin_referentiel
-from app.seed_affaires import seed_affaires
+from app.imports.referentiel import chemin_referentiel
+from app.imports.affaires import seed_affaires
 
 DOSSIER_NOTES = chemin_referentiel().parent / "05-Notes-de-chantier"
 avec_notes = pytest.mark.skipif(not DOSSIER_NOTES.is_dir(), reason="notes de chantier absentes")

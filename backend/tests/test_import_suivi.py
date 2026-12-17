@@ -5,8 +5,8 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Devis
-from app.seed import chemin_referentiel
-from app.services.import_suivi import date_suivi, importer_suivi_devis, montant, numero_canonique, statut_suivi
+from app.imports.referentiel import chemin_referentiel
+from app.imports.suivi_devis import date_suivi, importer_suivi_devis, montant, numero_canonique, statut_suivi
 
 SUIVI = chemin_referentiel().parent / "01-Tableurs-de-Bruno" / "SUIVI DEVIS 2026 v3 FINAL (2).xlsx"
 
@@ -39,7 +39,7 @@ def test_import_du_suivi(client, db):
 
 @pytest.mark.skipif(not SUIVI.exists(), reason="data/ absent")
 def test_le_demarrage_importe_l_historique_une_seule_fois(db):
-    from app.services.ingestion import seed_metier
+    from app.imports.metier import seed_metier
 
     assert seed_metier(db, chemin_referentiel().parent)["devis_historiques"] >= 80
     assert seed_metier(db, chemin_referentiel().parent)["devis_historiques"] == 0

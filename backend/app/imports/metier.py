@@ -14,8 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Devis, MouvementComptable, PlanningPose
-from .import_suivi import ORIGINE as ORIGINE_SUIVI
-from .import_suivi import importer_suivi_devis
+from .suivi_devis import ORIGINE as ORIGINE_SUIVI
+from .suivi_devis import importer_suivi_devis
 
 # Distributeurs qui facturent Bruno sans être des fournisseurs du référentiel : nom canonique -> écritures vues.
 FOURNISSEURS_EXTERNES: dict[str, list[str]] = {

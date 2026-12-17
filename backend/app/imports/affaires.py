@@ -8,8 +8,8 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Affaire, Client, Note
-from .seed import chemin_referentiel
+from ..models import Affaire, Client, Note
+from .referentiel import chemin_referentiel
 
 AFFAIRES_NOTES = {
     "note_01.txt": {"client": "Gaudin", "type_client": "particulier", "titre": "Baie alu et fenêtre cuisine"},

@@ -354,3 +354,44 @@ class AccordModifieOut(BaseModel):
     remise_pct: float
     date_fin: date | None
     note: str | None
+
+
+# ---------- Planning des poses ----------
+class PoseIn(BaseModel):
+    semaine: str = ""  # vide : pose à planifier
+    jour: str = ""
+    equipe: str = ""
+    client_nom: str = ""
+    adresse: str = ""
+    ouvrage: str = Field(min_length=1)
+    heures_prevues: float = Field(ge=0)
+    heures_reelles: float | None = Field(default=None, ge=0)  # vide : pose pas encore faite
+    note_incident: str = ""
+    affaire_id: int | None = None
+
+
+# ---------- Copilote ----------
+class MessageIn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(max_length=4000)
+
+
+class QuestionIn(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    historique: list[MessageIn] = Field(default=[], max_length=20)
+
+
+class AppelOutilOut(BaseModel):
+    nom: str
+    arguments: dict
+    resultat: dict | None
+    erreur: str | None
+
+
+class ReponseOut(BaseModel):
+    reponse: str
+    sources: list[str]
+    outils: list[AppelOutilOut]
+    modele: str
+    jetons: int
+    alertes: list[str]

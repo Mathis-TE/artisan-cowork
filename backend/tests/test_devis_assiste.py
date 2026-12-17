@@ -3,7 +3,7 @@ import pytest
 
 from app.copilote.extraction_notes import QUESTION_LOGEMENT, ExtractionLLM, FaitExtrait, LigneExtraite
 from app.main import app
-from app.routes_affaires import chat_optionnel
+from app.dependances import chat_optionnel
 
 INCONNU = FaitExtrait(valeur=None)
 

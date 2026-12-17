@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from pydantic import BaseModel, Field
 
-from ..copilote.alias import ALIAS_NORMALISES, normaliser
+from ...copilote.alias import ALIAS_NORMALISES, normaliser
 
 
 class LigneFacture(BaseModel):
