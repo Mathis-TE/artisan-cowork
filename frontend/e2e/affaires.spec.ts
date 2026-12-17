@@ -85,3 +85,47 @@ test('la fiche client permet d’ajouter une note saisie', async ({ page }) => {
   await page.getByRole('button', { name: 'Ajouter la note' }).click()
   await expect(page.getByText(texte)).toBeVisible()
 })
+
+// ---------- Suppression d'une affaire (#48) ----------
+async function creerAffaire(request: import('@playwright/test').APIRequestContext, prefixe: string) {
+  const nom = `${prefixe} ${Date.now()}`
+  const r = await request.post('/api/affaires', { data: { client_nom: nom, titre: 'Fenêtres à supprimer', ville: 'Caen' } })
+  expect(r.status()).toBe(201)
+  return { nom, affaire: await r.json() }
+}
+
+test('on supprime une affaire depuis la fiche client', async ({ page, request }) => {
+  const { nom, affaire } = await creerAffaire(request, 'E2E Efface')
+  await page.goto(`/clients/${affaire.client_id}`)
+  await page.getByRole('button', { name: 'Supprimer l’affaire' }).click()
+  // rien n'est supprimé avant la confirmation
+  await page.getByRole('button', { name: 'Annuler' }).click()
+  expect((await request.get(`/api/affaires/${affaire.id}`)).status()).toBe(200)
+
+  await page.getByRole('button', { name: 'Supprimer l’affaire' }).click()
+  await page.getByRole('button', { name: 'Confirmer la suppression' }).click()
+  await expect(page).toHaveURL(/\/affaires$/)
+  await expect(page.getByRole('article', { name: new RegExp(nom) })).toHaveCount(0)
+  expect((await request.get(`/api/affaires/${affaire.id}`)).status()).toBe(404)
+})
+
+test('la suppression est refusée si le devis est signé', async ({ page, request }) => {
+  const { affaire } = await creerAffaire(request, 'E2E Signe')
+  const d = await request.post(`/api/affaires/${affaire.id}/devis`, {
+    data: {
+      pre_devis: { lignes: [{ ref_produit: 'PVC-FEN-CONF-04', quantite: 1 }] },
+      notes_ids: [],
+      objet: 'Fenêtre',
+      contexte: { logement_plus_2ans: true, local_pro: false },
+    },
+  })
+  expect(d.status()).toBe(201)
+  const { numero } = await d.json()
+  await request.patch(`/api/devis/${numero}/statut`, { data: { statut: 'signe' } })
+
+  await page.goto(`/clients/${affaire.client_id}`)
+  await page.getByRole('button', { name: 'Supprimer l’affaire' }).click()
+  await page.getByRole('button', { name: 'Confirmer la suppression' }).click()
+  await expect(page.getByRole('alert')).toContainText(`Suppression refusée : le devis ${numero} est signé.`)
+  expect((await request.get(`/api/affaires/${affaire.id}`)).status()).toBe(200)
+})

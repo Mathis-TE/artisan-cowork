@@ -113,6 +113,8 @@ export const affaires = {
   changerPhase: (id: number, phase: Phase) => requete<Affaire>(`/affaires/${id}/phase`, json('PATCH', { phase })),
   modifierContexte: (id: number, champs: Partial<Contexte>) =>
     requete<Affaire>(`/affaires/${id}/contexte`, json('PATCH', champs)),
+  /** Refusée (409) si un devis de l'affaire est parti chez le client. */
+  supprimer: (id: number) => requete<void>(`/affaires/${id}`, { method: 'DELETE' }),
   client: (id: number) => requete<ClientDetail>(`/clients/${id}`),
   ajouterNote: (id: number, texte: string, origine: OrigineNote, fichier?: string) =>
     requete<Note>(`/affaires/${id}/notes`, json('POST', { texte, origine, fichier: fichier ?? null })),
