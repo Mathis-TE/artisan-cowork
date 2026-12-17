@@ -6,7 +6,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-from ..seed import chemin_referentiel, nom_fournisseur, nombre_fr
+from ..imports.referentiel import chemin_referentiel, nom_fournisseur, nombre_fr
 from .ontologie import (
     ALIAS_PRODUITS,
     CONDITIONS_NON_VERIFIABLES,

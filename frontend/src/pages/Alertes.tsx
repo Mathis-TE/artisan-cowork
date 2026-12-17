@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Coffee, OctagonAlert, AlertTriangle, Info } from 'lucide-react'
-import { Badge, EtatChargement, PageHeader } from '../components/ui'
-import { chargerAlertes, type AlerteAffichee } from '../api/alertes'
+import { Badge, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
+import { chargerAlertes } from '../api/alertes'
 import { useApi } from '../api/useApi'
+import { AUJOURDHUI } from '../data/demo'
 import type { Severite } from '../data/types'
 import { formatDateLongue } from '../lib/format'
 import { severite } from '../lib/labels'
@@ -11,29 +12,7 @@ import { severite } from '../lib/labels'
 const icones = { critique: OctagonAlert, moderee: AlertTriangle, info: Info }
 const filtres: (Severite | 'toutes')[] = ['toutes', 'critique', 'moderee', 'info']
 
-const DATE_BRIEF =
-  (import.meta.env.VITE_DATE_DEMO as string | undefined)?.trim() || new Date().toISOString().slice(0, 10)
-
-function cibleAlerte(a: AlerteAffichee): string {
-  if (a.module === 'Partenariats') return '/partenariats'
-  if (a.module === 'Comptabilité') return '/comptabilite'
-  if (a.module === 'Devis') {
-    if (a.api && a.id.startsWith('attestation-')) {
-      const numero = a.id.slice('attestation-'.length)
-      if (numero) return `/devis/${encodeURIComponent(numero)}`
-    }
-    return '/pre-devis'
-  }
-  if (a.module === 'CRM') {
-    if (/note/i.test(a.source) || /note/i.test(a.titre)) return '/pre-devis/note-01'
-    return '/'
-  }
-  if (a.module === 'Planning') return '/'
-  return '/'
-}
-
 export function Alertes() {
-  const navigate = useNavigate()
   const [filtre, setFiltre] = useState<Severite | 'toutes'>('toutes')
   const { data, chargement, erreur, recharger } = useApi(chargerAlertes)
   const alertes = data ?? []
@@ -46,15 +25,13 @@ export function Alertes() {
       <PageHeader
         eyebrow="Alertes & brief du matin"
         title="Ce qui mérite votre attention"
-        description="Anomalies CRM, accords fournisseurs, avoirs attendus et dépassements de pose, triés par gravité."
+        description="Calculées depuis la base : accords fournisseurs, devis sans réponse, factures scannées (avoirs, écarts de prix, totaux faux) et dérives des temps de pose, triées par gravité."
       />
 
       <section className="brief">
-        <span className="brief__icon" aria-hidden>
-          <Coffee />
-        </span>
+        <Coffee aria-hidden />
         <div>
-          <span className="eyebrow">Brief du {formatDateLongue(DATE_BRIEF)}</span>
+          <span className="eyebrow">Brief du {formatDateLongue(AUJOURDHUI)}</span>
           {data ? (
             <p>
               <strong>
@@ -75,14 +52,7 @@ export function Alertes() {
         <>
           <div className="tabs" role="tablist" aria-label="Gravité">
             {filtres.map((f) => (
-              <button
-                key={f}
-                type="button"
-                role="tab"
-                aria-selected={filtre === f}
-                className={filtre === f ? 'tab active' : 'tab'}
-                onClick={() => setFiltre(f)}
-              >
+              <button key={f} role="tab" aria-selected={filtre === f} className={filtre === f ? 'tab active' : 'tab'} onClick={() => setFiltre(f)}>
                 {f === 'toutes' ? `Toutes (${alertes.length})` : `${severite[f].label} (${n(f)})`}
               </button>
             ))}
@@ -99,16 +69,14 @@ export function Alertes() {
                       <h3>{a.titre}</h3>
                       <Badge tone={severite[a.severite].tone}>{severite[a.severite].label}</Badge>
                       <Badge plain>{a.module}</Badge>
+                      <Origine api={a.api} />
                     </div>
                     <p className="muted">{a.detail}</p>
+                    <Source rule>{a.source}</Source>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--sm"
-                    onClick={() => navigate(cibleAlerte(a))}
-                  >
+                  <Link to={a.lien} className="btn btn--secondary btn--sm">
                     {a.action}
-                  </button>
+                  </Link>
                 </article>
               )
             })}

@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { Boxes, CalendarClock, Handshake, Percent } from 'lucide-react'
-import { Badge, Card, EtatChargement, Kpi, PageHeader } from '../components/ui'
+import { Boxes, Handshake, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Alert, Badge, Card, EtatChargement, Kpi, Origine, PageHeader } from '../components/ui'
+import { ProduitFormulaire } from '../components/ProduitFormulaire'
+import { AccordFormulaire } from '../components/AccordFormulaire'
+import { catalogue, depuisProduit, formulaireVide, type FormulaireProduit } from '../api/referentiel'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
-import type { Accord } from '../data/types'
+import type { Accord, Produit } from '../data/types'
 import { formatDate, formatEur, formatNombre, joursAvant } from '../lib/format'
 import type { Tone } from '../lib/labels'
 
@@ -22,6 +25,31 @@ export function Partenariats() {
   const [cat, setCat] = useState('Toutes')
   const produits = useApi(api.produits)
   const accords = useApi(api.accords)
+  const choix = useApi(catalogue.choix)
+  const [edition, setEdition] = useState<{ initial: FormulaireProduit; creation: boolean } | null>(null)
+  const [accordEdite, setAccordEdite] = useState<Accord | null>(null)
+  const [message, setMessage] = useState<{ tone: 'success' | 'danger'; texte: string } | null>(null)
+
+  function finEdition(enregistre: boolean) {
+    if (enregistre && edition) {
+      setMessage({ tone: 'success', texte: `${edition.creation ? 'Produit ajouté' : 'Produit modifié'} : base et graphe du copilote à jour.` })
+      produits.recharger()
+      accords.recharger()
+    }
+    setEdition(null)
+  }
+
+  async function supprimer(p: Produit) {
+    if (!window.confirm(`Supprimer ${p.ref} (${p.designation}) du catalogue ?`)) return
+    try {
+      await catalogue.supprimer(p.ref)
+      setMessage({ tone: 'success', texte: `${p.ref} supprimé : base et graphe du copilote à jour.` })
+      produits.recharger()
+      accords.recharger()
+    } catch (err) {
+      setMessage({ tone: 'danger', texte: (err as Error).message })
+    }
+  }
 
   const listeProduits = produits.data ?? []
   const listeAccords = accords.data ?? []
@@ -46,22 +74,40 @@ export function Partenariats() {
       />
 
       <div className="grid grid--kpi">
-        <Kpi featured icon={<Handshake aria-hidden />} label="Accords actifs" value={accords.data ? actifs.length : '—'} foot={`sur ${listeAccords.length} fournisseurs suivis`} />
-        <Kpi icon={<Percent aria-hidden />} label="Remise moyenne" value={accords.data ? formatNombre(remiseMoyenne) : '—'} unit="%" foot="Accords actifs uniquement" />
+        <Kpi label="Accords actifs" value={accords.data ? actifs.length : '—'} foot={`sur ${listeAccords.length} fournisseurs suivis`} />
+        <Kpi label="Remise moyenne" value={accords.data ? formatNombre(remiseMoyenne) : '—'} unit="%" foot="Accords actifs uniquement" />
         <Kpi
-          icon={<CalendarClock aria-hidden />}
           label="Prochaine échéance"
           value={prochaine ? prochaine.j : '—'}
           unit={prochaine ? 'jours' : undefined}
           foot={prochaine ? `${formatDate(prochaine.a.dateFin!)} · ${memeEcheance} accord${memeEcheance > 1 ? 's' : ''}` : 'Aucune'}
         />
-        <Kpi icon={<Boxes aria-hidden />} label="Produits au catalogue" value={produits.data ? listeProduits.length : '—'} foot="Références actives" />
+        <Kpi label="Produits au catalogue" value={produits.data ? listeProduits.length : '—'} foot="Grille_Tarifs_Fournisseurs" />
       </div>
+
+      {accordEdite && (
+        <AccordFormulaire
+          key={accordEdite.id}
+          accord={accordEdite}
+          onFini={(ok) => {
+            if (ok) {
+              setMessage({ tone: 'success', texte: `Accord ${accordEdite.fournisseur} mis à jour : base, alertes et graphe du copilote à jour.` })
+              accords.recharger()
+            }
+            setAccordEdite(null)
+          }}
+        />
+      )}
 
       <Card
         title="Accords fournisseurs"
         icon={<Handshake aria-hidden />}
         flush
+        action={
+          <div className="row">
+            <Origine api />
+          </div>
+        }
       >
         <EtatChargement {...accords} />
         {accords.data && (
@@ -75,6 +121,7 @@ export function Partenariats() {
                   <th>Échéance</th>
                   <th className="right">Produits</th>
                   <th>Remarque</th>
+                  <th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -100,6 +147,18 @@ export function Partenariats() {
                       </td>
                       <td className="right num">{a.produits}</td>
                       <td className="muted">{a.note ?? ''}</td>
+                      <td className="right">
+                        <button
+                          className="btn btn--ghost btn--sm"
+                          aria-label={`Modifier l'accord ${a.fournisseur}`}
+                          onClick={() => {
+                            setMessage(null)
+                            setAccordEdite(a)
+                          }}
+                        >
+                          <Pencil aria-hidden />
+                        </button>
+                      </td>
                     </tr>
                   )
                 })}
@@ -108,6 +167,31 @@ export function Partenariats() {
           </div>
         )}
       </Card>
+
+      {message && (
+        <div style={{ marginBottom: 'var(--space-4)' }}>
+          <Alert tone={message.tone} title={message.tone === 'success' ? 'Catalogue mis à jour' : 'Action refusée'}>
+            {message.texte}
+          </Alert>
+        </div>
+      )}
+
+      {edition && choix.data && (
+        <ProduitFormulaire key={edition.initial.ref || 'nouveau'} initial={edition.initial} creation={edition.creation} choix={choix.data} onFini={finEdition} />
+      )}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-3)' }}>
+        <button
+          className="btn btn--primary btn--sm"
+          disabled={!choix.data}
+          onClick={() => {
+            setMessage(null)
+            setEdition({ initial: formulaireVide, creation: true })
+          }}
+        >
+          <Plus aria-hidden /> Ajouter un produit
+        </button>
+      </div>
 
       <Card
         title="Catalogue produits"
@@ -137,6 +221,7 @@ export function Partenariats() {
                   <th className="right">Vente HT</th>
                   <th className="right">Pose</th>
                   <th className="right">Uw / ΔR</th>
+                  <th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -146,7 +231,7 @@ export function Partenariats() {
                     <td>
                       <strong>{p.designation}</strong>
                       <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                        {p.dimensions} cm
+                        {p.dimensions} cm · {p.source}
                       </div>
                     </td>
                     <td>{p.fournisseur}</td>
@@ -159,6 +244,21 @@ export function Partenariats() {
                       {formatNombre(p.tempsPoseH)} h · {formatNombre(p.tauxHorairePose)} €
                     </td>
                     <td className="right num">{p.uw === null ? '—' : formatNombre(p.uw)}</td>
+                    <td className="right" style={{ whiteSpace: 'nowrap' }}>
+                      <button
+                        className="btn btn--ghost btn--sm"
+                        aria-label={`Modifier ${p.ref}`}
+                        onClick={() => {
+                          setMessage(null)
+                          setEdition({ initial: depuisProduit(p), creation: false })
+                        }}
+                      >
+                        <Pencil aria-hidden />
+                      </button>
+                      <button className="btn btn--ghost btn--sm" aria-label={`Supprimer ${p.ref}`} onClick={() => supprimer(p)}>
+                        <Trash2 aria-hidden />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

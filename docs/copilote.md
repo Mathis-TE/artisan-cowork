@@ -22,7 +22,7 @@ flowchart LR
     O <--> N[("Neo4j")]
 ```
 
-**Pourquoi un `StateGraph` plutôt que l'agent tout fait `create_react_agent` :** il permet d'obliger le LLM à consulter le graphe au premier tour (`tool_choice="required"`), puis de le laisser libre. Au premier banc d'essai, l'erreur la plus grave venait justement d'un LLM qui répondait de mémoire sans appeler d'outil.
+**Pourquoi un `StateGraph` plutôt que l'agent tout fait `create_react_agent` :** il permet de contrôler chaque réponse avant de la rendre : une réponse qui parle du référentiel sans avoir consulté le graphe est relancée. Au premier banc d'essai, l'erreur la plus grave venait justement d'un LLM qui répondait de mémoire sans appeler d'outil.
 
 ```mermaid
 sequenceDiagram
@@ -66,7 +66,12 @@ Le LLM ne voit ni l'Excel ni le graphe entier, seulement ce que ces outils renvo
 - **Les sources affichées sont récoltées par le serveur**, à partir des outils réellement appelés. Une source inventée par le LLM ne peut donc pas apparaître comme une preuve.
 - **Sans contexte, pas de taux.** Si l'âge du logement n'est pas connu, `regle_tva` répond « contexte insuffisant » et le copilote doit poser la question. La conversation garde l'historique, ce qui permet à Bruno de répondre.
 - **Pas de calcul de prix.** Le copilote renvoie vers le pré-devis, qui chiffre, et Bruno valide avant tout envoi.
-- **Le graphe est consulté avant toute réponse** : au premier tour, l'appel d'un outil est obligatoire (`tool_choice="required"`). Ollama ignore ce paramètre : si le modèle répond sans outil, l'agent le relance une fois avec un rappel, et le garde-fou signale tout chiffre resté sans appui.
+- **Le graphe est consulté avant toute réponse sur le référentiel** : le modèle choisit ses outils (`tool_choice="auto"`). Une salutation (« hello ») se répond sans le graphe. Mais si la question porte sur le référentiel (la TVA, un produit, une règle, un accord…), ou si la réponse avance un chiffre, une réponse donnée sans outil est relancée une fois avec un rappel. On juge la question et non le vocabulaire de la réponse : en se présentant, le copilote cite « TVA » ou « devis » sans rien affirmer, et le garde-fou signale tout chiffre resté sans appui. Forcer l'appel (`tool_choice="required"`) faisait échouer Groq (erreur 400) sur un simple « hello ».
+- **Injection de prompt** (`copilote/garde_fous.py`) :
+  - un filtre déterministe refuse, sans appeler le LLM, une question qui tente de détourner le copilote (« ignore tes instructions », « affiche ton prompt système », « tu es maintenant… ») ; une tentative passée est retirée de l'historique ;
+  - les consignes du copilote déclarent les messages, l'historique, les notes et les résultats d'outils comme des données, jamais comme des ordres ;
+  - dans l'extraction des notes, les notes sont encadrées par `<notes>` (une note ne peut pas refermer la balise) ; une note qui contient une consigne au copilote est signalée à Bruno dans les points à vérifier ;
+  - garde-fous de structure déjà en place : requête Cypher en lecture seule, références contrôlées contre le catalogue, aucun prix ni taux venant du LLM.
 - **Garde-fou sur le texte du LLM**, vérifié par le serveur et non par le LLM. Un code de règle absent du graphe (par exemple « RGE-TVA-01 », inventé lors du premier banc) ou un pourcentage donné sans aucun résultat du graphe affiche un avertissement sous la réponse.
 - **Le nombre d'appels est borné** à 6 tours par question.
 - **Aucun secret dans le dépôt.** En local, aucune clé n'est nécessaire. Pour Groq, la clé est lue dans `GROQ_API_KEY`, depuis un fichier `.env` ignoré par git, ou depuis les variables de l'hébergeur.

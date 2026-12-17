@@ -41,4 +41,9 @@ describe('api', () => {
     repondre(409, { detail: 'Devis non validé par Bruno' })
     await expect(api.devis()).rejects.toEqual(new ApiError(409, 'Devis non validé par Bruno'))
   })
+
+  it('rend lisible un refus de validation (422 de FastAPI)', async () => {
+    repondre(422, { detail: [{ loc: ['body', 'categorie'], msg: 'Value error, Catégorie inconnue : Pergolas' }] })
+    await expect(api.devis()).rejects.toEqual(new ApiError(422, 'Catégorie inconnue : Pergolas'))
+  })
 })

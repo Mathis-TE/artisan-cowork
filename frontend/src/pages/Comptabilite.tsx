@@ -1,12 +1,10 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { ArrowDownLeft, ArrowUpRight, BarChart3, Clock, Percent, ReceiptText, Table2, TrendingUp, Upload } from 'lucide-react'
-import { Alert, Badge, Card, ClientAvatar, Kpi, PageHeader } from '../components/ui'
-import { api, type FactureFournisseurApi } from '../api/client'
+import { BarChart3, Percent, Table2, TrendingUp, Upload } from 'lucide-react'
+import { Alert, Card, EtatChargement, Kpi, PageHeader, Source } from '../components/ui'
+import { metier } from '../api/metier'
 import { useApi } from '../api/useApi'
-import { compta as comptaDemo, factures as facturesDemo } from '../data/demo'
-import type { MoisCompta, StatutPaiement } from '../data/types'
-import { formatDate, formatEur, formatEurRond, formatNombre } from '../lib/format'
-import { statutPaiement } from '../lib/labels'
+import type { MoisCompta } from '../data/types'
+import { formatEur, formatEurRond, formatNombre } from '../lib/format'
 
 const SERIES = [
   { key: 'facture', label: 'Facturé clients', color: 'var(--viz-1)' },
@@ -14,45 +12,23 @@ const SERIES = [
   { key: 'achats', label: 'Achats fournisseurs', color: 'var(--viz-3)' },
 ] as const
 
-interface FactureAffichee {
-  numero: string
-  fournisseur: string
-  date: string | null
-  totalHt: number
-  totalTtc: number
-  statut: StatutPaiement
-  mention: string | null
-  calculJuste: boolean
-  ecartTarifMaxPct: number | null
-  dansCompta: boolean
+/** Graduation lisible (1, 2 ou 5 × 10ⁿ) proche de la valeur visée. */
+function pasRond(vise: number): number {
+  const puissance = 10 ** Math.floor(Math.log10(vise))
+  const r = vise / puissance
+  return puissance * (r > 5 ? 10 : r > 2 ? 5 : 2)
 }
 
-function versFactureAffichee(f: FactureFournisseurApi): FactureAffichee {
-  return {
-    numero: f.numero_facture,
-    fournisseur: f.fournisseur_nom,
-    date: f.date_facture,
-    totalHt: f.total_ht,
-    totalTtc: f.total_ttc,
-    statut: f.statut_paiement in statutPaiement ? f.statut_paiement : 'non_indique',
-    mention: f.mention_manuscrite || null,
-    calculJuste: f.calcul_juste,
-    ecartTarifMaxPct: f.ecart_accord_pct,
-    dansCompta: f.dans_compta,
-  }
-}
-
-function GraphiqueMensuel({ donnees }: { donnees: MoisCompta[] }) {
+function GraphiqueMensuel({ compta }: { compta: MoisCompta[] }) {
   const [survol, setSurvol] = useState<number | null>(null)
   const W = 760
   const H = 260
   const pad = { t: 12, r: 8, b: 28, l: 48 }
-  const pic = donnees.reduce((m, d) => Math.max(m, d.facture, d.encaisse, d.achats), 0)
-  const max = Math.max(80_000, Math.ceil(pic / 20_000) * 20_000)
-  const pas = max / 4
-  const ticks = [0, pas, pas * 2, pas * 3, max]
-  const nbMois = Math.max(1, donnees.length)
-  const gw = (W - pad.l - pad.r) / nbMois
+  const plus = Math.max(1, ...compta.flatMap((m) => [m.facture, m.encaisse, m.achats]))
+  const pas = pasRond(plus / 4)
+  const max = Math.ceil(plus / pas) * pas
+  const ticks = Array.from({ length: Math.round(max / pas) + 1 }, (_, i) => i * pas)
+  const gw = (W - pad.l - pad.r) / compta.length
   const bw = Math.min(12, (gw - 12) / 3)
   const y = (v: number) => pad.t + (H - pad.t - pad.b) * (1 - v / max)
 
@@ -63,33 +39,25 @@ function GraphiqueMensuel({ donnees }: { donnees: MoisCompta[] }) {
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--viz-grid)" />
             <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="chart__axis">
-              {Math.round(t / 1000)} k€
+              {t / 1000} k€
             </text>
           </g>
         ))}
-        {donnees.map((m, i) => {
+        {compta.map((m, i) => {
           const x0 = pad.l + i * gw + (gw - bw * 3 - 4) / 2
           return (
             <g key={m.mois} onMouseEnter={() => setSurvol(i)} onMouseLeave={() => setSurvol(null)}>
-              <rect
-                x={pad.l + i * gw}
-                y={pad.t}
-                width={gw}
-                height={H - pad.t - pad.b}
-                fill={survol === i ? 'var(--papier-100)' : 'transparent'}
-              />
+              <rect x={pad.l + i * gw} y={pad.t} width={gw} height={H - pad.t - pad.b} fill={survol === i ? 'var(--papier-100)' : 'transparent'} />
               {SERIES.map((s, j) => {
                 const v = m[s.key]
                 const top = y(v)
                 const h = y(0) - top
-                return h > 3 ? (
+                return h > 0 ? (
                   <path
                     key={s.key}
                     d={`M${x0 + j * (bw + 2)},${y(0)} v${-(h - 3)} q0,-3 3,-3 h${bw - 6} q3,0 3,3 v${h - 3} z`}
                     fill={s.color}
                   />
-                ) : h > 0 ? (
-                  <rect key={s.key} x={x0 + j * (bw + 2)} y={top} width={bw} height={h} fill={s.color} />
                 ) : null
               })}
               <text x={pad.l + i * gw + gw / 2} y={H - 8} textAnchor="middle" className="chart__axis">
@@ -99,14 +67,14 @@ function GraphiqueMensuel({ donnees }: { donnees: MoisCompta[] }) {
           )
         })}
       </svg>
-      {survol !== null && donnees[survol] && (
+      {survol !== null && (
         <div className="chart__tip" style={{ left: `${((pad.l + (survol + 0.5) * gw) / W) * 100}%` }}>
-          <strong>{donnees[survol].mois} 2026</strong>
+          <strong>{compta[survol].mois} 2026</strong>
           {SERIES.map((s) => (
             <span key={s.key}>
               <i style={{ background: s.color }} />
               {s.label}
-              <b className="num">{formatEurRond(donnees[survol][s.key])}</b>
+              <b className="num">{formatEurRond(compta[survol][s.key])}</b>
             </span>
           ))}
         </div>
@@ -117,95 +85,23 @@ function GraphiqueMensuel({ donnees }: { donnees: MoisCompta[] }) {
 
 export function Comptabilite() {
   const [vue, setVue] = useState<'graphique' | 'tableau'>('graphique')
-  const [importEnCours, setImportEnCours] = useState<'csv' | 'scan' | null>(null)
-  const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; titre: string; message: string } | null>(null)
+  const synthese = useApi(metier.synthese)
+  const [message, setMessage] = useState<{ ton: 'success' | 'danger'; texte: string } | null>(null)
+  const champ = useRef<HTMLInputElement>(null)
+  const s = synthese.data
+  const compta = s?.serie_mensuelle ?? []
+  const { facture_ht: facture = 0, encaisse_ht: encaisse = 0, achats_ht: achats = 0, reste_a_encaisser: reste = 0 } = s?.totaux ?? {}
 
-  const csvInputRef = useRef<HTMLInputElement>(null)
-  const scanInputRef = useRef<HTMLInputElement>(null)
-
-  const syntheseReq = useApi(api.comptabiliteSynthese)
-  const facturesReq = useApi(api.facturesFournisseurs)
-
-  const syntheseLive = syntheseReq.data !== null
-  const facturesLive = facturesReq.data !== null
-
-  const serie: MoisCompta[] = syntheseLive
-    ? syntheseReq.data!.serie_mensuelle
-    : comptaDemo
-
-  const facture = syntheseLive
-    ? syntheseReq.data!.totaux.facture_ht
-    : comptaDemo.reduce((s, m) => s + m.facture, 0)
-  const encaisse = syntheseLive
-    ? syntheseReq.data!.totaux.encaisse_ht
-    : comptaDemo.reduce((s, m) => s + m.encaisse, 0)
-  const achats = syntheseLive
-    ? syntheseReq.data!.totaux.achats_ht
-    : comptaDemo.reduce((s, m) => s + m.achats, 0)
-  const resteAEncaisser = syntheseLive
-    ? syntheseReq.data!.totaux.reste_a_encaisser
-    : Math.max(0, facture - encaisse)
-  const pctEncaisse = facture > 0 ? Math.round((encaisse / facture) * 100) : 0
-
-  const tvaCollectee = syntheseLive ? syntheseReq.data!.tva_collectee : Math.round(facture * 0.1 * 100) / 100
-  const tvaDeductible = syntheseLive ? syntheseReq.data!.tva_deductible : Math.round(achats * 0.2 * 100) / 100
-  const soldeTva = syntheseLive ? syntheseReq.data!.solde_tva : Math.round((tvaCollectee - tvaDeductible) * 100) / 100
-  const margesChantiers = syntheseLive ? syntheseReq.data!.marges_chantiers : []
-
-  const listeFactures: FactureAffichee[] = facturesLive
-    ? facturesReq.data!.map(versFactureAffichee)
-    : facturesDemo
-
-  async function gererImportCsv(e: ChangeEvent<HTMLInputElement>) {
-    const fichier = e.target.files?.[0]
+  async function importer(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
     e.target.value = ''
-    if (!fichier) return
-    setImportEnCours('csv')
-    setFeedback(null)
+    if (!f) return
     try {
-      const res = await api.importerCsvCompta(fichier)
-      const ajouts = res.import.lignes_importees ?? 0
-      setFeedback({
-        tone: 'success',
-        titre: 'Export comptable importé',
-        message: `${ajouts} nouvelle${ajouts > 1 ? 's' : ''} écriture${ajouts > 1 ? 's' : ''} intégrée${ajouts > 1 ? 's' : ''}.`,
-      })
-      syntheseReq.recharger()
-      facturesReq.recharger()
+      const r = await metier.importerCsv(f)
+      setMessage({ ton: 'success', texte: `${r.import.lignes_importees} écritures importées, ${r.import.doublons_ignores} déjà présentes.` })
+      synthese.recharger()
     } catch (err) {
-      setFeedback({
-        tone: 'danger',
-        titre: "Impossible d'importer le CSV",
-        message: (err as Error).message,
-      })
-    } finally {
-      setImportEnCours(null)
-    }
-  }
-
-  async function gererScanFacture(e: ChangeEvent<HTMLInputElement>) {
-    const fichier = e.target.files?.[0]
-    e.target.value = ''
-    if (!fichier) return
-    setImportEnCours('scan')
-    setFeedback(null)
-    try {
-      const res = await api.scannerFacture(fichier)
-      setFeedback({
-        tone: 'success',
-        titre: `Facture ${res.numero_facture} (${res.fournisseur_nom}) extraite`,
-        message: `Total ${formatEur(res.total_ht)} HT (${formatEur(res.total_ttc)} TTC).`,
-      })
-      facturesReq.recharger()
-      syntheseReq.recharger()
-    } catch (err) {
-      setFeedback({
-        tone: 'danger',
-        titre: 'Impossible de scanner la facture',
-        message: (err as Error).message,
-      })
-    } finally {
-      setImportEnCours(null)
+      setMessage({ ton: 'danger', texte: (err as Error).message })
     }
   }
 
@@ -214,255 +110,130 @@ export function Comptabilite() {
       <PageHeader
         eyebrow="Comptabilité"
         title="Entrées et sorties d'argent"
-        description="Rapprochement de l'export du cabinet comptable, des devis signés et des factures fournisseurs scannées."
+        description="Export du cabinet comptable rapproché des heures de pose réelles : flux, TVA et marge par chantier."
         actions={
           <>
-            <input
-              ref={csvInputRef}
-              type="file"
-              accept=".csv,text/csv"
-              style={{ display: 'none' }}
-              onChange={gererImportCsv}
-            />
-            <input
-              ref={scanInputRef}
-              type="file"
-              accept="image/*,.pdf"
-              style={{ display: 'none' }}
-              onChange={gererScanFacture}
-            />
-            <button
-              type="button"
-              className="btn btn--secondary"
-              disabled={importEnCours !== null}
-              onClick={() => csvInputRef.current?.click()}
-            >
-              <Upload aria-hidden /> {importEnCours === 'csv' ? 'Import en cours…' : "Importer l'export CSV"}
-            </button>
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={importEnCours !== null}
-              onClick={() => scanInputRef.current?.click()}
-            >
-              <Upload aria-hidden /> {importEnCours === 'scan' ? 'Analyse en cours…' : 'Scanner une facture'}
+            <input ref={champ} type="file" accept=".csv,text/csv" hidden aria-label="Export CSV du cabinet" onChange={importer} />
+            <button className="btn btn--primary" onClick={() => champ.current?.click()}>
+              <Upload aria-hidden /> Importer l'export CSV
             </button>
           </>
         }
       />
-
-      {feedback && (
-        <Alert tone={feedback.tone} title={feedback.titre}>
-          {feedback.message}
-        </Alert>
-      )}
-
-      <div className="grid grid--kpi">
-        <Kpi featured icon={<ArrowUpRight aria-hidden />} label="Facturé clients 2026 (HT)" value={formatEurRond(facture)} foot="Ventes facturées" />
-        <Kpi icon={<TrendingUp aria-hidden />} label="Encaissé" value={formatEurRond(encaisse)} foot={`${pctEncaisse} % du facturé`} />
-        <Kpi icon={<ArrowDownLeft aria-hidden />} label="Achats fournisseurs (HT)" value={formatEurRond(achats)} foot="Achats enregistrés" />
-        <Kpi icon={<Clock aria-hidden />} label="Reste à encaisser" value={formatEurRond(resteAEncaisser)} foot="Facturé − encaissé" />
-      </div>
-
-      <Card
-        title="TVA collectée, déductible et solde"
-        icon={<Percent aria-hidden />}
-      >
-        <div className="grid grid--3">
-          <Kpi
-            label="TVA collectée (ventes)"
-            value={formatEur(tvaCollectee)}
-            foot="Ventes (taux 5,5 % / 10 % / 20 %)"
-          />
-          <Kpi
-            label="TVA déductible (achats)"
-            value={formatEur(tvaDeductible)}
-            foot="Achats et factures fournisseurs (20 %)"
-          />
-          <Kpi
-            label={soldeTva >= 0 ? 'Solde TVA à reverser' : 'Crédit de TVA'}
-            value={formatEur(Math.abs(soldeTva))}
-            foot="TVA collectée − TVA déductible"
-          />
+      {message && (
+        <div style={{ marginBottom: 'var(--space-4)' }}>
+          <Alert tone={message.ton} title={message.ton === 'success' ? 'Import terminé' : 'Import refusé'}>{message.texte}</Alert>
         </div>
-      </Card>
-
-      <Card
-        title="Flux mensuels 2026"
-        icon={<BarChart3 aria-hidden />}
-        action={
-          <div className="tabs" role="tablist" aria-label="Affichage">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={vue === 'graphique'}
-              className={vue === 'graphique' ? 'tab active' : 'tab'}
-              onClick={() => setVue('graphique')}
-            >
-              <BarChart3 aria-hidden /> Graphique
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={vue === 'tableau'}
-              className={vue === 'tableau' ? 'tab active' : 'tab'}
-              onClick={() => setVue('tableau')}
-            >
-              <Table2 aria-hidden /> Tableau
-            </button>
-          </div>
-        }
-      >
-        <div className="legend">
-          {SERIES.map((s) => (
-            <span key={s.key}>
-              <i style={{ background: s.color }} />
-              {s.label}
-            </span>
-          ))}
-        </div>
-        {vue === 'graphique' ? (
-          <GraphiqueMensuel donnees={serie} />
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Mois</th>
-                  {SERIES.map((s) => (
-                    <th key={s.key} className="right">{s.label}</th>
-                  ))}
-                  <th className="right">Solde (facturé − achats)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {serie.map((m) => (
-                  <tr key={m.mois}>
-                    <td>{m.mois}</td>
-                    <td className="right num">{formatEurRond(m.facture)}</td>
-                    <td className="right num">{formatEurRond(m.encaisse)}</td>
-                    <td className="right num">{formatEurRond(m.achats)}</td>
-                    <td className="right num">{formatEurRond(m.facture - m.achats)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {margesChantiers.length > 0 && (
-        <Card
-          title="Marge réelle par chantier"
-          icon={<TrendingUp aria-hidden />}
-          flush
-          action={
-            <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-              CA − achats − MO réelle (55 € HT/h)
-            </span>
-          }
-        >
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Client / chantier</th>
-                  <th className="right">CA facturé HT</th>
-                  <th className="right">CA encaissé est.</th>
-                  <th className="right">Coût achats</th>
-                  <th className="right">Pose (réel / prévu)</th>
-                  <th className="right">Coût MO réelle</th>
-                  <th className="right">Marge réelle HT</th>
-                  <th className="right">Taux</th>
-                </tr>
-              </thead>
-              <tbody>
-                {margesChantiers.map((m) => {
-                  const tone = m.taux_marge_pct >= 30 ? 'success' : m.taux_marge_pct >= 15 ? 'warning' : 'danger'
-                  return (
-                    <tr key={m.client}>
-                      <td>
-                        <div className="client-cell">
-                          <ClientAvatar name={m.client} />
-                          <strong>{m.client}</strong>
-                        </div>
-                      </td>
-                      <td className="right num">{formatEur(m.ca_facture_ht)}</td>
-                      <td className="right num">{formatEur(m.ca_encaisse)}</td>
-                      <td className="right num">{formatEur(m.cout_achats)}</td>
-                      <td className="right num">
-                        {formatNombre(m.heures_reelles)} h
-                        <span className="muted"> / {formatNombre(m.heures_prevues)} h</span>
-                      </td>
-                      <td className="right num">{formatEur(m.cout_mo_reelle)}</td>
-                      <td className="right num"><strong>{formatEur(m.marge_reelle_ht)}</strong></td>
-                      <td className="right">
-                        <Badge tone={tone} plain>{formatNombre(m.taux_marge_pct)} %</Badge>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
       )}
+      <EtatChargement chargement={synthese.chargement && !s} erreur={synthese.erreur} recharger={synthese.recharger} />
+      {s && (
+        <>
+          <div className="grid grid--kpi">
+            <Kpi label="Facturé clients 2026 (HT)" value={formatEurRond(facture)} foot={<Source>journal VE</Source>} />
+            <Kpi label="Encaissé" value={formatEurRond(encaisse)} foot={`${facture ? Math.round((encaisse / facture) * 100) : 0} % du facturé · journal BQ`} />
+            <Kpi label="Achats fournisseurs (HT)" value={formatEurRond(achats)} foot={<Source>journal AC</Source>} />
+            <Kpi label="Reste à encaisser" value={formatEurRond(reste)} foot={`${s.nb_mouvements} écritures en base`} />
+          </div>
 
-      <Card
-        title="Factures fournisseurs scannées"
-        icon={<ReceiptText aria-hidden />}
-        flush
-        action={
-          <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-            {listeFactures.length} factures
-          </span>
-        }
-      >
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>N°</th>
-                <th>Fournisseur</th>
-                <th>Date</th>
-                <th className="right">Total HT</th>
-                <th>Mention lue</th>
-                <th>Règlement</th>
-                <th title="Somme des lignes égale au total HT imprimé">Calcul</th>
-                <th className="right" title="Plus grand écart de prix unitaire par rapport aux accords / tarifs">Écart tarif</th>
-                <th>Compta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listeFactures.map((f) => (
-                <tr key={`${f.numero}-${f.fournisseur}`}>
-                  <td>
-                    <span className="mono">{f.numero}</span>
-                  </td>
-                  <td>
-                    <strong>{f.fournisseur}</strong>
-                  </td>
-                  <td className="num">{f.date ? formatDate(f.date) : <span className="muted">—</span>}</td>
-                  <td className="right num">{formatEur(f.totalHt)}</td>
-                  <td>{f.mention ? <span className="handwritten">« {f.mention} »</span> : <span className="muted">—</span>}</td>
-                  <td>
-                    <Badge tone={statutPaiement[f.statut].tone}>{statutPaiement[f.statut].label}</Badge>
-                  </td>
-                  <td>
-                    {f.calculJuste ? <Badge tone="success" plain>Juste</Badge> : <Badge tone="danger" plain>Erreur</Badge>}
-                  </td>
-                  <td className="right num">
-                    {f.ecartTarifMaxPct === null ? '—' : `${f.ecartTarifMaxPct > 0 ? '+' : ''}${formatNombre(f.ecartTarifMaxPct)} %`}
-                  </td>
-                  <td>
-                    {f.dansCompta ? <Badge tone="success" plain>Trouvée</Badge> : <Badge tone="warning" plain>Absente</Badge>}
-                  </td>
-                </tr>
+          <Card
+            title="Flux mensuels 2026"
+            icon={<BarChart3 aria-hidden />}
+            action={
+              <div className="tabs" role="tablist" aria-label="Affichage">
+                <button role="tab" aria-selected={vue === 'graphique'} className={vue === 'graphique' ? 'tab active' : 'tab'} onClick={() => setVue('graphique')}>
+                  <BarChart3 aria-hidden /> Graphique
+                </button>
+                <button role="tab" aria-selected={vue === 'tableau'} className={vue === 'tableau' ? 'tab active' : 'tab'} onClick={() => setVue('tableau')}>
+                  <Table2 aria-hidden /> Tableau
+                </button>
+              </div>
+            }
+          >
+            <div className="legend">
+              {SERIES.map((x) => (
+                <span key={x.key}>
+                  <i style={{ background: x.color }} />
+                  {x.label}
+                </span>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+            </div>
+            {vue === 'graphique' ? (
+              <GraphiqueMensuel compta={compta} />
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Mois</th>
+                      {SERIES.map((x) => (
+                        <th key={x.key} className="right">{x.label}</th>
+                      ))}
+                      <th className="right">Solde (facturé − achats)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {compta.map((m) => (
+                      <tr key={m.mois}>
+                        <td>{m.mois}</td>
+                        <td className="right num">{formatEurRond(m.facture)}</td>
+                        <td className="right num">{formatEurRond(m.encaisse)}</td>
+                        <td className="right num">{formatEurRond(m.achats)}</td>
+                        <td className="right num">{formatEurRond(m.facture - m.achats)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <div className="grid grid--1-1">
+            <Card title="TVA" icon={<Percent aria-hidden />}>
+              <dl className="facts">
+                <dt>Collectée (ventes)</dt>
+                <dd className="num">{formatEur(s.tva_collectee)}</dd>
+                <dt>Déductible (achats)</dt>
+                <dd className="num">{formatEur(s.tva_deductible)}</dd>
+                <dt>Solde</dt>
+                <dd className="num">
+                  <strong>{formatEur(s.solde_tva)}</strong> {s.solde_tva >= 0 ? 'à reverser' : 'crédit de TVA'}
+                </dd>
+              </dl>
+              <p className="muted">Ventes : taux moyen de 10 % (l’export du cabinet ne ventile pas la TVA).</p>
+            </Card>
+            <Card title="Marge réelle par client" icon={<TrendingUp aria-hidden />} flush>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Client</th>
+                      <th className="right">CA HT</th>
+                      <th className="right">Heures réelles</th>
+                      <th className="right">Marge</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.marges_chantiers.map((m) => (
+                      <tr key={m.client}>
+                        <td>{m.client}</td>
+                        <td className="right num">{formatEurRond(m.ca_facture_ht)}</td>
+                        <td className="right num">
+                          {formatNombre(m.heures_reelles)} h
+                          {m.heures_prevues > 0 && <div className="muted">prévu {formatNombre(m.heures_prevues)} h</div>}
+                        </td>
+                        <td className="right num">
+                          {formatEurRond(m.marge_reelle_ht)}
+                          <div className={m.taux_marge_pct < 15 ? 'muted negatif' : 'muted'}>{formatNombre(m.taux_marge_pct)} %</div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        </>
+      )}
     </>
   )
 }

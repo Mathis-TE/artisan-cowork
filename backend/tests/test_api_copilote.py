@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from app.main import app
-from app.routes_copilote import get_chat, get_graphe, get_schema
+from app.dependances import get_chat, get_graphe, get_schema
 from tests.test_copilote_agent import _appel, _chat
 
 DEMO = "aujourdhui=2026-12-15"
@@ -76,7 +76,7 @@ def test_question_au_copilote_de_bout_en_bout(api):
 
 
 def test_copilote_non_configure(monkeypatch):
-    from app.routes_copilote import _chat as cache_chat
+    from app.dependances import chat_en_cache as cache_chat
 
     monkeypatch.setenv("LLM_FOURNISSEUR", "huggingface")
     monkeypatch.delenv("HF_TOKEN", raising=False)

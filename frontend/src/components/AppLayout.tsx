@@ -1,36 +1,42 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import {
   Bell,
   Calculator,
   CalendarDays,
   FileSignature,
   Handshake,
+  KanbanSquare,
   LayoutDashboard,
+  LogOut,
   MessageSquare,
-  Mic,
   Palette,
-  Plus,
+  ReceiptText,
   Search,
-  Sparkles,
 } from 'lucide-react'
 import { Logo } from './Logo'
+import { ApiStatus } from './ApiStatus'
 import { AUJOURDHUI } from '../data/demo'
 import { chargerAlertes } from '../api/alertes'
 import { useApi } from '../api/useApi'
+import { useSession } from '../lib/session'
 import { formatDateLongue } from '../lib/format'
 
 const liens = [
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
-  { to: '/pre-devis', label: 'Pré-devis', icon: FileSignature },
+  { to: '/affaires', label: 'Affaires', icon: KanbanSquare },
+  { to: '/pre-devis', label: 'Devis', icon: FileSignature },
+  { to: '/factures', label: 'Factures fournisseurs', icon: ReceiptText },
+  { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
+  { to: '/planning', label: 'Planning des poses', icon: CalendarDays },
   { to: '/question', label: 'Question au référentiel', icon: MessageSquare },
   { to: '/partenariats', label: 'Référentiel & partenaires', icon: Handshake },
-  { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
   { to: '/alertes', label: 'Alertes & brief', icon: Bell, critiques: true },
 ]
 
 export function AppLayout() {
   const { data: alertes } = useApi(chargerAlertes)
   const critiques = alertes?.filter((a) => a.severite === 'critique').length ?? 0
+  const session = useSession()
 
   return (
     <div className="app">
@@ -39,35 +45,23 @@ export function AppLayout() {
           <Logo />
           <span className="brand__name">
             Ateliers Michel
-            <span className="brand__sub">
-              <Sparkles style={{ width: 11, height: 11 }} aria-hidden /> Copilote CRM
-            </span>
+            <span className="brand__sub">Copilote</span>
           </span>
         </NavLink>
 
-        <div className="sidebar__cta">
-          <Link to="/pre-devis/nouveau" className="btn btn--primary">
-            <Plus aria-hidden /> Nouveau pré-devis
-          </Link>
-        </div>
-
         <nav className="nav" aria-label="Navigation principale">
-          <span className="nav__label">Espace métier</span>
+          <span className="nav__label">Pilotage</span>
           {liens.map(({ to, label, icon: Icon, end, critiques: avecCompteur }) => {
             const count = avecCompteur ? critiques : 0
             return (
-              <NavLink key={to} to={to} end={end}>
-                <Icon aria-hidden />
-                <span>{label}</span>
-                {count ? (
-                  <span className="nav__count" aria-label={`${count} alertes critiques`}>
-                    {count}
-                  </span>
-                ) : null}
-              </NavLink>
+            <NavLink key={to} to={to} end={end}>
+              <Icon aria-hidden />
+              <span>{label}</span>
+              {count ? <span className="nav__count" aria-label={`${count} alertes critiques`}>{count}</span> : null}
+            </NavLink>
             )
           })}
-          <span className="nav__label">Identité</span>
+          <span className="nav__label">Projet</span>
           <NavLink to="/charte">
             <Palette aria-hidden />
             <span>Charte graphique</span>
@@ -75,45 +69,29 @@ export function AppLayout() {
         </nav>
 
         <div className="sidebar__foot">
-          <span className="avatar">BL</span>
+          <span className="avatar">B</span>
           <span className="sidebar__user">
-            Bruno Lemétayer
-            <small>
-              <i className="status-online" aria-hidden /> Codirigeant · chiffreur
-            </small>
+            Bruno
+            <small>Codirigeant · chiffreur</small>
           </span>
         </div>
       </aside>
 
       <div className="main">
         <header className="topbar">
-          <label className="search" htmlFor="global-search">
+          <label className="search">
             <Search aria-hidden />
             <span className="sr-only">Rechercher</span>
-            <input
-              id="global-search"
-              name="q"
-              className="input"
-              type="search"
-              placeholder="Rechercher un client, un devis, un produit…"
-            />
-            <span className="search__kbd" aria-hidden>⌘K</span>
+            <input className="input" type="search" placeholder="Client, n° de devis, référence produit…" />
           </label>
-
-          <div className="topbar__actions">
-            <Link to="/pre-devis/vocal" className="topbar__pill">
-              <Mic aria-hidden /> Mémo vocal
-            </Link>
-            <span className="topbar__pill">
-              <CalendarDays aria-hidden /> {formatDateLongue(AUJOURDHUI)}
-            </span>
-            <Link to="/alertes" className="topbar__bell" aria-label="Voir les alertes">
-              <Bell aria-hidden />
-              {critiques > 0 && <span className="topbar__bell-dot" aria-hidden />}
-            </Link>
-          </div>
+          <span className="topbar__date">{formatDateLongue(AUJOURDHUI)}</span>
+          <ApiStatus />
+          {session.protection && (
+            <button className="btn btn--ghost btn--sm" onClick={() => session.deconnecter()} title="Se déconnecter">
+              <LogOut aria-hidden /> Se déconnecter
+            </button>
+          )}
         </header>
-
         <main className="content">
           <Outlet />
         </main>

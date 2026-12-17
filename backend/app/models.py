@@ -1,6 +1,5 @@
-"""Modèle relationnel complet des Ateliers Michel (12+ tables SQL : référentiel, CRM, notes, planning, factures, compta)."""
+"""Modèle relationnel (inspiré de docs/modelisation_et_architecture.md, version MVP)."""
 from datetime import date, datetime
-from typing import Optional
 
 from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -13,10 +12,8 @@ class Fournisseur(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nom: Mapped[str] = mapped_column(String, unique=True)
     interne: Mapped[bool] = mapped_column(Boolean, default=False)  # fabrication Atelier Michel : pas d'accord
-    alias_factures: Mapped[str] = mapped_column(String, default="[]")  # JSON list string of invoice aliases
     accords: Mapped[list["Accord"]] = relationship(back_populates="fournisseur")
     produits: Mapped[list["Produit"]] = relationship(back_populates="fournisseur")
-    factures: Mapped[list["FactureFournisseur"]] = relationship(back_populates="fournisseur")
 
 
 class Accord(Base):
@@ -58,48 +55,6 @@ class Regle(Base):
     source_reglementaire: Mapped[str] = mapped_column(String)
 
 
-class Client(Base):
-    __tablename__ = "clients"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    nom: Mapped[str] = mapped_column(String, unique=True)
-    type_client: Mapped[str] = mapped_column(String, default="particulier")  # particulier / sci / collectivite
-    telephone: Mapped[str] = mapped_column(String, default="")
-    email: Mapped[str] = mapped_column(String, default="")
-    chantiers: Mapped[list["Chantier"]] = relationship(back_populates="client", cascade="all, delete-orphan")
-
-
-class Chantier(Base):
-    __tablename__ = "chantiers"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"))
-    adresse: Mapped[str] = mapped_column(String, default="")
-    ville: Mapped[str] = mapped_column(String, default="")
-    annee_construction: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    est_local_pro: Mapped[bool] = mapped_column(Boolean, default=False)
-    etage: Mapped[int] = mapped_column(Integer, default=0)
-    sans_ascenseur: Mapped[bool] = mapped_column(Boolean, default=False)
-    acces_difficile: Mapped[bool] = mapped_column(Boolean, default=False)
-    zone_abf: Mapped[bool] = mapped_column(Boolean, default=False)
-    client: Mapped[Client] = relationship(back_populates="chantiers")
-    notes: Mapped[list["NoteChantier"]] = relationship(back_populates="chantier")
-    devis: Mapped[list["Devis"]] = relationship(back_populates="chantier")
-
-
-class NoteChantier(Base):
-    __tablename__ = "notes_chantier"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    chantier_id: Mapped[int | None] = mapped_column(ForeignKey("chantiers.id"), nullable=True)
-    fichier: Mapped[str | None] = mapped_column(String, nullable=True)
-    client_nom: Mapped[str] = mapped_column(String, default="")
-    source_type: Mapped[str] = mapped_column(String, default="texte")  # texte / vocal / upload
-    contenu_brut: Mapped[str] = mapped_column(Text)
-    entites_extraites: Mapped[str] = mapped_column(Text, default="{}")  # JSON string
-    statut_note: Mapped[str] = mapped_column(String, default="a_analyser")  # a_analyser / pre_devis / valide / incomplete
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    chantier: Mapped[Optional[Chantier]] = relationship(back_populates="notes")
-    devis: Mapped[list["Devis"]] = relationship(back_populates="note")
-
-
 class Devis(Base):
     __tablename__ = "devis"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -117,15 +72,14 @@ class Devis(Base):
     # contexte du chantier, gardé pour rechiffrer le devis quand on le modifie
     logement_plus_2ans: Mapped[bool] = mapped_column(Boolean, default=True)
     local_pro: Mapped[bool] = mapped_column(Boolean, default=False)
-    chantier_id: Mapped[int | None] = mapped_column(ForeignKey("chantiers.id"), nullable=True)
-    note_id: Mapped[int | None] = mapped_column(ForeignKey("notes_chantier.id"), nullable=True)
-    taux_tva_resume: Mapped[float | None] = mapped_column(Float, nullable=True)
-    source_import: Mapped[str] = mapped_column(String, default="application")
+    # devis assisté : affaire d'origine et notes utilisées (liste JSON d'identifiants)
+    affaire_id: Mapped[int | None] = mapped_column(ForeignKey("affaires.id"), nullable=True)
+    notes_ids: Mapped[str] = mapped_column(String, default="[]")
+    # « application » (créé ici) ou « suivi_excel » (historique importé du tableur, sans lignes)
+    origine: Mapped[str] = mapped_column(String, default="application")
+    remarque: Mapped[str] = mapped_column(String, default="")
+    affaire: Mapped["Affaire | None"] = relationship(back_populates="devis")
     lignes: Mapped[list["DevisLigne"]] = relationship(back_populates="devis", cascade="all, delete-orphan")
-    chantier: Mapped[Optional[Chantier]] = relationship(back_populates="devis")
-    note: Mapped[Optional[NoteChantier]] = relationship(back_populates="devis")
-    poses: Mapped[list["PlanningPose"]] = relationship(back_populates="devis")
-    mouvements: Mapped[list["MouvementComptable"]] = relationship(back_populates="devis")
 
 
 class DevisLigne(Base):
@@ -134,12 +88,9 @@ class DevisLigne(Base):
     devis_id: Mapped[int] = mapped_column(ForeignKey("devis.id"))
     produit_ref: Mapped[str] = mapped_column(ForeignKey("produits_referentiel.ref"))
     quantite: Mapped[int] = mapped_column(Integer)
-    pu_achat_ht: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
-    coef_marge: Mapped[float] = mapped_column(Numeric(6, 3), default=1)
     pu_vente_ht: Mapped[float] = mapped_column(Numeric(10, 2))
     total_fourniture_ht: Mapped[float] = mapped_column(Numeric(12, 2))
     heures_pose: Mapped[float] = mapped_column(Numeric(8, 2))
-    majoration_mo_pct: Mapped[float] = mapped_column(Float, default=0)
     total_pose_ht: Mapped[float] = mapped_column(Numeric(12, 2))
     taux_tva: Mapped[float] = mapped_column(Float)
     code_regle_tva: Mapped[str] = mapped_column(String)
@@ -148,22 +99,63 @@ class DevisLigne(Base):
     produit: Mapped[Produit] = relationship()
 
 
-class PlanningPose(Base):
-    __tablename__ = "planning_poses"
+# ---------- Suivi commercial : clients, affaires, notes ----------
+PHASES = ("contact", "visite", "devis_a_faire", "devis_envoye", "signe", "perdu")
+ORIGINES = ("saisie", "fichier", "photo", "vocal")
+# Contexte du chantier : None signifie « inconnu », jamais « non ».
+CHAMPS_CONTEXTE = (
+    "logement_plus_2ans", "local_pro", "etage", "sans_ascenseur", "acces_difficile", "zone_abf",
+    "depose_integrale", "annee_construction",
+)
+
+
+class Client(Base):
+    __tablename__ = "clients"
     id: Mapped[int] = mapped_column(primary_key=True)
-    devis_id: Mapped[int | None] = mapped_column(ForeignKey("devis.id"), nullable=True)
-    semaine: Mapped[str] = mapped_column(String, default="")
-    jour: Mapped[str] = mapped_column(String, default="")
-    equipe: Mapped[str] = mapped_column(String, default="")
-    client_nom: Mapped[str] = mapped_column(String, default="")
+    nom: Mapped[str] = mapped_column(String, unique=True)
+    type_client: Mapped[str] = mapped_column(String, default="particulier")  # particulier / sci / collectivite / pro
+    telephone: Mapped[str] = mapped_column(String, default="")
+    email: Mapped[str] = mapped_column(String, default="")
+    affaires: Mapped[list["Affaire"]] = relationship(back_populates="client", cascade="all, delete-orphan")
+
+
+class Affaire(Base):
+    __tablename__ = "affaires"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"))
+    titre: Mapped[str] = mapped_column(String)
     adresse: Mapped[str] = mapped_column(String, default="")
-    ouvrage: Mapped[str] = mapped_column(String, default="")
-    heures_prevues: Mapped[float] = mapped_column(Numeric(6, 2), default=0)
-    heures_reelles: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
-    note_incident: Mapped[str] = mapped_column(String, default="")
-    devis: Mapped[Optional[Devis]] = relationship(back_populates="poses")
+    ville: Mapped[str] = mapped_column(String, default="")
+    phase: Mapped[str] = mapped_column(String, default="contact")
+    budget_ht: Mapped[float | None] = mapped_column(Float, nullable=True)
+    echeance: Mapped[str] = mapped_column(String, default="")
+    annee_construction: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    logement_plus_2ans: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    local_pro: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    etage: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sans_ascenseur: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    acces_difficile: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    zone_abf: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    depose_integrale: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    client: Mapped[Client] = relationship(back_populates="affaires")
+    notes: Mapped[list["Note"]] = relationship(back_populates="affaire", cascade="all, delete-orphan",
+                                               order_by="Note.cree_le")
+    devis: Mapped[list[Devis]] = relationship(back_populates="affaire")
 
 
+class Note(Base):
+    __tablename__ = "notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    affaire_id: Mapped[int] = mapped_column(ForeignKey("affaires.id"))
+    origine: Mapped[str] = mapped_column(String, default="saisie")
+    texte: Mapped[str] = mapped_column(Text)
+    fichier: Mapped[str | None] = mapped_column(String, nullable=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    affaire: Mapped[Affaire] = relationship(back_populates="notes")
+
+
+# ---------- Modules métier (repris de la branche de Daryl) : factures, comptabilité, planning ----------
 class FactureFournisseur(Base):
     __tablename__ = "factures_fournisseurs"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -179,9 +171,7 @@ class FactureFournisseur(Base):
     chemin_scan: Mapped[str] = mapped_column(String, default="")
     calcul_juste: Mapped[bool] = mapped_column(Boolean, default=True)
     ecart_accord_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
-    fournisseur: Mapped[Optional[Fournisseur]] = relationship(back_populates="factures")
     lignes: Mapped[list["FactureLigne"]] = relationship(back_populates="facture", cascade="all, delete-orphan")
-    mouvements: Mapped[list["MouvementComptable"]] = relationship(back_populates="facture_fournisseur")
 
 
 class FactureLigne(Base):
@@ -195,7 +185,6 @@ class FactureLigne(Base):
     pu_ht_facture: Mapped[float] = mapped_column(Numeric(10, 2), default=0)
     ecart_accord_ht: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
     facture: Mapped[FactureFournisseur] = relationship(back_populates="lignes")
-    produit: Mapped[Optional[Produit]] = relationship()
 
 
 class MouvementComptable(Base):
@@ -211,8 +200,19 @@ class MouvementComptable(Base):
     taux_tva: Mapped[float] = mapped_column(Float, default=20.0)
     montant_tva: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
     montant_ttc: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
-    devis_id: Mapped[int | None] = mapped_column(ForeignKey("devis.id"), nullable=True)
-    facture_fournisseur_id: Mapped[int | None] = mapped_column(ForeignKey("factures_fournisseurs.id"), nullable=True)
     source_import: Mapped[str] = mapped_column(String, default="export_csv")
-    devis: Mapped[Optional[Devis]] = relationship(back_populates="mouvements")
-    facture_fournisseur: Mapped[Optional[FactureFournisseur]] = relationship(back_populates="mouvements")
+
+
+class PlanningPose(Base):
+    __tablename__ = "planning_poses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    affaire_id: Mapped[int | None] = mapped_column(ForeignKey("affaires.id"), nullable=True)
+    semaine: Mapped[str] = mapped_column(String, default="")
+    jour: Mapped[str] = mapped_column(String, default="")
+    equipe: Mapped[str] = mapped_column(String, default="")
+    client_nom: Mapped[str] = mapped_column(String, default="")
+    adresse: Mapped[str] = mapped_column(String, default="")
+    ouvrage: Mapped[str] = mapped_column(String, default="")
+    heures_prevues: Mapped[float] = mapped_column(Numeric(6, 2), default=0)
+    heures_reelles: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
+    note_incident: Mapped[str] = mapped_column(String, default="")

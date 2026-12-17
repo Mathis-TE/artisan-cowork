@@ -1,134 +1,37 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BellRing, FileSignature, FileText, KanbanSquare, Mic, NotebookPen, Plus, TrendingUp, Wallet } from 'lucide-react'
-import { Badge, Card, ClientAvatar, Kpi, PageHeader, Tva } from '../components/ui'
+import { ArrowRight, BellRing, FileText, KanbanSquare, NotebookPen, Plus } from 'lucide-react'
+import { Badge, Card, EtatChargement, Kpi, PageHeader, Tva } from '../components/ui'
 import { api } from '../api/client'
+import { affaires as apiAffaires, PHASES } from '../api/affaires'
 import { chargerAlertes } from '../api/alertes'
+import { metier } from '../api/metier'
 import { useApi } from '../api/useApi'
-import { devis as devisDemo, kpi as kpiDemo, notes as notesDemo, pipeline as pipelineDemo } from '../data/demo'
-import type { StatutDevis, StatutNote, TauxTva } from '../data/types'
-import { formatDate, formatEurRond, formatPct } from '../lib/format'
-import { severite, statutDevis, statutNote } from '../lib/labels'
+import type { TauxTva } from '../data/types'
+import { formatDate, formatEurRond } from '../lib/format'
+import { severite, statutDevis } from '../lib/labels'
 
-/** Déduit le taux de TVA le plus proche de TTC / HT si non fourni explicitement. */
-function tauxEffectif(ht: number, ttc: number, resume: number | null): TauxTva | null {
-  if (resume === 5.5 || resume === 10 || resume === 20) return resume
-  if (!ht) return null
-  const r = (ttc / ht - 1) * 100
+const TONS = { contact: 'neutral', visite: 'info', devis_a_faire: 'warning', devis_envoye: 'brand', signe: 'success', perdu: 'danger' } as const
+
+/** L'API ne renvoie pas le taux d'un devis : on le déduit de TTC / HT (taux le plus proche). */
+function tauxEffectif(ht: number, ttc: number): TauxTva {
+  const r = ht ? (ttc / ht - 1) * 100 : 20
   return ([5.5, 10, 20] as TauxTva[]).reduce((a, b) => (Math.abs(b - r) < Math.abs(a - r) ? b : a))
-}
-
-interface PipelineAffiche {
-  statut: StatutDevis
-  nombre: number
-  montantHt: number
-}
-
-interface DevisLigneAffiche {
-  numero: string
-  client: string
-  ville: string
-  date: string | null
-  montantHt: number
-  tva: TauxTva | null
-  statut: StatutDevis
-  relances: number
-  api: boolean
-  peutOuvrirDocument: boolean
-}
-
-interface NoteAffichee {
-  id: string
-  cible: string
-  client: string
-  source: 'texte' | 'vocal'
-  statut: StatutNote
 }
 
 export function Dashboard() {
   const alertesApi = useApi(chargerAlertes)
-  const crmReq = useApi(api.crmDashboard)
-  const notesReq = useApi(api.notesChantier)
+  const devisApi = useApi(api.devis)
+  const affairesApi = useApi(apiAffaires.lister)
+  const compta = useApi(metier.synthese)
 
-  const crmLive = crmReq.data !== null
-  const notesLive = notesReq.data !== null && notesReq.data.notes.length > 0
-
+  const affaires = affairesApi.data ?? []
+  const devis = devisApi.data ?? []
   const alertes = alertesApi.data ?? []
   const prioritaires = alertes.filter((a) => a.severite !== 'info').slice(0, 4)
-
-  const enCours = crmLive ? crmReq.data!.en_cours : kpiDemo.enCours
-  const devisTotal = crmLive ? crmReq.data!.devis_total : kpiDemo.devis
-  const tauxSignature = crmLive ? crmReq.data!.taux_signature : kpiDemo.tauxSignature
-  const caSigne = crmLive ? crmReq.data!.ca_signe_ht : kpiDemo.caSigne
-  const caEncaisse = crmLive ? crmReq.data!.ca_encaisse_ht : kpiDemo.encaisse
-
-  const pipelineBrut: PipelineAffiche[] = crmLive
-    ? crmReq.data!.pipeline.map((p) => ({
-        statut: p.statut,
-        nombre: p.nombre,
-        montantHt: p.montant_ht,
-      }))
-    : pipelineDemo
-
-  const pipelineAffiche = pipelineBrut.filter((p) => p.nombre > 0)
-
-  const lignesDevis: DevisLigneAffiche[] = crmLive
-    ? crmReq.data!.devis_recents.slice(0, 8).map((d) => ({
-        numero: d.numero,
-        client: d.client,
-        ville: d.ville,
-        date: d.date_emission,
-        montantHt: d.total_ht,
-        tva: tauxEffectif(d.total_ht, d.total_ttc, d.taux_tva_resume),
-        statut: d.statut,
-        relances: d.nb_relances,
-        api: true,
-        peutOuvrirDocument: d.source_import === 'application',
-      }))
-    : devisDemo.slice(0, 8).map((d) => ({
-        numero: d.numero,
-        client: d.client,
-        ville: d.ville,
-        date: d.date,
-        montantHt: d.montantHt,
-        tva: d.tva,
-        statut: d.statut,
-        relances: d.relances,
-        api: false,
-        peutOuvrirDocument: false,
-      }))
-
-  const listeNotes: NoteAffichee[] = notesLive
-    ? [...notesReq.data!.notes]
-        .sort((a, b) => a.id - b.id)
-        .map((n) => ({
-          id: String(n.id),
-          cible: `/pre-devis/note-01?note=${n.id}`,
-          client: n.fichier === 'note_01.txt' && n.client_nom.trim().toLowerCase() === 'gaudin'
-            ? 'M. et Mme Gaudin'
-            : n.client_nom,
-          source: n.source_type === 'vocal' ? 'vocal' : 'texte',
-          statut: n.statut_note,
-        }))
-    : notesDemo.map((n) => ({
-        id: n.id,
-        cible: '/pre-devis/note-01',
-        client: n.client,
-        source: n.source,
-        statut: n.statut,
-      }))
-
-  const notesCompteurs = notesLive
-    ? notesReq.data!.compteurs
-    : crmLive
-      ? crmReq.data!.notes_compteurs
-      : {
-          total: notesDemo.length,
-          incomplete: notesDemo.filter((n) => n.statut === 'incomplete').length,
-          a_analyser: notesDemo.filter((n) => n.statut === 'a_analyser').length,
-          pre_devis: notesDemo.filter((n) => n.statut === 'pre_devis').length,
-          valide: notesDemo.filter((n) => n.statut === 'valide').length,
-        }
-  const notesATraiter = notesCompteurs.total - notesCompteurs.valide
+  const enCours = affaires.filter((a) => a.phase !== 'signe' && a.phase !== 'perdu')
+  const aChiffrer = affaires.filter((a) => a.phase === 'visite' || a.phase === 'devis_a_faire')
+  const signes = devis.filter((d) => d.statut === 'signe')
+  const decides = devis.filter((d) => ['signe', 'refuse', 'envoye', 'en_attente', 'relance'].includes(d.statut))
 
   return (
     <>
@@ -137,75 +40,56 @@ export function Dashboard() {
         title="Bonjour Bruno"
         description={
           <>
-            {notesATraiter} note{notesATraiter > 1 ? 's' : ''} de chantier attendent votre regard et{' '}
-            {alertesApi.data ? alertes.filter((a) => a.severite === 'critique').length : '…'} alertes sont critiques.
+            {aChiffrer.length} affaire{aChiffrer.length > 1 ? 's' : ''} à chiffrer et{' '}
+            {alertesApi.data ? alertes.filter((a) => a.severite === 'critique').length : '…'} alertes critiques.
           </>
         }
         actions={
-          <>
-            <Link to="/pre-devis/vocal" className="btn btn--secondary">
-              <Mic aria-hidden /> Mémo vocal
-            </Link>
-            <Link to="/pre-devis/note-01" className="btn btn--primary">
-              <Plus aria-hidden /> Nouvelle note de chantier
-            </Link>
-          </>
+          <Link to="/affaires" className="btn btn--primary">
+            <Plus aria-hidden /> Nouvelle affaire
+          </Link>
         }
       />
 
       <div className="grid grid--kpi">
+        <Kpi label="Affaires en cours" value={enCours.length} foot={`${aChiffrer.length} à chiffrer`} />
+        <Kpi label="Devis enregistrés" value={devis.length} foot={`${signes.length} signés`} />
         <Kpi
-          featured
-          icon={<FileSignature aria-hidden />}
-          label="Devis en cours"
-          value={enCours}
-          foot={`sur ${devisTotal} devis · ${pipelineBrut.find((p) => p.statut === 'en_attente')?.nombre ?? 0} en attente`}
-        />
-        <Kpi
-          icon={<TrendingUp aria-hidden />}
           label="Taux de signature"
-          value={Math.round(tauxSignature)}
+          value={decides.length ? Math.round((signes.length / decides.length) * 100) : 0}
           unit="%"
-          foot="Signés / (signés + refusés + envoyés)"
+          foot="Signés / devis envoyés"
         />
         <Kpi
-          icon={<Wallet aria-hidden />}
-          label="Montant signé"
-          value={formatEurRond(caSigne)}
-          foot={`Saisi au suivi · ${formatEurRond(caEncaisse)} encaissés en banque`}
-        />
-        <Kpi
-          icon={<NotebookPen aria-hidden />}
-          label="Notes de chantier"
-          value={notesCompteurs.total}
-          foot={`${notesCompteurs.incomplete} incomplètes · ${notesCompteurs.a_analyser} à analyser`}
+          label="Facturé 2026 (HT)"
+          value={compta.data ? formatEurRond(compta.data.totaux.facture_ht) : '…'}
+          foot={compta.data ? `${formatEurRond(compta.data.totaux.reste_a_encaisser)} restent à encaisser` : undefined}
         />
       </div>
 
       <Card
-        title="Pipeline des devis"
+        title="Pipeline des affaires"
         icon={<KanbanSquare aria-hidden />}
+        action={
+          <Link to="/affaires" className="btn btn--ghost btn--sm">
+            Ouvrir <ArrowRight aria-hidden />
+          </Link>
+        }
       >
+        <EtatChargement chargement={affairesApi.chargement && !affairesApi.data} erreur={affairesApi.erreur} recharger={affairesApi.recharger} />
         <div className="pipeline-bar" aria-hidden>
-          {pipelineAffiche.map((p) => {
-            const meta = statutDevis[p.statut] ?? { label: p.statut, tone: 'neutral' as const }
-            return (
-              <span
-                key={p.statut}
-                className={`seg seg--${meta.tone}`}
-                style={{ flexGrow: p.nombre }}
-              />
-            )
-          })}
+          {PHASES.map((p) => (
+            <span key={p.code} className={`seg seg--${TONS[p.code]}`} style={{ flexGrow: affaires.filter((a) => a.phase === p.code).length }} />
+          ))}
         </div>
-        <div className="pipeline">
-          {pipelineAffiche.map((p) => {
-            const meta = statutDevis[p.statut] ?? { label: p.statut, tone: 'neutral' as const }
+        <div className="pipeline pipeline--6">
+          {PHASES.map((p) => {
+            const ici = affaires.filter((a) => a.phase === p.code)
             return (
-              <div key={p.statut} className="pipeline__col">
-                <Badge tone={meta.tone}>{meta.label}</Badge>
-                <span className="pipeline__count">{p.nombre}</span>
-                <span className="pipeline__amount num">{formatEurRond(p.montantHt)}</span>
+              <div key={p.code} className="pipeline__col">
+                <Badge tone={TONS[p.code]}>{p.label}</Badge>
+                <span className="pipeline__count">{ici.length}</span>
+                <span className="pipeline__amount num">{formatEurRond(ici.reduce((s, a) => s + (a.budget_ht ?? 0), 0))}</span>
               </div>
             )
           })}
@@ -213,80 +97,65 @@ export function Dashboard() {
       </Card>
 
       <div className="grid grid--2-1">
-        <Card
-          title="Derniers devis"
-          icon={<FileText aria-hidden />}
-          flush
-          action={
-            <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-              {devisTotal} devis · taux de signature {formatPct(Math.round(tauxSignature))}
-            </span>
-          }
-        >
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>N°</th>
-                  <th>Client</th>
-                  <th>Date</th>
-                  <th className="right">Montant HT</th>
-                  <th>TVA</th>
-                  <th>Statut</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lignesDevis.map((d) => (
-                  <tr key={d.numero}>
-                    <td className="mono">
-                      {d.peutOuvrirDocument ? <Link to={`/devis/${encodeURIComponent(d.numero)}`}>{d.numero}</Link> : d.numero}
-                    </td>
-                    <td>
-                      <div className="client-cell">
-                        <ClientAvatar name={d.client} />
-                        <div className="client-cell__info">
-                          <strong>{d.client}</strong>
-                          <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>{d.ville}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="num">{d.date ? formatDate(d.date) : <span className="muted">—</span>}</td>
-                    <td className="right num">{formatEurRond(d.montantHt)}</td>
-                    <td>{d.tva ? <Tva taux={d.tva} /> : <span className="muted" title="Taux illisible dans le suivi">?</span>}</td>
-                    <td>
-                      {(() => {
-                        const meta = statutDevis[d.statut] ?? { label: d.statut, tone: 'neutral' as const }
-                        return (
-                          <Badge tone={meta.tone}>
-                            {meta.label}
-                            {d.statut === 'relance' && ` ${d.relances}×`}
-                          </Badge>
-                        )
-                      })()}
-                    </td>
+        <Card title="Derniers devis" icon={<FileText aria-hidden />} flush>
+          <EtatChargement chargement={devisApi.chargement && !devisApi.data} erreur={devisApi.erreur} recharger={devisApi.recharger} />
+          {devisApi.data && devis.length === 0 && <div className="empty">Aucun devis : générez-en un depuis une affaire.</div>}
+          {devis.length > 0 && (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>N°</th>
+                    <th>Client</th>
+                    <th>Date</th>
+                    <th className="right">Montant HT</th>
+                    <th>TVA</th>
+                    <th>Statut</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {devis.slice(0, 8).map((d) => (
+                    <tr key={d.numero}>
+                      <td className="mono">
+                        <Link to={`/devis/${encodeURIComponent(d.numero)}`}>{d.numero}</Link>
+                      </td>
+                      <td>
+                        <strong>{d.client}</strong>
+                        <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>{d.ville}</div>
+                      </td>
+                      <td className="num">{formatDate(d.date)}</td>
+                      <td className="right num">{formatEurRond(d.totalHt)}</td>
+                      <td>
+                        <Tva taux={tauxEffectif(d.totalHt, d.totalTtc)} />
+                      </td>
+                      <td>
+                        <Badge tone={statutDevis[d.statut].tone}>{statutDevis[d.statut].label}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
 
         <div className="stack">
-          <Card
-            title="Notes de chantier"
-            icon={<NotebookPen aria-hidden />}
-            flush
-          >
+          <Card title="À chiffrer" icon={<NotebookPen aria-hidden />} flush>
+            {aChiffrer.length === 0 && <div className="empty">Rien à chiffrer.</div>}
             <ul className="list">
-              {listeNotes.map((n) => (
-                <li key={n.id}>
-                  <Link to={n.cible} className="list__item">
-                    <span className="list__icon">{n.source === 'vocal' ? <Mic aria-hidden /> : <NotebookPen aria-hidden />}</span>
-                    <span className="list__main">
-                      <strong>{n.client}</strong>
-                      <span className="muted">{n.source === 'vocal' ? 'Mémo vocal' : 'Note texte'}</span>
+              {aChiffrer.map((a) => (
+                <li key={a.id}>
+                  <Link to={`/affaires/${a.id}/devis`} className="list__item">
+                    <span className="list__icon">
+                      <NotebookPen aria-hidden />
                     </span>
-                    <Badge tone={statutNote[n.statut].tone}>{statutNote[n.statut].label}</Badge>
+                    <span className="list__main">
+                      <strong>{a.client_nom}</strong>
+                      <span className="muted">
+                        {a.titre} · {a.nb_notes} note{a.nb_notes > 1 ? 's' : ''}
+                      </span>
+                    </span>
+                    <Badge tone={TONS[a.phase]}>{PHASES.find((p) => p.code === a.phase)?.label}</Badge>
                   </Link>
                 </li>
               ))}

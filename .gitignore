@@ -6,3 +6,11 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Fichiers de travail de Claude Code : restent sur la machine, jamais dans le dépôt
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.superpowers/
+docs/superpowers/
+docs/JOURNAL-REPRISE.md
