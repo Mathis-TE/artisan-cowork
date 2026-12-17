@@ -1,7 +1,7 @@
 """Devis assisté : des notes de chantier au pré-devis chiffré par le moteur.
 
 Le LLM n'intervient que dans l'extraction (produits, quantités, contexte, chacun justifié par la note).
-Les montants et les taux viennent toujours de routes._calculer (moteur déterministe). Si l'âge du logement
+Les montants et les taux viennent toujours de MoteurChiffrage (moteur déterministe). Si l'âge du logement
 ou l'usage professionnel reste inconnu, aucune TVA n'est donnée : la question est posée à Bruno.
 """
 from datetime import date
@@ -14,7 +14,7 @@ from . import schemas
 from .copilote.extraction_notes import (QUESTION_LOCAL_PRO, QUESTION_LOGEMENT, Appelant, Extraction, extraire,
                                         recontroler)
 from .models import CHAMPS_CONTEXTE, Affaire, Note, Produit
-from .routes import _calculer
+from .domaines.devis.chiffrage import MoteurChiffrage
 
 ALERTE_SECOURS = "Copilote indisponible : extraction simplifiée, vérifiez chaque ligne."
 QUESTIONS_TVA = {"logement_plus_2ans": QUESTION_LOGEMENT, "local_pro": QUESTION_LOCAL_PRO}
@@ -74,7 +74,7 @@ def construire_brouillon(db: Session, affaire: Affaire, notes: list[Note], compl
             majorations_chantier=majorations_chantier(contexte),
             logement_plus_2ans=bool(contexte["logement_plus_2ans"]), local_pro=bool(contexte["local_pro"]),
         )
-        chiffrage = _calculer(pre_devis_in, db, jour)
+        chiffrage = MoteurChiffrage(db).chiffrer(pre_devis_in, jour)
         if tva_bloquee:
             chiffrage = chiffrage.model_copy(update={
                 "lignes": [l.model_copy(update={"taux_tva": Decimal(0), "code_regle_tva": "À CONFIRMER",

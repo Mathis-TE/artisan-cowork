@@ -8,6 +8,10 @@ from neo4j import Driver
 from sqlalchemy.orm import Session
 
 from .database import get_db
+from .domaines.alertes.service import ServiceAlertes
+from .domaines.alertes.sources import (AlertesAccords, AlertesAttestations, AlertesDevisEnAttente, AlertesFactures,
+                                       AlertesPlanning)
+from .domaines.devis.service import ServiceDevis
 from .domaines.referentiel.service import ServiceAccords, ServiceCatalogue
 from .graph.synchro import SynchroGraphe
 
@@ -29,3 +33,13 @@ def service_catalogue(db: Session = Depends(get_db), synchro: SynchroGraphe = De
 
 def service_accords(db: Session = Depends(get_db), synchro: SynchroGraphe = Depends(get_synchro)) -> ServiceAccords:
     return ServiceAccords(db, synchro)
+
+
+def service_devis(db: Session = Depends(get_db)) -> ServiceDevis:
+    return ServiceDevis(db)
+
+
+def service_alertes(db: Session = Depends(get_db)) -> ServiceAlertes:
+    """L'ordre des sources est celui de la page Alertes & brief, à sévérité égale."""
+    return ServiceAlertes([AlertesAccords(db), AlertesAttestations(db), AlertesFactures(db),
+                           AlertesDevisEnAttente(db), AlertesPlanning(db)])

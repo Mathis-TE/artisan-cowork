@@ -37,3 +37,36 @@ def test_le_depot_trouve_ou_leve_introuvable(db):
     assert depot.trouver("INCONNU") is None
     with pytest.raises(Introuvable, match="Produit introuvable : INCONNU"):
         depot.obtenir("INCONNU")
+
+
+def test_le_service_d_alertes_assemble_ses_sources_et_met_les_critiques_en_tete():
+    from datetime import date
+
+    from app.domaines.alertes.service import ServiceAlertes
+    from app.domaines.alertes.sources import SourceAlertes
+    from app.schemas import AlerteOut
+
+    class Fixe(SourceAlertes):
+        def __init__(self, *severites):
+            self.severites = severites
+
+        def alertes(self, jour):
+            return [AlerteOut(id=f"{s}-{i}", severite=s, module="Test", titre="t", detail="d", source="s")
+                    for i, s in enumerate(self.severites)]
+
+    alertes = ServiceAlertes([Fixe("info", "moderee"), Fixe("critique")]).lister(date(2026, 12, 15))
+    assert [a.severite for a in alertes] == ["critique", "moderee", "info"]
+
+
+def test_la_numerotation_suit_le_plus_grand_numero_de_l_annee(db):
+    from datetime import date
+
+    from app.domaines.devis.depots import DepotDevis
+    from app.domaines.devis.service import Numerotation
+    from app.models import Devis
+
+    numerotation = Numerotation(DepotDevis(db))
+    assert numerotation.prochain(2031) == "D2031-101"
+    db.add_all([Devis(numero=n, date_emission=date(2031, 1, 1), client="X") for n in ("D2031-105", "D2031-OLD")])
+    db.flush()
+    assert numerotation.prochain(2031) == "D2031-106"

@@ -1,5 +1,4 @@
 """Suivi commercial de Bruno : pipeline des affaires, fiches clients et notes de chantier."""
-import json
 from datetime import date
 
 import logging
@@ -13,12 +12,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import schemas
 from .copilote.extraction_notes import appelant_depuis_chat
-from .cycle_affaire import apres_phase_affaire
+from .domaines.affaires.cycle import CycleAffaire
+from .domaines.devis.service import ServiceDevis
 from .copilote.llm import LLMNonConfigure
 from .database import get_db
 from .devis_assiste import construire_brouillon
-from .models import CHAMPS_CONTEXTE, Affaire, Client, Devis, Note
-from .routes import VERROU_NUMEROTATION, _appliquer_chiffrage, _prochain_numero
+from .models import CHAMPS_CONTEXTE, Affaire, Client, Note
 from .services import ServiceIndisponible, dossier_uploads
 from .services.ocr import lire_image
 from .services.transcription import transcrire
@@ -82,7 +81,7 @@ def detail_affaire(id: int, db: Session = Depends(get_db)):
 def changer_phase(id: int, payload: schemas.PhaseIn, db: Session = Depends(get_db)):
     a = affaire_ou_404(id, db)
     a.phase = payload.phase
-    apres_phase_affaire(db, a)
+    CycleAffaire(db).apres_phase_affaire(a)
     db.commit()
     return affaire_out(a)
 
@@ -184,17 +183,8 @@ def valider_devis_affaire(id: int, payload: schemas.DevisAffaireIn, db: Session 
         raise HTTPException(409, "Contexte TVA incomplet : répondez aux questions avant de valider.")
     pre_devis = payload.pre_devis.model_copy(update={"logement_plus_2ans": a.logement_plus_2ans,
                                                      "local_pro": a.local_pro})
-    with VERROU_NUMEROTATION:
-        d = Devis(numero=_prochain_numero(db, date.today().year), date_emission=date.today(), statut="envoye",
-                  attestation_tva="non_applicable", valide_par_bruno=True,
-                  notes_ids=json.dumps([n.id for n in notes]))
-        with db.no_autoflush:  # le chiffrage interroge la base : pas d'écriture d'un devis encore incomplet
-            _appliquer_chiffrage(d, schemas.DevisCreate(client=a.client.nom, ville=a.ville,
-                                                        objet=payload.objet or a.titre, pre_devis=pre_devis), db)
-        d.affaire = a
-        db.add(d)
-        a.phase = "devis_envoye"
-        db.commit()
+    entree = schemas.DevisCreate(client=a.client.nom, ville=a.ville, objet=payload.objet or a.titre, pre_devis=pre_devis)
+    d = ServiceDevis(db).emettre_pour_affaire(a, notes, entree)
     return d
 
 

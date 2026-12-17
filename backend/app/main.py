@@ -9,9 +9,10 @@ from neo4j.exceptions import ServiceUnavailable
 from . import models  # noqa: F401  (enregistre les tables)
 from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine
 from .graph.connexion import creer_driver
+from .domaines.alertes.routes import router as router_alertes
+from .domaines.devis.routes import router as router_devis
 from .domaines.referentiel.routes import router as router_referentiel
 from .graph.synchro import SynchroGraphe
-from .routes import router
 from .routes_affaires import router as router_affaires
 from .routes_metier import router as router_metier
 from .routes_copilote import router as router_copilote
@@ -53,11 +54,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 installer_gestionnaires(app)
-app.include_router(router, prefix="/api")
 app.include_router(router_copilote, prefix="/api")
 app.include_router(router_affaires, prefix="/api")
 app.include_router(router_metier, prefix="/api")
 app.include_router(router_referentiel, prefix="/api")
+app.include_router(router_devis, prefix="/api")
+app.include_router(router_alertes, prefix="/api")
 
 
 @app.exception_handler(ServiceUnavailable)
