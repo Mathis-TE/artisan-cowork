@@ -152,6 +152,11 @@ docker compose down        # arrête les conteneurs (la base SQLite est conserv�
 docker compose down -v     # arrête et efface la base SQL et le graphe (rechargés depuis l'Excel au prochain lancement)
 ```
 
+## Déployer en ligne
+
+Neo4j sur AuraDB Free, backend et frontend sur Railway : les étapes, les variables à régler et les points
+d'attention sont dans [`docs/deploiement-railway.md`](docs/deploiement-railway.md).
+
 ## Tests, CI/CD et suivi des tâches
 
 Les tâches sont suivies dans le [tableau GitHub Projects](https://github.com/users/Mathis-TE/projects/2) : une issue par tâche, fermée quand elle est livrée. Chaque issue indique les tests automatisés qui la couvrent.

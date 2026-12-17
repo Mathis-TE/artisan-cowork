@@ -1,5 +1,8 @@
+# Modèle lu au démarrage par l'image nginx : les ${VARIABLES} viennent de l'environnement (valeurs par défaut
+# dans le Dockerfile, adaptées à docker compose ; Railway fournit PORT, et BACKEND_URL / RESOLVER se règlent
+# dans ses variables).
 server {
-    listen 80;
+    listen ${PORT};
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
@@ -7,7 +10,10 @@ server {
     # Appels API relayés vers le conteneur backend : le front et l'API
     # partagent la même origine, donc pas de problème CORS.
     location /api/ {
-        proxy_pass http://backend:8000;
+        # adresse résolue à chaque requête : le backend peut changer d'IP quand il est redéployé
+        resolver ${RESOLVER} valid=10s;
+        set $backend ${BACKEND_URL};
+        proxy_pass $backend;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         # le copilote enchaîne plusieurs appels au LLM : laisser le temps de répondre
