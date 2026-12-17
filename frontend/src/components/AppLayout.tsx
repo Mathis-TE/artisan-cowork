@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   LogOut,
   MessageSquare,
-  Palette,
   ReceiptText,
   Search,
 } from 'lucide-react'
@@ -61,11 +60,6 @@ export function AppLayout() {
             </NavLink>
             )
           })}
-          <span className="nav__label">Projet</span>
-          <NavLink to="/charte">
-            <Palette aria-hidden />
-            <span>Charte graphique</span>
-          </NavLink>
         </nav>
 
         <div className="sidebar__foot">

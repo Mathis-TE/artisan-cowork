@@ -34,9 +34,11 @@ test('chaque page du menu s’ouvre sans erreur', async ({ page }) => {
   expect(erreurs).toEqual([])
 })
 
-test('la charte graphique est consultable (issue #8)', async ({ page }) => {
+test('la charte graphique n’est plus dans l’interface (issue #52)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Charte graphique' })).toHaveCount(0)
   await page.goto('/charte')
-  await expect(page.getByRole('heading', { name: 'Les couleurs des Ateliers Michel' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Les couleurs des Ateliers Michel' })).toHaveCount(0)
 })
 
 test('une route inconnue renvoie l’application (repli nginx)', async ({ request }) => {
