@@ -52,7 +52,7 @@ export function TexteReponse({ texte }: { texte: string }) {
 }
 
 export function CheminGraphe({ reponse }: { reponse: ReponseCopilote }) {
-  if (!reponse.outils.length) return <p className="copilote__meta">Aucun appel au graphe pour cette réponse.</p>
+  if (!reponse.outils.length) return null
   return (
     <details className="copilote__chemin">
       <summary>
