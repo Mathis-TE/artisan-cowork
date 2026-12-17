@@ -8,9 +8,9 @@ from openpyxl import load_workbook
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Accord, Fournisseur, Produit, Regle
+from ..models import Accord, Fournisseur, Produit, Regle
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def chemin_referentiel() -> Path:

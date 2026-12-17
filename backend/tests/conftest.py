@@ -6,7 +6,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
-from app.seed import seed_referentiel
+from app.imports.referentiel import seed_referentiel
 
 
 @pytest.fixture()
@@ -17,6 +17,16 @@ def db():
     with Session() as s:
         seed_referentiel(s)
         yield s
+
+
+@pytest.fixture()
+def stockage(tmp_path):
+    """Les fichiers déposés pendant un test vont dans un dossier temporaire."""
+    from app.dependances import get_stockage
+    from app.socle.fichiers import StockageFichiers
+
+    app.dependency_overrides[get_stockage] = lambda: StockageFichiers(tmp_path)
+    return tmp_path
 
 
 @pytest.fixture()

@@ -20,7 +20,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from openpyxl import load_workbook
 
 from ..graph.connexion import creer_driver
-from ..seed import chemin_referentiel
+from ..imports.referentiel import chemin_referentiel
 from .agent import repondre
 from .llm import creer_chat, fournisseur, nom_modele, schema_graphe
 from .outils import Outils, outils_langchain

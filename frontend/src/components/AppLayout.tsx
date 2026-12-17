@@ -2,11 +2,15 @@ import { NavLink, Outlet } from 'react-router-dom'
 import {
   Bell,
   Calculator,
+  CalendarDays,
   FileSignature,
   Handshake,
+  KanbanSquare,
   LayoutDashboard,
+  LogOut,
   MessageSquare,
   Palette,
+  ReceiptText,
   Search,
 } from 'lucide-react'
 import { Logo } from './Logo'
@@ -14,20 +18,25 @@ import { ApiStatus } from './ApiStatus'
 import { AUJOURDHUI } from '../data/demo'
 import { chargerAlertes } from '../api/alertes'
 import { useApi } from '../api/useApi'
+import { useSession } from '../lib/session'
 import { formatDateLongue } from '../lib/format'
 
 const liens = [
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
-  { to: '/pre-devis', label: 'Pré-devis', icon: FileSignature },
+  { to: '/affaires', label: 'Affaires', icon: KanbanSquare },
+  { to: '/pre-devis', label: 'Devis', icon: FileSignature },
+  { to: '/factures', label: 'Factures fournisseurs', icon: ReceiptText },
+  { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
+  { to: '/planning', label: 'Planning des poses', icon: CalendarDays },
   { to: '/question', label: 'Question au référentiel', icon: MessageSquare },
   { to: '/partenariats', label: 'Référentiel & partenaires', icon: Handshake },
-  { to: '/comptabilite', label: 'Comptabilité', icon: Calculator },
   { to: '/alertes', label: 'Alertes & brief', icon: Bell, critiques: true },
 ]
 
 export function AppLayout() {
   const { data: alertes } = useApi(chargerAlertes)
   const critiques = alertes?.filter((a) => a.severite === 'critique').length ?? 0
+  const session = useSession()
 
   return (
     <div className="app">
@@ -77,6 +86,11 @@ export function AppLayout() {
           </label>
           <span className="topbar__date">{formatDateLongue(AUJOURDHUI)}</span>
           <ApiStatus />
+          {session.protection && (
+            <button className="btn btn--ghost btn--sm" onClick={() => session.deconnecter()} title="Se déconnecter">
+              <LogOut aria-hidden /> Se déconnecter
+            </button>
+          )}
         </header>
         <main className="content">
           <Outlet />

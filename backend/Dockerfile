@@ -6,5 +6,6 @@ COPY backend/app ./app
 COPY backend/tests ./tests
 COPY data ./repo-data
 ENV REFERENTIEL_PATH="/app/repo-data/2-Referentiels-Ateliers-Michel (1).xlsx"
+COPY backend/demarrer.sh ./demarrer.sh
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "demarrer.sh"]

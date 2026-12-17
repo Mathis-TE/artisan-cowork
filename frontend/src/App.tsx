@@ -1,7 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
+import { Garde } from './components/Garde'
 import { Dashboard } from './pages/Dashboard'
-import { PreDevis } from './pages/PreDevis'
 import { PreDevisListe } from './pages/PreDevisListe'
 import { PreDevisEditeur } from './pages/PreDevisEditeur'
 import { Partenariats } from './pages/Partenariats'
@@ -10,28 +10,39 @@ import { Alertes } from './pages/Alertes'
 import { Charte } from './pages/Charte'
 import { Copilote } from './pages/Copilote'
 import { DevisDocument } from './pages/DevisDocument'
+import { Affaires } from './pages/Affaires'
+import { ClientFiche } from './pages/ClientFiche'
+import { DevisRevue } from './pages/DevisRevue'
 import { DevisVocal } from './pages/DevisVocal'
+import { Factures } from './pages/Factures'
+import { Planning } from './pages/Planning'
 
 export default function App() {
   return (
     <BrowserRouter>
+      <Garde>
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="affaires" element={<Affaires />} />
+          <Route path="clients/:id" element={<ClientFiche />} />
+          <Route path="affaires/:id/devis" element={<DevisRevue />} />
           <Route path="pre-devis" element={<PreDevisListe />} />
-          <Route path="pre-devis/note-01" element={<PreDevis />} />
           <Route path="pre-devis/nouveau" element={<PreDevisEditeur />} />
           <Route path="pre-devis/vocal" element={<DevisVocal />} />
           <Route path="pre-devis/:numero" element={<PreDevisEditeur />} />
           <Route path="question" element={<Copilote />} />
           <Route path="partenariats" element={<Partenariats />} />
           <Route path="comptabilite" element={<Comptabilite />} />
+          <Route path="factures" element={<Factures />} />
+          <Route path="planning" element={<Planning />} />
           <Route path="alertes" element={<Alertes />} />
           <Route path="charte" element={<Charte />} />
         </Route>
         {/* Hors de la mise en page de l'appli : le document s'imprime seul. */}
         <Route path="devis/:numero" element={<DevisDocument />} />
       </Routes>
+      </Garde>
     </BrowserRouter>
   )
 }

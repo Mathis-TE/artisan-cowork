@@ -63,18 +63,22 @@ La transcription reste modifiable dans la page : corriger un mot puis régénér
 
 ## Organisation
 
+Un dossier par domaine métier, chacun en trois couches : routes (HTTP), service (règles), dépôts (base).
+Le détail, les choix et les recettes (ajouter une alerte, une route, un domaine) sont dans
+[`docs/architecture-backend.md`](../docs/architecture-backend.md).
+
 ```
 app/
-  main.py         point d'entrée, CORS (front sur :5173)
+  main.py         création de l'application, démarrage, liste des routes
+  dependances.py  assemblage des services (injection FastAPI)
   models.py       tables SQL
-  schemas.py      contrat d'API (Pydantic) — miroir de frontend/src/data/types.ts
-  routes.py       endpoints
-  seed.py         chargement du référentiel Excel
-  graph/          graphe Neo4j : ontologie.py (savoir explicité) · extraction.py (Excel -> nœuds) · charger.py (script de chargement) · deriver.py (éligibilités calculées) · raisonnement.py (décision TVA sourcée)
-  copilote/       outils.py (outils LangChain sur le graphe) · agent.py (agent LangGraph) · llm.py (ChatOllama ou ChatGroq, schéma Neo4jGraph) · evaluer.py (banc d'essai)
-  routes_copilote.py  routes /graphe et /copilote
-  vocal/          stt.py (transcription Whisper) · extraction.py (transcription -> pré-devis par LLM, garde-fou)
-  routes_vocal.py routes /vocal (devis vocal)
-  engine/         pricing.py (prix, pose, TVA, arrondis) · tva.py (règles RGE) · alerts.py (accords)
-tests/            moteur de calcul + API
+  schemas.py      contrat d'API (Pydantic)
+  socle/          erreurs métier, dépôt de base, stockage des fichiers déposés
+  domaines/       referentiel · devis · affaires · planning · comptabilite · factures · alertes · copilote
+  ia/             OCR (Mistral, vision Groq) et transcription (Whisper), derrière une interface commune
+  imports/        chargement initial depuis les fichiers de Bruno (Excel, CSV, notes)
+  graph/          graphe Neo4j : ontologie, extraction, chargement, raisonnement, SynchroGraphe
+  copilote/       agent LangGraph, outils sur le graphe, extraction des notes, banc d'essai
+  engine/         moteur de calcul déterministe : prix, pose, TVA, accords
+tests/            moteur de calcul, services et API ; faux fournisseurs d'IA dans tests/faux.py
 ```

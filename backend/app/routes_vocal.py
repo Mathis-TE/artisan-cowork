@@ -13,9 +13,9 @@ from . import schemas
 from .copilote.llm import LLMNonConfigure, nom_modele
 from .database import get_db
 from .models import Produit, Regle
-from .routes import enregistrer_brouillon
-from .routes_copilote import erreurs_llm
+from .domaines.devis.service import ServiceDevis
 from .vocal import stt
+from .vocal.erreurs import erreurs_llm
 from .vocal.extraction import ProduitCatalogue, controler, creer_chat_devis, extraire
 
 router = APIRouter(prefix="/vocal", tags=["Devis vocal"])
@@ -111,14 +111,14 @@ def _rediger(transcription: str, modele_stt: str | None, db: Session, chat: Base
     devis = None
     if v.lignes:
         objet = v.objet or ", ".join(f"{produits[l.ref_produit].designation} ×{l.quantite}" for l in v.lignes)
-        devis = enregistrer_brouillon(schemas.DevisCreate(
+        devis = ServiceDevis(db).creer_brouillon(schemas.DevisCreate(
             client=v.client, ville=v.ville, objet=objet[:200],
             pre_devis=schemas.PreDevisIn(
                 lignes=[schemas.LigneIn(ref_produit=l.ref_produit, quantite=l.quantite) for l in v.lignes],
                 majorations_chantier=v.majorations_chantier, logement_plus_2ans=v.logement_plus_2ans,
                 local_pro=v.local_pro,
             ),
-        ), db)
+        ))
     else:
         v.zones_ombre.append("Aucun produit du catalogue reconnu : pas de devis créé.")
     return DevisVocalOut(

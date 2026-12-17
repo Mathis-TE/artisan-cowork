@@ -8,11 +8,14 @@ test("le front joint l'API à travers nginx", async ({ page, request }) => {
 })
 
 const pages = [
+  { lien: 'Affaires', titre: 'Pipeline des affaires' },
   { lien: 'Tableau de bord', titre: 'Bonjour Bruno' },
-  { lien: 'Pré-devis', titre: 'Devis enregistrés' },
+  { lien: 'Devis', titre: 'Devis enregistrés' },
+  { lien: 'Factures fournisseurs', titre: 'Factures fournisseurs' },
   { lien: 'Question au référentiel', titre: 'Demandez au copilote' },
   { lien: 'Référentiel & partenaires', titre: 'Fournisseurs, accords et catalogue' },
   { lien: 'Comptabilité', titre: "Entrées et sorties d'argent" },
+  { lien: 'Planning des poses', titre: 'Planning des poses' },
   { lien: 'Alertes & brief', titre: 'Ce qui mérite votre attention' },
 ]
 
@@ -22,7 +25,7 @@ test('chaque page du menu s’ouvre sans erreur', async ({ page }) => {
   await page.goto('/')
   const menu = page.getByRole('navigation', { name: 'Navigation principale' })
   for (const { lien, titre } of pages) {
-    await menu.getByRole('link', { name: lien }).click()
+    await menu.getByRole('link', { name: new RegExp(`^${lien}`) }).click()
     await expect(page.getByRole('heading', { name: titre })).toBeVisible()
   }
   expect(erreurs).toEqual([])

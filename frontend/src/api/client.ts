@@ -5,6 +5,7 @@
 // convertie ici vers les types du front (src/data/types.ts).
 
 import { AUJOURDHUI } from '../data/demo'
+import { signalerSiNonConnecte } from './auth'
 import type { Accord, Attestation, Produit, Severite, StatutDevis, TauxTva } from '../data/types'
 
 export class ApiError extends Error {
@@ -15,17 +16,22 @@ export class ApiError extends Error {
   }
 }
 
-async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
-  // Un envoi de fichier (FormData) fixe lui-même son Content-Type (multipart avec boundary).
-  const json = !(init?.body instanceof FormData)
+export async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
+  const json = !(init?.body instanceof FormData) // un envoi de fichier fixe lui-même son Content-Type
   const r = await fetch(`/api${chemin}`, {
     ...init,
     headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
   })
   if (r.status === 204) return undefined as T
   if (!r.ok) {
+    signalerSiNonConnecte(r.status, chemin)
     const corps = await r.json().catch(() => null)
-    const detail = typeof corps?.detail === 'string' ? corps.detail : `Erreur ${r.status}`
+    const detail =
+      typeof corps?.detail === 'string'
+        ? corps.detail
+        : Array.isArray(corps?.detail) // refus de validation de FastAPI : liste de { loc, msg }
+          ? corps.detail.map((e: { msg?: string }) => String(e.msg ?? '').replace(/^Value error, /, '')).join(' · ')
+          : `Erreur ${r.status}`
     throw new ApiError(r.status, detail)
   }
   return r.json() as Promise<T>
@@ -55,6 +61,8 @@ interface ProduitApi {
 }
 
 interface AccordApi {
+  id: number
+  accord_actif: boolean
   fournisseur: string
   actif: boolean
   remise_pct: number
@@ -113,6 +121,8 @@ interface DevisApi {
   valide_par_bruno: boolean
   logement_plus_2ans: boolean
   local_pro: boolean
+  origine?: string
+  remarque?: string
 }
 
 interface LigneDevisApi {
@@ -187,6 +197,9 @@ export interface DevisEnregistre {
   valide: boolean
   logementPlus2ans: boolean
   localPro: boolean
+  /** true : devis de l'historique importé du tableur de suivi (montant connu, pas de lignes). */
+  historique: boolean
+  remarque: string
 }
 
 export interface LigneDevis {
@@ -322,6 +335,8 @@ const versProduit = (p: ProduitApi): Produit => ({
 })
 
 const versAccord = (a: AccordApi): Accord => ({
+  id: a.id,
+  accordActif: a.accord_actif,
   fournisseur: a.fournisseur,
   actif: a.actif,
   remisePct: a.remise_pct,
@@ -369,6 +384,8 @@ const versDevis = (d: DevisApi): DevisEnregistre => ({
   valide: d.valide_par_bruno,
   logementPlus2ans: d.logement_plus_2ans,
   localPro: d.local_pro,
+  historique: d.origine === 'suivi_excel',
+  remarque: d.remarque ?? '',
 })
 
 const versDevisVocal = (d: DevisVocalApi): DevisVocal => ({

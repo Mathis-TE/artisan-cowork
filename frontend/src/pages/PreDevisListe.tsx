@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, FileDown, FilePlus2, FileSignature, Mic, NotebookPen, Pencil, Trash2 } from 'lucide-react'
-import { Alert, Badge, Card, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
+import { Check, FileDown, FilePlus2, FileSignature, NotebookPen, Pencil, Trash2 } from 'lucide-react'
+import { Alert, Badge, Card, EtatChargement, Origine, PageHeader } from '../components/ui'
 import { api, type DevisEnregistre } from '../api/client'
 import { useApi } from '../api/useApi'
 import { formatDate, formatEur } from '../lib/format'
@@ -43,17 +43,14 @@ export function PreDevisListe() {
       <PageHeader
         eyebrow="Pré-devis"
         title="Devis enregistrés"
-        description="Créez un pré-devis chiffré par le moteur, modifiez-le tant qu'il n'est pas envoyé, puis validez-le avant tout envoi."
+        description="Les devis se génèrent depuis les notes d'une affaire. La saisie manuelle reste possible pour un cas particulier."
         actions={
           <>
-            <Link to="/pre-devis/note-01" className="btn btn--secondary">
-              <NotebookPen aria-hidden /> Démo : note Gaudin
+            <Link to="/pre-devis/nouveau" className="btn btn--secondary">
+              <FilePlus2 aria-hidden /> Saisie manuelle
             </Link>
-            <Link to="/pre-devis/vocal" className="btn btn--secondary">
-              <Mic aria-hidden /> Depuis un mémo vocal
-            </Link>
-            <Link to="/pre-devis/nouveau" className="btn btn--primary">
-              <FilePlus2 aria-hidden /> Nouveau pré-devis
+            <Link to="/affaires" className="btn btn--primary">
+              <NotebookPen aria-hidden /> Devis depuis une affaire
             </Link>
           </>
         }
@@ -72,7 +69,6 @@ export function PreDevisListe() {
         action={
           <div className="row">
             <Origine api />
-            <Source>GET /api/devis</Source>
           </div>
         }
       >
@@ -110,6 +106,11 @@ export function PreDevisListe() {
                         <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
                           {[d.ville, d.objet].filter(Boolean).join(' · ') || '—'}
                         </div>
+                        {(d.historique || d.remarque) && (
+                          <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
+                            {d.historique && <Badge plain>Ancien suivi</Badge>} {d.remarque}
+                          </div>
+                        )}
                       </td>
                       <td className="right num">{formatEur(d.totalTtc)}</td>
                       <td>

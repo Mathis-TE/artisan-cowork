@@ -287,7 +287,6 @@ export function PreDevisEditeur() {
               action={
                 <div className="row">
                   <Origine api />
-                  <Source>POST /api/pre-devis/calculer</Source>
                 </div>
               }
             >

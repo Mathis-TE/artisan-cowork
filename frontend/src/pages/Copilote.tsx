@@ -27,7 +27,7 @@ interface Echange {
 }
 
 /** Rendu sobre du texte du LLM : paragraphes, puces et **gras**, sans HTML injecté. */
-function TexteReponse({ texte }: { texte: string }) {
+export function TexteReponse({ texte }: { texte: string }) {
   const enLigne = (ligne: string): ReactNode[] =>
     ligne.split(/(\*\*[^*]+\*\*)/g).map((m, i) =>
       m.startsWith('**') && m.endsWith('**') ? <strong key={i}>{m.slice(2, -2)}</strong> : <Fragment key={i}>{m}</Fragment>,
@@ -51,8 +51,8 @@ function TexteReponse({ texte }: { texte: string }) {
   return <div className="copilote__texte">{blocs}</div>
 }
 
-function CheminGraphe({ reponse }: { reponse: ReponseCopilote }) {
-  if (!reponse.outils.length) return <p className="copilote__meta">Aucun appel au graphe pour cette réponse.</p>
+export function CheminGraphe({ reponse }: { reponse: ReponseCopilote }) {
+  if (!reponse.outils.length) return null
   return (
     <details className="copilote__chemin">
       <summary>
