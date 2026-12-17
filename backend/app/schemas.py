@@ -64,6 +64,10 @@ class LigneIn(BaseModel):
     # Saisis par Bruno à la revue : remplacent le prix (achat x coef) et le temps de pose unitaire du catalogue.
     pu_vente_ht: Decimal | None = Field(default=None, gt=0, le=1_000_000)
     temps_pose_h: Decimal | None = Field(default=None, ge=0, le=1000)
+    # Contexte propre à la ligne (sinon celui du pré-devis) et coefficient de marge saisi à la main.
+    logement_plus_2ans: bool | None = None
+    local_pro: bool | None = None
+    coef_marge_manuel: Decimal | None = Field(default=None, gt=Decimal("1"), le=Decimal("5"))
 
 
 class PreDevisIn(BaseModel):
@@ -71,6 +75,8 @@ class PreDevisIn(BaseModel):
     majorations_chantier: list[str] = []  # appliquées à toutes les lignes de pose
     logement_plus_2ans: bool = True
     local_pro: bool = False
+    budget_cible_ttc: Decimal | None = Field(default=None, gt=0)
+    hors_catalogue: list[str] = []
 
 
 class LigneOut(BaseModel):
@@ -89,6 +95,11 @@ class LigneOut(BaseModel):
     pu_catalogue_ht: Decimal | None = None  # prix du catalogue, pour comparer avec un prix saisi par Bruno
     temps_pose_unitaire_h: Decimal | None = None  # par unité, avant majorations
     temps_pose_catalogue_h: Decimal | None = None
+    prix_achat_net_ht: Decimal = Decimal("0")
+    coef_marge_applique: Decimal = Decimal("1")
+    pu_vente_bruno_ht: Decimal = Decimal("0")
+    taux_marge_reelle_pct: Decimal = Decimal("0")
+    reserves_tva: list[str] = []
 
 
 class TvaVentilee(BaseModel):
@@ -107,6 +118,8 @@ class PreDevisOut(BaseModel):
     total_ttc: Decimal
     mentions_obligatoires: list[str]
     alertes: list[str]
+    alertes_bloquantes: list[str] = []
+    suggestions_equivalents: list[str] = []
 
 
 class DevisCreate(BaseModel):

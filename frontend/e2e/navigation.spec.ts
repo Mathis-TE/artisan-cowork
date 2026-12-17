@@ -3,8 +3,11 @@ import { expect, test } from '@playwright/test'
 
 test("le front joint l'API à travers nginx", async ({ page, request }) => {
   expect((await request.get('/api/health')).ok()).toBeTruthy()
+  // la page elle-même appelle l'API à travers nginx (l'indicateur « API connectée » n'existe plus depuis la refonte)
+  const appelApi = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/api/') && r.ok())
   await page.goto('/')
-  await expect(page.getByText('API connectée')).toBeVisible()
+  await appelApi
+  await expect(page.getByRole('heading', { name: 'Bonjour Bruno' })).toBeVisible()
 })
 
 const pages = [

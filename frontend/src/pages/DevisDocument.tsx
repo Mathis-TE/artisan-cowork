@@ -12,6 +12,11 @@ import { formatDate, formatEur, formatNombre } from '../lib/format'
  * des Ateliers Michel (A4, 3 pages). « Imprimer » produit le PDF via le navigateur.
  */
 
+const envConfig = (cle: string, defaut: string): string => {
+  const valeur = (import.meta.env as Record<string, string | undefined>)[cle]
+  return valeur && valeur.trim() ? valeur.trim() : defaut
+}
+
 const ENTREPRISE = {
   nom: 'Les Ateliers Michel',
   accroche: 'Menuiserie depuis 1966',
@@ -21,12 +26,21 @@ const ENTREPRISE = {
   email: 'contact@lesateliersmichel.fr',
   site: 'www.lesateliersmichel.fr',
   contact: 'Bruno Lemétayer',
+  formeJuridique: envConfig('VITE_FORME_JURIDIQUE', 'SARL'),
+  capital: envConfig('VITE_CAPITAL', 'non renseigné'),
+  siret: envConfig('VITE_SIRET', 'en cours de mise à jour'),
+  rcs: envConfig('VITE_RCS', 'Angers'),
+  tvaIntra: envConfig('VITE_TVA_INTRA', 'non renseignée'),
+  assureur: envConfig('VITE_ASSUREUR', 'Assureur décennal (voir attestation)'),
+  policeDecennale: envConfig('VITE_POLICE_DECENNALE', 'disponible sur demande'),
+  numRge: envConfig('VITE_NUM_RGE', 'Qualibat RGE actif'),
+  mediateur: envConfig('VITE_MEDIATEUR', 'CM2C — 49 rue de Ponthieu, 75008 Paris (www.cm2c.net)'),
 }
 
 const MENTIONS_LEGALES =
-  `${ENTREPRISE.nom} · Siège : ${ENTREPRISE.siege} · ${ENTREPRISE.tel} · [Forme juridique] · capital [Capital] · ` +
-  'SIRET [à compléter] · RCS [à compléter] · TVA [à compléter] · Assurance décennale : [assureur], ' +
-  'police n° [n° de police], couverture France métropolitaine'
+  `${ENTREPRISE.nom} · Siège : ${ENTREPRISE.siege} · ${ENTREPRISE.tel} · ${ENTREPRISE.formeJuridique} · ` +
+  `capital ${ENTREPRISE.capital} · SIRET ${ENTREPRISE.siret} · RCS ${ENTREPRISE.rcs} · TVA ${ENTREPRISE.tvaIntra} · ` +
+  `Assurance décennale : ${ENTREPRISE.assureur}, police ${ENTREPRISE.policeDecennale}, couverture France métropolitaine`
 
 const VALIDITE_JOURS = 30
 const ACOMPTE_PCT = 30
@@ -127,8 +141,15 @@ function Page({ d, numero, titre, children }: { d: DevisDetail; numero: number; 
 function Document({ d }: { d: DevisDetail }) {
   const tauxHoraires = [...new Set(d.lignes.map((l) => l.tauxHoraire))]
   const tauxUnique = tauxHoraires.length === 1 ? tauxHoraires[0] : null
-  const tauxTvaPose = d.lignes[0]?.tva ?? 20
+  const tauxDistincts = [...new Set(d.lignes.map((l) => l.tva))].sort((a, b) => a - b)
+  const tauxAffiches = tauxDistincts.length > 0 ? tauxDistincts : [20]
+  const autresTaux = [5.5, 10, 20].filter((t) => !tauxAffiches.includes(t))
+
   const avec55 = d.tva.some((t) => t.taux === 5.5)
+  const avec10 = d.tva.some((t) => t.taux === 10)
+  const avecTvaReduite = d.tva.some((t) => t.taux < 20)
+  const libellesTauxReduits = [avec55 && '5,5 %', avec10 && '10 %'].filter(Boolean).join(' et ')
+
   const totalTva = d.tva.reduce((s, t) => s + t.montant, 0)
   const acompte = Math.round(d.totalTtc * ACOMPTE_PCT) / 100
   const majorations = d.lignes.filter((l) => l.majoration)
@@ -161,7 +182,7 @@ function Document({ d }: { d: DevisDetail }) {
               <span className="doc-tag">RGE</span>
               <span className="doc-tag">RÉSEAU SOLABAIE</span>
             </div>
-            <span>Entreprise certifiée RGE — n° [à compléter]</span>
+            <span>Entreprise certifiée RGE — {ENTREPRISE.numRge}</span>
             <span>
               Devis <strong className="doc-accent">gratuit</strong>
             </span>
@@ -183,11 +204,18 @@ function Document({ d }: { d: DevisDetail }) {
               {ENTREPRISE.contact} — {ENTREPRISE.tel}
             </dd>
             <dt>Lieu d'exécution</dt>
-            <dd>{d.ville || '[à confirmer]'}</dd>
-            {avec55 && (
+            <dd>{d.ville || 'Adresse à confirmer'}</dd>
+            {avecTvaReduite && (
               <>
                 <dt>Logement</dt>
-                <dd>Habitation achevée depuis plus de 2 ans</dd>
+                <dd>
+                  Habitation achevée depuis plus de 2 ans
+                  {avec55 && avec10
+                    ? ' (TVA 5,5 % RGE et 10 % rénovation)'
+                    : avec55
+                      ? ' (rénovation énergétique RGE)'
+                      : ' (rénovation standard)'}
+                </dd>
               </>
             )}
             <dt>Temps de pose estimé</dt>
@@ -221,9 +249,9 @@ function Document({ d }: { d: DevisDetail }) {
             <tr className="doc-table__section">
               <td colSpan={6}>1 · FOURNITURES</td>
             </tr>
-            {d.lignes.map((l) => (
+            {d.lignes.map((l, idx) => (
               <Ligne
-                key={`f-${l.ref}`}
+                key={`f-${l.ref}-${idx}`}
                 icone={<IconeProduit categorie={l.categorie} />}
                 titre={l.designation}
                 sous={caracteristiques(l)}
@@ -239,9 +267,9 @@ function Document({ d }: { d: DevisDetail }) {
                 2 · MAIN-D'ŒUVRE{tauxUnique !== null && ` — TAUX HORAIRE ${formatEur(tauxUnique)} HT`}
               </td>
             </tr>
-            {d.lignes.map((l) => (
+            {d.lignes.map((l, idx) => (
               <Ligne
-                key={`p-${l.ref}`}
+                key={`p-${l.ref}-${idx}`}
                 titre={`Pose — ${l.designation}${l.quantite > 1 ? ` (× ${l.quantite})` : ''}`}
                 sous="Pose selon DTU 36.5, calfeutrement et réglages"
                 unite="h"
@@ -251,9 +279,9 @@ function Document({ d }: { d: DevisDetail }) {
                 taux={l.tva}
               />
             ))}
-            {majorations.map((l) => (
+            {majorations.map((l, idx) => (
               <Ligne
-                key={`m-${l.ref}`}
+                key={`m-${l.ref}-${idx}`}
                 titre={l.majoration!.codes.map((c) => LIBELLE_MAJORATION[c] ?? c).join(' + ')}
                 sous={`+${formatNombre(l.majoration!.pct)} % du temps de pose — ${l.designation}`}
                 unite="h"
@@ -272,11 +300,14 @@ function Document({ d }: { d: DevisDetail }) {
         {tauxUnique !== null && (
           <p>
             <strong>Taux horaire de main-d'œuvre :</strong> {formatEur(tauxUnique)} HT, soit{' '}
-            <strong>{formatEur(tauxUnique * (1 + tauxTvaPose / 100))} TTC</strong> (TVA {tva(tauxTvaPose)})
-            {[5.5, 10, 20]
-              .filter((t) => t !== tauxTvaPose)
-              .map((t) => ` — ${formatEur(tauxUnique * (1 + t / 100))} TTC à ${tva(t)}`)
-              .join('')}
+            {tauxAffiches.map((t, idx) => (
+              <Fragment key={t}>
+                {idx > 0 && ' · '}
+                <strong>{formatEur(tauxUnique * (1 + t / 100))} TTC</strong> (TVA {tva(t)})
+              </Fragment>
+            ))}
+            {autresTaux.length > 0 &&
+              autresTaux.map((t) => ` — ${formatEur(tauxUnique * (1 + t / 100))} TTC à ${tva(t)}`).join('')}
             .
           </p>
         )}
@@ -366,6 +397,12 @@ function Document({ d }: { d: DevisDetail }) {
               2 ans (art. 278-0 bis A du CGI). Attestation à signer en page 3.
             </p>
           )}
+          {avec10 && (
+            <p>
+              <strong>TVA à 10 % :</strong> travaux d'amélioration, de transformation, d'aménagement et d'entretien dans un
+              logement achevé depuis plus de 2 ans (art. 279-0 bis du CGI). Attestation à signer en page 3.
+            </p>
+          )}
           {d.mentions.map((m) => (
             <p key={m}>
               <strong>Mention :</strong> {m}
@@ -373,11 +410,11 @@ function Document({ d }: { d: DevisDetail }) {
           ))}
           <p>
             <strong>Garanties :</strong> garantie de parfait achèvement (1 an), garantie biennale de bon fonctionnement (2 ans),
-            garantie décennale (10 ans) — [assureur], police n° [n° de police], couverture France métropolitaine.
+            garantie décennale (10 ans) — {ENTREPRISE.assureur}, police {ENTREPRISE.policeDecennale}, couverture France métropolitaine.
           </p>
           <p>
-            <strong>Médiation :</strong> en cas de litige, le client peut recourir gratuitement au médiateur de la consommation :
-            [Nom du médiateur] — [site internet].
+            <strong>Médiation :</strong> en cas de litige, le client peut recourir gratuitement au médiateur de la consommation :{' '}
+            {ENTREPRISE.mediateur}.
           </p>
         </section>
       </Page>
@@ -395,15 +432,22 @@ function Document({ d }: { d: DevisDetail }) {
           <p className="doc-muted">Modèle-type de l'annexe 2 de l'arrêté du 24 janvier 2017.</p>
         </div>
 
-        {avec55 && (
+        {avecTvaReduite && (
           <div className="doc-box">
-            <span className="doc-label">Attestation pour l'application du taux réduit de TVA (5,5 %)</span>
+            <span className="doc-label">
+              Attestation pour l'application du taux réduit de TVA ({libellesTauxReduits})
+            </span>
             <p>
               Je soussigné(e) <span className="doc-blank" />, certifie, en qualité de preneur de la prestation, que les travaux
-              réalisés portent sur des locaux à usage d'habitation achevés depuis plus de deux ans, qu'ils ont la nature de
-              travaux de rénovation énergétique, et que, sur une période de deux ans au plus, ils n'ont ni concouru à la
-              production d'un immeuble neuf, ni conduit à augmenter la surface de plancher des locaux existants de plus de 10 %
-              (art. 278-0 bis A du CGI). Document à conserver en double exemplaire pendant 5 ans.
+              réalisés portent sur des locaux à usage d'habitation achevés depuis plus de deux ans, qu'ils ont la nature de{' '}
+              {avec55 && avec10
+                ? "travaux de rénovation énergétique (TVA 5,5 %, art. 278-0 bis A du CGI) et de travaux d'amélioration, d'aménagement ou d'entretien (TVA 10 %, art. 279-0 bis du CGI)"
+                : avec55
+                  ? 'travaux de rénovation énergétique éligibles au taux de 5,5 % (art. 278-0 bis A du CGI)'
+                  : "travaux d'amélioration, de transformation, d'aménagement ou d'entretien éligibles au taux de 10 % (art. 279-0 bis du CGI)"}
+              , et que, sur une période de deux ans au plus, ils n'ont ni concouru à la production d'un immeuble neuf, ni conduit
+              à augmenter la surface de plancher des locaux existants de plus de 10 %. Document à conserver en double exemplaire
+              pendant 5 ans.
             </p>
           </div>
         )}

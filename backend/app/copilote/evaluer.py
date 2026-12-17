@@ -1,6 +1,6 @@
 """Banc d'essai du kit : 10 questions de Bruno, le tableur collé dans un prompt contre le copilote branché au graphe.
 
-    GROQ_API_KEY=… NEO4J_URI=bolt://localhost:7687 python -m app.copilote.evaluer --sortie ../docs/evaluation_copilote.md
+    LLM_FOURNISSEUR=huggingface HF_TOKEN=… NEO4J_URI=bolt://localhost:7687 python -m app.copilote.evaluer --sortie ../docs/evaluation_copilote.md
 
 Même modèle dans les deux modes. Chaque réponse est notée automatiquement :
 - juste  : chaque groupe de `attendu` a au moins une variante présente dans la réponse ;
@@ -60,8 +60,8 @@ def tableur_en_texte() -> str:
 
 
 def _avec_relances(appel, attente=20, essais=6):
-    """L'offre gratuite de Groq limite les jetons par minute : on attend et on relance."""
-    from groq import RateLimitError
+    """En cas de limite de débit (Hugging Face), on attend et on relance."""
+    from openai import RateLimitError
 
     for i in range(essais):
         try:

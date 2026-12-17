@@ -19,6 +19,7 @@ from .ontologie import VERSION
 # label -> propriété identifiante
 LABELS = {
     "Produit": "ref",
+    "Alias": "code",
     "Categorie": "nom",
     "Famille": "nom",
     "Fournisseur": "nom",
@@ -43,12 +44,20 @@ NOEUDS = [
     ("fournisseurs", """
         UNWIND $lignes AS l
         MERGE (f:Fournisseur {nom: l.props.nom}) SET f += l.props"""),
+    ("fournisseurs_externes", """
+        UNWIND $lignes AS l
+        MERGE (f:Fournisseur {nom: l.props.nom}) SET f += l.props"""),
     ("produits", """
         UNWIND $lignes AS l
         MERGE (p:Produit {ref: l.props.ref}) SET p += l.props
         WITH p, l MATCH (c:Categorie {nom: l.categorie}), (f:Fournisseur {nom: l.fournisseur})
         MERGE (p)-[:APPARTIENT_A]->(c)
         MERGE (p)-[:FOURNI_PAR]->(f)"""),
+    ("alias", """
+        UNWIND $lignes AS l
+        MERGE (a:Alias {code: l.props.code}) SET a += l.props
+        WITH a, l MATCH (p:Produit {ref: l.produit_ref})
+        MERGE (a)-[:CORRESPOND_A]->(p)"""),
     ("accords", """
         UNWIND $lignes AS l
         MERGE (a:Accord {id: l.props.id}) SET a += l.props
@@ -89,7 +98,7 @@ RELATIONS = [
 ]
 
 # clés de relation, retirées des propriétés du nœud
-CLES_DE_RELATION = {"categorie", "fournisseur", "famille"}
+CLES_DE_RELATION = {"categorie", "fournisseur", "famille", "produit_ref"}
 
 
 def _lignes_noeud(source: list[dict]) -> list[dict]:

@@ -14,6 +14,14 @@ from .depots import DepotDevis
 
 # Une fois parti chez le client, un devis ne se modifie plus et ne se supprime plus (traçabilité).
 STATUTS_ENVOYES = ("envoye", "en_attente", "relance", "signe")
+TRANSITIONS_STATUT: dict[str, set[str]] = {
+    "brouillon": {"envoye", "refuse"},
+    "envoye": {"en_attente", "relance", "brouillon", "signe", "refuse"},
+    "en_attente": {"envoye", "relance", "brouillon", "signe", "refuse"},
+    "relance": {"relance", "brouillon", "signe", "refuse"},
+    "signe": set(),
+    "refuse": set(),
+}
 
 
 class Numerotation:
@@ -108,9 +116,11 @@ class ServiceDevis:
         d = self.devis.obtenir(numero)
         if statut in STATUTS_ENVOYES and not d.valide_par_bruno:
             raise Conflit("Devis non validé par Bruno : envoi bloqué (garde-fou).")
-        if statut == "relance" and d.statut != "relance":
-            d.nb_relances += 1
+        if statut != d.statut and statut not in TRANSITIONS_STATUT.get(d.statut, set()):
+            raise Conflit(f"Transition interdite : {d.statut} -> {statut}.")
         d.statut = statut
+        if statut == "relance":
+            d.nb_relances += 1
         self.cycle.apres_statut_devis(d)
         self.db.commit()
         return d

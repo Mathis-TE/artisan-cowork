@@ -1,5 +1,5 @@
 import { Check, Plus, Trash2 } from 'lucide-react'
-import { Alert, Badge, Card, Kpi, PageHeader, Source, Tva } from '../components/ui'
+import { Alert, Badge, Card, Kpi, PageHeader, Tva } from '../components/ui'
 import { Logo } from '../components/Logo'
 
 const familles = [
@@ -46,14 +46,14 @@ export function Charte() {
       <PageHeader
         eyebrow="Charte graphique · v1"
         title="Les couleurs des Ateliers Michel"
-        description="Couleurs et polices reprises du site lesateliersmichel.fr : noir, orange et gris, titres en Raleway, texte en Open Sans. Chaque valeur vient de src/styles/tokens.css."
+        description="Couleurs et polices reprises du site lesateliersmichel.fr : noir, orange et gris, titres en Raleway, texte en Open Sans."
       />
 
       <Card title="Principes">
         <div className="grid grid--3 principles">
           <div>
-            <h3>1. Traçable</h3>
-            <p className="muted">Chaque chiffre affiche sa source dans une puce pointillée. Bruno ne doit jamais se demander « d'où sort ce prix ? ».</p>
+            <h3>1. Lisible</h3>
+            <p className="muted">Chaque montant et chaque taux de TVA est clairement présenté pour faciliter la relecture.</p>
           </div>
           <div>
             <h3>2. Bruno décide</h3>
@@ -130,7 +130,7 @@ export function Charte() {
           <div className="font-card">
             <span className="font-card__sample" style={{ fontFamily: 'var(--font-mono)' }}>Aa</span>
             <strong>IBM Plex Mono</strong>
-            <span className="muted">Codes de règles, références produits, n° de devis et de factures.</span>
+            <span className="muted">Références produits, n° de devis et de factures.</span>
           </div>
         </div>
         <div className="type-scale">
@@ -189,16 +189,6 @@ export function Charte() {
               <Tva taux={20} />
               <span className="muted" style={{ fontSize: 'var(--text-sm)' }}>Taux de TVA : code couleur constant</span>
             </div>
-            <div className="row">
-              <Source rule>RGE-FEN-01</Source>
-              <Source rule>MAJ-CHNT-ACCES-08</Source>
-              <Source>KL-BAIE-ALU-02</Source>
-              <Source>scan_DOC_20260156.jpg</Source>
-            </div>
-            <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-              Puce de source, l'élément signature : bordure pointillée, police mono. Orange pour une règle métier, neutre pour
-              un fichier ou une référence.
-            </p>
           </div>
         </Card>
       </div>

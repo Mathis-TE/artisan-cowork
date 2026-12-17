@@ -8,6 +8,7 @@ from openpyxl import load_workbook
 
 from ..imports.referentiel import chemin_referentiel, nom_fournisseur, nombre_fr
 from .ontologie import (
+    ALIAS_PRODUITS,
     CONDITIONS_NON_VERIFIABLES,
     CONTEXTES,
     CONTRAINTES,
@@ -15,6 +16,7 @@ from .ontologie import (
     EXIGENCES,
     FAMILLE_PAR_CATEGORIE,
     FAMILLES_PAR_REGLE,
+    FOURNISSEURS_EXTERNES,
     GRANDEUR_PAR_FAMILLE,
     IMPOSITIONS,
     PRIORITE_TVA,
@@ -41,6 +43,9 @@ class Referentiel:
     impositions: list[dict] = field(default_factory=list)  # (Contexte)-[:IMPOSE]->(Regle)
     declenchements: list[dict] = field(default_factory=list)  # (Contrainte)-[:DECLENCHE]->(Regle)
     replis: list[dict] = field(default_factory=list)  # (Regle RGE)-[:SINON]->(Regle)
+    # étape 3 : alias de références et fournisseurs externes de facturation
+    alias: list[dict] = field(default_factory=list)  # (Alias)-[:CORRESPOND_A]->(Produit)
+    fournisseurs_externes: list[dict] = field(default_factory=list)
 
 
 def _source(feuille: str, ligne: int) -> str:
@@ -177,3 +182,22 @@ def _expliciter(ref: Referentiel) -> None:
     inconnues = sorted(set(references) - codes)
     if inconnues:
         raise ValueError(f"ontologie.py cite des règles absentes de l'Excel : {', '.join(inconnues)}")
+
+    refs_produits = {p["ref"] for p in ref.produits}
+    refs_alias_inconnues = sorted(set(ALIAS_PRODUITS.values()) - refs_produits)
+    if refs_alias_inconnues:
+        raise ValueError(f"ontologie.ALIAS_PRODUITS cite des produits absents de l'Excel : {', '.join(refs_alias_inconnues)}")
+    ref.alias = [
+        {"code": code, "produit_ref": prod_ref, "source_referentiel": "ontologie.ALIAS_PRODUITS"}
+        for code, prod_ref in sorted(ALIAS_PRODUITS.items())
+    ]
+    ref.fournisseurs_externes = [
+        {
+            "nom": nom,
+            "interne": False,
+            "externe_facturation": True,
+            "alias_factures": aliases,
+            "source_referentiel": "ontologie.FOURNISSEURS_EXTERNES",
+        }
+        for nom, aliases in FOURNISSEURS_EXTERNES.items()
+    ]

@@ -2,10 +2,14 @@
 
 Tous les montants sont en Decimal, arrondis au centime (demi supérieur).
 """
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
 CENT = Decimal("0.01")
+MARGE_HISTORIQUE_BRUNO_PCT = Decimal("38")
+COEF_MARGE_HISTORIQUE_BRUNO = Decimal("1") / Decimal("0.62")
 
 
 def arrondi(x) -> Decimal:
@@ -33,6 +37,10 @@ class LigneCalculee:
     taux_tva: Decimal
     code_regle_tva: str
     majorations: list[str] = field(default_factory=list)
+    prix_achat_net_ht: Decimal = Decimal("0")
+    coef_marge_applique: Decimal = Decimal("1")
+    pu_vente_bruno_ht: Decimal = Decimal("0")
+    taux_marge_reelle_pct: Decimal = Decimal("0")
 
 
 def calculer_ligne(
@@ -41,9 +49,23 @@ def calculer_ligne(
     majorations_pct: dict[str, Decimal],
     taux_tva: Decimal,
     code_regle_tva: str,
+    remise_fournisseur_pct: Decimal = Decimal("0"),
+    coef_marge_manuel: Decimal | None = None,
 ) -> LigneCalculee:
-    """PU vente = achat x coef. Pose = temps x quantité x (1 + somme des majorations) x taux horaire."""
-    pu_vente = arrondi(p.prix_achat_ht * p.coef_marge)
+    """PU vente = achat brut x coef (remise fournisseur améliore la marge réelle).
+
+    Pose = temps x quantité x (1 + somme des majorations) x taux horaire.
+    """
+    remise = Decimal(str(remise_fournisseur_pct))
+    prix_achat_net_ht = arrondi(p.prix_achat_ht * (Decimal("1") - remise / Decimal("100")))
+    coef_applique = Decimal(str(coef_marge_manuel)) if coef_marge_manuel is not None else p.coef_marge
+    pu_vente = arrondi(p.prix_achat_ht * coef_applique)
+    pu_vente_bruno_ht = arrondi(p.prix_achat_ht * COEF_MARGE_HISTORIQUE_BRUNO)
+    taux_marge_reelle_pct = (
+        arrondi(((pu_vente - prix_achat_net_ht) / pu_vente) * Decimal("100"))
+        if pu_vente > 0
+        else Decimal("0")
+    )
     heures_base = p.temps_pose_h * quantite
     somme_maj = sum(majorations_pct.values(), Decimal(0))
     heures_totales = heures_base * (1 + somme_maj / 100)
@@ -58,6 +80,10 @@ def calculer_ligne(
         taux_tva=taux_tva,
         code_regle_tva=code_regle_tva,
         majorations=sorted(majorations_pct),
+        prix_achat_net_ht=prix_achat_net_ht,
+        coef_marge_applique=coef_applique,
+        pu_vente_bruno_ht=pu_vente_bruno_ht,
+        taux_marge_reelle_pct=taux_marge_reelle_pct,
     )
 
 
