@@ -58,6 +58,13 @@ Le graphe n'a pas besoin d'être chargé à la main : le backend le charge au pr
 | `LLM_FOURNISSEUR` | `groq` |
 | `GROQ_API_KEY` | votre clé Groq |
 | `MISTRAL_API_KEY` | facultatif (OCR Mistral, sinon repli sur Groq) |
+| `AUTH_UTILISATEUR` | `bruno` (l'identifiant de connexion) |
+| `AUTH_MOT_DE_PASSE` | un mot de passe solide, **obligatoire en ligne** |
+| `AUTH_SECRET` | une clé aléatoire longue, qui signe le cookie de session (voir ci-dessous) |
+
+Pour générer `AUTH_SECRET` : `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Sans
+`AUTH_MOT_DE_PASSE`, l'application s'ouvre sans connexion ; avec un mot de passe mais sans `AUTH_SECRET`, le backend
+refuse de démarrer. Changer `AUTH_SECRET` déconnecte tout le monde.
 
 ## 4. Service `frontend`
 
@@ -78,6 +85,8 @@ Railway fournit lui-même `PORT` au frontend : nginx écoute dessus.
 ## 5. Vérifier
 
 - `https://<domaine-du-frontend>/api/health` doit répondre `{"status":"ok"}`.
+- `https://<domaine-du-frontend>/api/produits` doit répondre 401 `{"detail":"Connexion requise."}` : l'API est
+  protégée. L'application affiche la page de connexion ; après connexion, « Se déconnecter » est en haut à droite.
 - Le premier démarrage du backend importe les données de Bruno et charge le graphe dans AuraDB. Le journal du
   service backend affiche alors le chargement du graphe, puis `Application startup complete`.
 - Ouvrez l'application, puis **Question au référentiel** : une réponse sourcée confirme que le graphe AuraDB et Groq
@@ -85,8 +94,8 @@ Railway fournit lui-même `PORT` au frontend : nginx écoute dessus.
 
 ## Points d'attention
 
-- **L'application n'a pas de connexion utilisateur.** Toute personne qui a l'adresse peut modifier les données et
-  consommer le quota Groq. Ne partagez l'adresse qu'avec l'équipe et le jury.
+- **Connexion** : un seul compte (Bruno). La session dure 12 h dans un cookie HttpOnly et Secure. Après 5 mots de
+  passe faux en 15 minutes, une adresse IP est bloquée jusqu'à la fin des 15 minutes.
 - **Erreur 502 sur `/api`** : le frontend ne joint pas le backend. Vérifiez que le service s'appelle bien `backend`,
   que `HOST` vaut `::` et que `PORT` vaut `8000`.
 - **En local, rien ne change** : `docker compose up -d --build` utilise les valeurs par défaut (backend sur

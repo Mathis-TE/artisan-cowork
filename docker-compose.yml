@@ -18,6 +18,11 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       # Notes photo : OCR Mistral (la transcription des vocaux utilise GROQ_API_KEY)
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      # Connexion de Bruno : sans AUTH_MOT_DE_PASSE, l'application reste ouverte (local). Voir .env.example.
+      AUTH_UTILISATEUR: ${AUTH_UTILISATEUR:-}
+      AUTH_MOT_DE_PASSE: ${AUTH_MOT_DE_PASSE:-}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-1}
     extra_hosts:
       - "host.docker.internal:host-gateway" # nécessaire sous Linux, sans effet sur Docker Desktop
     depends_on:
