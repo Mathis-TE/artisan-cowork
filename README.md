@@ -112,7 +112,12 @@ Le scénario complet, clic par clic, est dans [docs/demo/scenario-video.md](docs
    planning, accords fournisseurs), et chaque bouton ouvre la page concernée.
 6. **Référentiel & partenaires** : ajouter, modifier ou supprimer un produit. La base et le graphe du copilote sont
    mis à jour ensemble.
-7. **Planning des poses**.
+7. **Planning des poses** : passer une affaire en « Signé » (ou son devis) crée ses poses « à planifier ». Bruno les
+   planifie, puis saisit les heures réelles.
+8. **Devis** : l'historique du tableur de suivi y est repris une fois pour toutes (badge « Ancien suivi »).
+
+Les fichiers Excel de `data/` ne servent qu'au **premier démarrage**, comme import de départ. Ensuite, tout se fait
+dans la plateforme : catalogue, accords, devis, planning et notes.
 
 Pour repartir d'une base de démo propre (à faire aussi après les tests e2e, qui écrivent dans cette base) :
 

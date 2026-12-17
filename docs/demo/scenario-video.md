@@ -106,6 +106,10 @@ dépassement, l'application retente une fois, puis bascule sur l'extraction simp
   - **Montrer :** la TVA et la marge réelle par client ;
   - **À dire :** « Le bouton d'import accepte le prochain export CSV, sans doublons. »
 - **Menu Planning des poses :**
+  - **Avant :** dans **Affaires**, passer Pasquier en « Signé ». Son devis passe en signé, et sa pose arrive dans
+    « À planifier ».
+  - **Clic :** **Planifier**, puis saisir la semaine « S52 », le jour « lundi » et l'équipe, puis **Enregistrer**.
+    **À dire :** « Plus de tableur : le chantier signé arrive tout seul au planning, avec les heures du devis. »
   - **Montrer :** les heures prévues face aux heures réelles, l'écart par ouvrage et les retours SAV ;
   - **À dire :** « C'est ce qui permettra d'ajuster les temps de pose du référentiel. »
 

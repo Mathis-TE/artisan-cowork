@@ -150,6 +150,34 @@ Documents de référence de la branche :
   - au démarrage, l'API réaligne le graphe sur la base. Le backend attend la fin de `graph-init`
     (`depends_on: service_completed_successfully`).
 
+### Plateforme sans Excel (ajouté le 17/12)
+
+Principe : **les fichiers Excel ne servent qu'à l'import de départ, une seule fois.** Ensuite, Bruno ne travaille que
+dans la plateforme.
+- **Planning** :
+  - poses modifiables (`POST`, `PUT` et `DELETE /api/crm/planning/poses`), avec une semaine vide pour une pose à
+    planifier ;
+  - saisie des heures réelles et des incidents (« SAV ») ;
+  - `PlanningPose.affaire_id`.
+- **Cycle d'une affaire** (`backend/app/cycle_affaire.py`) :
+  - un devis signé ou perdu fait passer l'affaire en phase « signe » ou « perdu », et l'inverse ;
+  - une affaire signée crée une pose « à planifier » par ligne du devis, une seule fois, avec les heures du devis.
+- **Historique des devis** (`services/import_suivi.py`) :
+  - les 95 devis du tableur « SUIVI DEVIS 2026 » sont importés au premier démarrage, avec `Devis.origine =
+    "suivi_excel"`, sans lignes, et une `remarque` ;
+  - un statut vide devient « en_attente », avec la remarque « statut absent du suivi », et ressort dans l'alerte
+    « devis de l'ancien suivi sans statut » ;
+  - la numérotation continue après l'historique.
+- **Accords fournisseurs** : `PUT /api/accords/{id}` ; le graphe est resynchronisé (`graph/accords.py`), y compris au
+  démarrage.
+- **Alertes de devis regroupées** : « N devis sans réponse depuis plus de 15 jours » et « N devis de l'ancien suivi
+  sans statut ».
+- **Correctif** : deux validations simultanées prenaient le même numéro de devis (erreur 500). Un verrou
+  (`routes.VERROU_NUMEROTATION`) le règle, car l'API tourne dans un seul processus. Si plusieurs workers uvicorn
+  sont un jour ajoutés, il faudra une vraie séquence en base.
+- **Reste en lecture seule, volontairement** : les règles TVA et RGE (réglementaires). Les fournisseurs se créent
+  encore seulement par le référentiel initial.
+
 ## 6. Décisions prises en cours de route (à connaître)
 
 - La validation envoie le contexte confirmé par Bruno et l'enregistre dans l'affaire.
@@ -163,8 +191,9 @@ Documents de référence de la branche :
 
 ## 7. Reste à faire (par priorité)
 
-1. **Avant de filmer** : la base de démo a été remise à zéro le 17/12. Elle contient les 4 affaires en
-   phase Visite, aucun devis (le premier sera D2026-101), aucune facture, la comptabilité et 109 poses.
+1. **Avant de filmer** : la base de démo a été remise à zéro le 17/12, en fin de journée. Elle contient les 4 affaires en
+   phase Visite, les 95 devis historiques du tableur de suivi (le premier nouveau devis sera D2026-096), aucune
+   facture, la comptabilité et 109 poses.
    - Si des essais la salissent de nouveau : `docker compose down`, puis
      `docker volume rm copilote-ateliers-michel_backend-data`, puis `docker compose up -d`.
    - Vérifier que `LLM_FOURNISSEUR=groq`, puis suivre `docs/demo/scenario-video.md`.
@@ -177,8 +206,8 @@ Documents de référence de la branche :
      ce qui donne des écarts négatifs déroutants ;
    - la note vocale ne se fait qu'au micro, sans envoi de fichier audio ;
    - le compteur d'alertes du menu ne se met à jour qu'au rechargement de la page ;
-   - les fournisseurs, les accords et les règles ne sont pas encore modifiables dans l'interface : seuls les produits
-     le sont.
+   - la création d'un nouveau fournisseur n'existe pas encore dans l'interface : les produits et les accords se
+     modifient, mais seulement pour les fournisseurs du référentiel initial.
 5. **Les tests e2e écrivent dans la base de démo** (devis, affaires, produit de test supprimé à la fin). Remettre la
    base à zéro après les avoir lancés, et avant de filmer.
 6. En attente de décision :
