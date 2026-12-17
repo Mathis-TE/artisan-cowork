@@ -121,11 +121,15 @@ test('la suppression est refusée si le devis est signé', async ({ page, reques
   })
   expect(d.status()).toBe(201)
   const { numero } = await d.json()
-  await request.patch(`/api/devis/${numero}/statut`, { data: { statut: 'signe' } })
+  expect((await request.patch(`/api/devis/${numero}/statut`, { data: { statut: 'signe' } })).status()).toBe(200)
 
   await page.goto(`/clients/${affaire.client_id}`)
   await page.getByRole('button', { name: 'Supprimer l’affaire' }).click()
   await page.getByRole('button', { name: 'Confirmer la suppression' }).click()
   await expect(page.getByRole('alert')).toContainText(`Suppression refusée : le devis ${numero} est signé.`)
   expect((await request.get(`/api/affaires/${affaire.id}`)).status()).toBe(200)
+  // une nouvelle tentative annulée ne refait pas apparaître l'ancien refus
+  await page.getByRole('button', { name: 'Supprimer l’affaire' }).click()
+  await page.getByRole('button', { name: 'Annuler' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

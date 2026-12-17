@@ -124,6 +124,26 @@ def test_supprimer_affaire_avec_devis_refuse_autorisee(client):
     a, numero = _affaire_avec_devis(client)
     assert client.patch(f"/api/devis/{numero}/statut", json={"statut": "refuse"}).status_code == 200
     assert client.delete(f"/api/affaires/{a['id']}").status_code == 204
+    assert client.get(f"/api/devis/{numero}").status_code == 404
+
+
+def test_refus_ne_supprime_rien_meme_un_brouillon_numerote_avant(client, db):
+    """Tout est contrôlé avant de supprimer quoi que ce soit : le brouillon reste, comme la note et la pose."""
+    from app.models import PlanningPose
+    a, brouillon = _affaire_avec_devis(client)
+    _remettre_en_brouillon(client, brouillon)
+    envoye = client.post(f"/api/affaires/{a['id']}/devis", json={
+        "pre_devis": {"lignes": [{"ref_produit": "PVC-FEN-CONF-04", "quantite": 1}]},
+        "notes_ids": [], "objet": "Fenêtre", "contexte": {"logement_plus_2ans": True, "local_pro": False}}).json()["numero"]
+    assert brouillon < envoye
+    db.add(PlanningPose(affaire_id=a["id"], client_nom="Mme Efface"))
+    db.commit()
+
+    assert client.delete(f"/api/affaires/{a['id']}").status_code == 409
+    db.expire_all()
+    d = client.get(f"/api/affaires/{a['id']}").json()
+    assert sorted(x["numero"] for x in d["devis"]) == [brouillon, envoye] and len(d["notes"]) == 1
+    assert db.query(PlanningPose).filter_by(affaire_id=a["id"]).count() == 1
 
 
 def test_supprimer_affaire_inconnue(client):

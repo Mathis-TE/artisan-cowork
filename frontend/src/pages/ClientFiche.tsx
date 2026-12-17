@@ -56,16 +56,24 @@ function AffaireBloc({ affaire, onSupprimee }: { affaire: Affaire; onSupprimee: 
   const phase = PHASES.find((p) => p.code === affaire.phase)?.label
   const [confirmation, setConfirmation] = useState(false)
   const [refus, setRefus] = useState<string | null>(null)
+  const [enCours, setEnCours] = useState(false)
 
   async function supprimer() {
     setRefus(null)
+    setEnCours(true)
     try {
       await api.supprimer(affaire.id)
       onSupprimee()
     } catch (e) {
       setRefus((e as Error).message)
       setConfirmation(false)
+      setEnCours(false)
     }
+  }
+
+  function demander(oui: boolean) {
+    setRefus(null)
+    setConfirmation(oui)
   }
 
   return (
@@ -78,16 +86,16 @@ function AffaireBloc({ affaire, onSupprimee }: { affaire: Affaire; onSupprimee: 
       action={
         confirmation ? (
           <div className="row">
-            <button className="btn btn--danger btn--sm" onClick={supprimer}>
+            <button className="btn btn--danger btn--sm" onClick={supprimer} disabled={enCours}>
               <Trash2 aria-hidden /> Confirmer la suppression
             </button>
-            <button className="btn btn--ghost btn--sm" onClick={() => setConfirmation(false)}>
+            <button className="btn btn--ghost btn--sm" onClick={() => demander(false)} disabled={enCours}>
               Annuler
             </button>
           </div>
         ) : (
           <div className="row">
-            <button className="btn btn--ghost btn--sm" onClick={() => setConfirmation(true)}>
+            <button className="btn btn--ghost btn--sm" onClick={() => demander(true)}>
               <Trash2 aria-hidden /> Supprimer l’affaire
             </button>
             <Link to={`/affaires/${affaire.id}/devis`} className="btn btn--primary btn--sm">
