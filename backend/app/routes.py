@@ -17,14 +17,12 @@ from .models import Accord, Devis, DevisLigne, Produit, Regle
 router = APIRouter()
 
 TRANSITIONS_STATUT: dict[str, set[str]] = {
-    "non_renseigne": {"brouillon", "a_refaire", "envoye", "en_attente", "relance", "signe", "perdu"},
-    "brouillon": {"envoye", "a_refaire"},
-    "a_refaire": {"brouillon", "envoye"},
-    "envoye": {"en_attente", "relance", "a_refaire", "signe", "perdu"},
-    "en_attente": {"relance", "a_refaire", "signe", "perdu"},
-    "relance": {"relance", "a_refaire", "signe", "perdu"},
+    "brouillon": {"envoye", "refuse"},
+    "envoye": {"en_attente", "relance", "brouillon", "signe", "refuse"},
+    "en_attente": {"envoye", "relance", "brouillon", "signe", "refuse"},
+    "relance": {"relance", "brouillon", "signe", "refuse"},
     "signe": set(),
-    "perdu": set(),
+    "refuse": set(),
 }
 
 
