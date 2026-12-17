@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Boxes, Handshake, Pencil, Plus, Trash2 } from 'lucide-react'
-import { Alert, Badge, Card, EtatChargement, Kpi, Origine, PageHeader, Source } from '../components/ui'
+import { Alert, Badge, Card, EtatChargement, Kpi, Origine, PageHeader } from '../components/ui'
 import { ProduitFormulaire } from '../components/ProduitFormulaire'
 import { AccordFormulaire } from '../components/AccordFormulaire'
 import { catalogue, depuisProduit, formulaireVide, type FormulaireProduit } from '../api/referentiel'
@@ -106,7 +106,6 @@ export function Partenariats() {
         action={
           <div className="row">
             <Origine api />
-            <Source>GET /api/accords</Source>
           </div>
         }
       >

@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, FileSignature, Wand2 } from 'lucide-react'
-import { Badge, Card, EtatChargement, PageHeader, Source } from '../components/ui'
+import { Badge, Card, EtatChargement, PageHeader } from '../components/ui'
 import { NotesAffaire } from '../components/NotesAffaire'
 import { NoteMedia } from '../components/NoteMedia'
 import { affaires as api, CHAMPS_CONTEXTE, libelleContexte, PHASES, type Affaire } from '../api/affaires'
@@ -111,7 +111,6 @@ function AffaireBloc({ affaire }: { affaire: Affaire }) {
                 ))}
               </ul>
             </div>
-            <Source>GET /api/affaires/{a.id}</Source>
           </div>
         </div>
       )}

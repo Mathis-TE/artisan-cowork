@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, FileDown, FilePlus2, FileSignature, NotebookPen, Pencil, Trash2 } from 'lucide-react'
-import { Alert, Badge, Card, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
+import { Alert, Badge, Card, EtatChargement, Origine, PageHeader } from '../components/ui'
 import { api, type DevisEnregistre } from '../api/client'
 import { useApi } from '../api/useApi'
 import { formatDate, formatEur } from '../lib/format'
@@ -69,7 +69,6 @@ export function PreDevisListe() {
         action={
           <div className="row">
             <Origine api />
-            <Source>GET /api/devis</Source>
           </div>
         }
       >

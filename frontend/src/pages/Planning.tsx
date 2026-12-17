@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CalendarClock, CalendarDays, Gauge, Pencil, Plus } from 'lucide-react'
-import { Badge, Card, EtatChargement, Kpi, PageHeader, Source } from '../components/ui'
+import { Badge, Card, EtatChargement, Kpi, PageHeader } from '../components/ui'
 import { PoseFormulaire } from '../components/PoseFormulaire'
 import { metier, type Pose } from '../api/metier'
 import { depuisPose, poseVide, type FormulairePose } from '../api/planning'
@@ -83,7 +83,7 @@ export function Planning() {
               </div>
             </Card>
           )}
-          <Card title="Écart par ouvrage" icon={<Gauge aria-hidden />} flush action={<Source>GET /api/crm/planning</Source>}>
+          <Card title="Écart par ouvrage" icon={<Gauge aria-hidden />} flush>
             <div className="table-wrap">
               <table className="table">
                 <thead>

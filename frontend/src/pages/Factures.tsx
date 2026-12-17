@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ChangeEvent } from 'react'
 import { ChevronDown, ChevronRight, ReceiptText, ScanLine } from 'lucide-react'
-import { Alert, Badge, Card, EtatChargement, PageHeader, Source } from '../components/ui'
+import { Alert, Badge, Card, EtatChargement, PageHeader } from '../components/ui'
 import { metier, type FactureScannee } from '../api/metier'
 import { useApi } from '../api/useApi'
 import { formatDate, formatEur, formatNombre } from '../lib/format'
@@ -63,7 +63,7 @@ export function Factures() {
           </Alert>
         </div>
       )}
-      <Card title="Factures lues" icon={<ReceiptText aria-hidden />} flush action={<Source>GET /api/factures-fournisseurs</Source>}>
+      <Card title="Factures lues" icon={<ReceiptText aria-hidden />} flush>
         <EtatChargement chargement={liste.chargement && !liste.data} erreur={liste.erreur} recharger={liste.recharger} />
         {liste.data && factures.length === 0 && <div className="empty">Aucune facture : scannez la première.</div>}
         {factures.length > 0 && (

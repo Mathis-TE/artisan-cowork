@@ -156,7 +156,6 @@ export function Comptabilite() {
                   {x.label}
                 </span>
               ))}
-              <Source>GET /api/comptabilite/synthese</Source>
             </div>
             {vue === 'graphique' ? (
               <GraphiqueMensuel compta={compta} />

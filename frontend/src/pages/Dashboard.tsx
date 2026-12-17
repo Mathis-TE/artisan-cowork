@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, BellRing, FileText, KanbanSquare, NotebookPen, Plus } from 'lucide-react'
-import { Badge, Card, EtatChargement, Kpi, PageHeader, Source, Tva } from '../components/ui'
+import { Badge, Card, EtatChargement, Kpi, PageHeader, Tva } from '../components/ui'
 import { api } from '../api/client'
 import { affaires as apiAffaires, PHASES } from '../api/affaires'
 import { chargerAlertes } from '../api/alertes'
@@ -97,7 +97,7 @@ export function Dashboard() {
       </Card>
 
       <div className="grid grid--2-1">
-        <Card title="Derniers devis" icon={<FileText aria-hidden />} flush action={<Source>GET /api/devis</Source>}>
+        <Card title="Derniers devis" icon={<FileText aria-hidden />} flush>
           <EtatChargement chargement={devisApi.chargement && !devisApi.data} erreur={devisApi.erreur} recharger={devisApi.recharger} />
           {devisApi.data && devis.length === 0 && <div className="empty">Aucun devis : générez-en un depuis une affaire.</div>}
           {devis.length > 0 && (
