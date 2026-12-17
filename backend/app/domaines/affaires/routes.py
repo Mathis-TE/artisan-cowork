@@ -36,6 +36,13 @@ def modifier_contexte(id: int, entree: schemas.ContexteIn, service: ServiceAffai
     return service.modifier_contexte(id, entree)
 
 
+@router.delete("/affaires/{id}", status_code=204, tags=["Affaires"])
+def supprimer_affaire(id: int, service: ServiceAffaires = Depends(service_affaires)):
+    """Refusée (409) si un devis de l'affaire est envoyé ou signé."""
+    service.supprimer(id)
+    return Response(status_code=204)
+
+
 @router.get("/clients/{id}", response_model=schemas.ClientDetailOut, tags=["Affaires"])
 def detail_client(id: int, service: ServiceAffaires = Depends(service_affaires)):
     return service.detail_client(id)
