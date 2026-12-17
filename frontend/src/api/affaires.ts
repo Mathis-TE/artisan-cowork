@@ -217,3 +217,21 @@ export const medias = {
   lirePhoto: (affaireId: number, image: File) => envoyerFichier(`/affaires/${affaireId}/notes/photo`, image, image.name),
   transcrire: (affaireId: number, audio: Blob) => envoyerFichier(`/affaires/${affaireId}/notes/vocal`, audio, 'memo.webm'),
 }
+
+const sansAccent = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+
+/** Affaires dont le client, l'objet ou la ville contient la recherche (accents et casse ignorés). */
+export function filtrerAffaires(liste: Affaire[], recherche: string): Affaire[] {
+  const q = sansAccent(recherche.trim())
+  if (!q) return liste
+  return liste.filter((a) => sansAccent(`${a.client_nom} ${a.titre} ${a.ville ?? ''}`).includes(q))
+}
+
+/** Somme des budgets HT renseignés. */
+export function totalBudget(liste: Affaire[]): number {
+  return liste.reduce((s, a) => s + (a.budget_ht ?? 0), 0)
+}

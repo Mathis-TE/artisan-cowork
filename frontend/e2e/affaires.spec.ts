@@ -20,6 +20,42 @@ test('le pipeline montre Pasquier en Visite et le déplace en Devis à faire', a
   await request.patch(`/api/affaires/${pasquier.id}/phase`, { data: { phase: 'visite' } })
 })
 
+test('une carte se déplace par glisser-déposer vers une autre phase', async ({ page, request }) => {
+  const affaires = await (await request.get('/api/affaires')).json()
+  const sci = affaires.find((a: { client_nom: string }) => a.client_nom === 'SCI Tilleuls')
+  await request.patch(`/api/affaires/${sci.id}/phase`, { data: { phase: 'visite' } })
+
+  await page.goto('/affaires')
+  const carte = page.getByRole('region', { name: 'Visite' }).getByRole('article', { name: /SCI Tilleuls/ })
+  await carte.dragTo(page.getByRole('region', { name: 'Devis à faire' }))
+  await expect(
+    page.getByRole('region', { name: 'Devis à faire' }).getByRole('article', { name: /SCI Tilleuls/ }),
+  ).toBeVisible()
+  await expect
+    .poll(async () => {
+      const apres = await (await request.get('/api/affaires')).json()
+      return apres.find((a: { id: number }) => a.id === sci.id).phase
+    })
+    .toBe('devis_a_faire')
+  await request.patch(`/api/affaires/${sci.id}/phase`, { data: { phase: sci.phase } })
+})
+
+test('la vue liste montre les affaires dans un tableau filtrable et se retient', async ({ page }) => {
+  await page.goto('/affaires')
+  await page.getByRole('tab', { name: 'Liste' }).click()
+  const tableau = page.getByRole('table', { name: 'Affaires' })
+  await expect(tableau.getByRole('row', { name: /Pasquier/ })).toBeVisible()
+
+  await page.getByLabel('Rechercher une affaire').fill('rouxel')
+  await expect(tableau.getByRole('row', { name: /Rouxel/ })).toBeVisible()
+  await expect(tableau.getByRole('row', { name: /Pasquier/ })).toHaveCount(0)
+
+  await page.reload()
+  await expect(page.getByRole('tab', { name: 'Liste' })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('tab', { name: 'Kanban' }).click()
+  await expect(page.getByRole('region', { name: 'Visite' })).toBeVisible()
+})
+
 test('la fiche client permet d’ajouter une note saisie', async ({ page }) => {
   await page.goto('/affaires')
   await page.getByRole('article', { name: /Rouxel/ }).getByRole('link', { name: 'Rouxel' }).click()
