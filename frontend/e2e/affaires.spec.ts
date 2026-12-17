@@ -133,3 +133,40 @@ test('la suppression est refusée si le devis est signé', async ({ page, reques
   await page.getByRole('button', { name: 'Annuler' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
+
+test('on supprime une affaire depuis sa carte du kanban', async ({ page, request }) => {
+  const { nom, affaire } = await creerAffaire(request, 'E2E Kanban')
+  await page.goto('/affaires')
+  await page.getByRole('tab', { name: 'Kanban' }).click()
+  const carte = page.getByRole('article', { name: new RegExp(nom) })
+  await carte.getByRole('button', { name: 'Supprimer l’affaire' }).click()
+  await carte.getByRole('button', { name: 'Annuler' }).click()
+  await expect(carte).toBeVisible()
+
+  await carte.getByRole('button', { name: 'Supprimer l’affaire' }).click()
+  await carte.getByRole('button', { name: 'Confirmer la suppression' }).click()
+  await expect(carte).toHaveCount(0)
+  expect((await request.get(`/api/affaires/${affaire.id}`)).status()).toBe(404)
+})
+
+test('depuis le kanban, la suppression d’une affaire signée est refusée', async ({ page, request }) => {
+  const { nom, affaire } = await creerAffaire(request, 'E2E KanbanSigne')
+  const d = await request.post(`/api/affaires/${affaire.id}/devis`, {
+    data: {
+      pre_devis: { lignes: [{ ref_produit: 'PVC-FEN-CONF-04', quantite: 1 }] },
+      notes_ids: [],
+      objet: 'Fenêtre',
+      contexte: { logement_plus_2ans: true, local_pro: false },
+    },
+  })
+  const { numero } = await d.json()
+  expect((await request.patch(`/api/devis/${numero}/statut`, { data: { statut: 'signe' } })).status()).toBe(200)
+
+  await page.goto('/affaires')
+  await page.getByRole('tab', { name: 'Kanban' }).click()
+  const carte = page.getByRole('article', { name: new RegExp(nom) })
+  await carte.getByRole('button', { name: 'Supprimer l’affaire' }).click()
+  await carte.getByRole('button', { name: 'Confirmer la suppression' }).click()
+  await expect(page.getByRole('alert')).toContainText(`Suppression refusée : le devis ${numero} est signé.`)
+  await expect(carte).toBeVisible()
+})
