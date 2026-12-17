@@ -1,6 +1,6 @@
 import { useState, type DragEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Columns3, FilePlus2, KanbanSquare, List, NotebookPen, Search } from 'lucide-react'
+import { Columns3, FilePlus2, KanbanSquare, List, NotebookPen, Search, Trash2 } from 'lucide-react'
 import { Alert, Badge, Card, EtatChargement, PageHeader } from '../components/ui'
 import { affaires as api, filtrerAffaires, montantSigne, PHASES, totalSigne, type Affaire, type Phase, type TypeClient } from '../api/affaires'
 import { useApi } from '../api/useApi'
@@ -43,6 +43,17 @@ export function Affaires() {
         delete reste[a.id]
         return reste
       })
+    }
+  }
+
+  async function supprimer(a: Affaire) {
+    setErreur(null)
+    try {
+      await api.supprimer(a.id)
+      liste.recharger()
+    } catch (e) {
+      setErreur(`${a.client_nom} : ${(e as Error).message}`)
+      throw e
     }
   }
 
@@ -113,14 +124,22 @@ export function Affaires() {
         }
       >
         <EtatChargement chargement={liste.chargement && !liste.data} erreur={liste.erreur} recharger={liste.recharger} />
-        {liste.data && vue === 'kanban' && <Kanban affaires={visibles} onPhase={deplacer} />}
+        {liste.data && vue === 'kanban' && <Kanban affaires={visibles} onPhase={deplacer} onSupprimer={supprimer} />}
         {liste.data && vue === 'liste' && <ListeAffaires affaires={visibles} onPhase={deplacer} />}
       </Card>
     </>
   )
 }
 
-function Kanban({ affaires, onPhase }: { affaires: Affaire[]; onPhase: (a: Affaire, p: Phase) => void }) {
+function Kanban({
+  affaires,
+  onPhase,
+  onSupprimer,
+}: {
+  affaires: Affaire[]
+  onPhase: (a: Affaire, p: Phase) => void
+  onSupprimer: (a: Affaire) => Promise<void>
+}) {
   const [glissee, setGlissee] = useState<Affaire | null>(null)
   const [cible, setCible] = useState<Phase | null>(null)
 
@@ -174,6 +193,7 @@ function Kanban({ affaires, onPhase }: { affaires: Affaire[]; onPhase: (a: Affai
                   setCible(null)
                 }}
                 onPhase={(ph) => onPhase(a, ph)}
+                onSupprimer={() => onSupprimer(a)}
               />
             ))}
             {ici.length === 0 && <p className="kanban__vide">{glissee ? 'Déposer ici' : 'Aucune affaire'}</p>}
@@ -190,13 +210,29 @@ function CarteAffaire({
   onDebut,
   onFin,
   onPhase,
+  onSupprimer,
 }: {
   affaire: Affaire
   glissee: boolean
   onDebut: () => void
   onFin: () => void
   onPhase: (p: Phase) => void
+  onSupprimer: () => Promise<void>
 }) {
+  const [confirmation, setConfirmation] = useState(false)
+  const [enCours, setEnCours] = useState(false)
+
+  async function confirmer() {
+    setEnCours(true)
+    try {
+      await onSupprimer()
+    } catch {
+      // le refus est affiché en haut de la page ; la carte reste
+      setConfirmation(false)
+      setEnCours(false)
+    }
+  }
+
   return (
     <article
       className={glissee ? 'deal deal--glissee' : 'deal'}
@@ -229,7 +265,34 @@ function CarteAffaire({
           </Link>
         )}
         <SelectPhase phase={a.phase} onPhase={onPhase} className="deal__phase" />
+        <button
+          type="button"
+          className="deal__suppr"
+          aria-label="Supprimer l’affaire"
+          title="Supprimer l’affaire"
+          draggable={false}
+          onClick={() => setConfirmation(true)}
+        >
+          <Trash2 aria-hidden />
+        </button>
       </div>
+      {confirmation && (
+        <div className="deal__confirmer">
+          <span>Supprimer cette affaire ?</span>
+          <button
+            type="button"
+            className="btn btn--danger btn--sm"
+            aria-label="Confirmer la suppression"
+            onClick={confirmer}
+            disabled={enCours}
+          >
+            Confirmer
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirmation(false)} disabled={enCours}>
+            Annuler
+          </button>
+        </div>
+      )}
     </article>
   )
 }

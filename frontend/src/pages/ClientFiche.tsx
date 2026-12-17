@@ -1,6 +1,7 @@
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, FileSignature, Wand2 } from 'lucide-react'
-import { Badge, Card, EtatChargement, PageHeader } from '../components/ui'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, FileSignature, Trash2, Wand2 } from 'lucide-react'
+import { Alert, Badge, Card, EtatChargement, PageHeader } from '../components/ui'
 import { NotesAffaire } from '../components/NotesAffaire'
 import { NoteMedia } from '../components/NoteMedia'
 import { affaires as api, CHAMPS_CONTEXTE, libelleContexte, PHASES, type Affaire } from '../api/affaires'
@@ -14,6 +15,14 @@ export function ClientFiche() {
   const id = Number(useParams().id)
   const client = useApi(() => api.client(id), [id])
   const c = client.data
+  const naviguer = useNavigate()
+
+  // Sans affaire restante, la fiche serait vide : on revient au pipeline.
+  async function apresSuppression() {
+    const reste = await api.client(id).catch(() => null)
+    if (!reste || reste.affaires.length === 0) naviguer('/affaires')
+    else client.recharger()
+  }
 
   return (
     <>
@@ -32,7 +41,7 @@ export function ClientFiche() {
           />
           <div className="stack">
             {c.affaires.map((a) => (
-              <AffaireBloc key={a.id} affaire={a} />
+              <AffaireBloc key={a.id} affaire={a} onSupprimee={apresSuppression} />
             ))}
           </div>
         </>
@@ -41,10 +50,31 @@ export function ClientFiche() {
   )
 }
 
-function AffaireBloc({ affaire }: { affaire: Affaire }) {
+function AffaireBloc({ affaire, onSupprimee }: { affaire: Affaire; onSupprimee: () => void }) {
   const detail = useApi(() => api.detail(affaire.id), [affaire.id])
   const a = detail.data
   const phase = PHASES.find((p) => p.code === affaire.phase)?.label
+  const [confirmation, setConfirmation] = useState(false)
+  const [refus, setRefus] = useState<string | null>(null)
+  const [enCours, setEnCours] = useState(false)
+
+  async function supprimer() {
+    setRefus(null)
+    setEnCours(true)
+    try {
+      await api.supprimer(affaire.id)
+      onSupprimee()
+    } catch (e) {
+      setRefus((e as Error).message)
+      setConfirmation(false)
+      setEnCours(false)
+    }
+  }
+
+  function demander(oui: boolean) {
+    setRefus(null)
+    setConfirmation(oui)
+  }
 
   return (
     <Card
@@ -54,11 +84,38 @@ function AffaireBloc({ affaire }: { affaire: Affaire }) {
         </>
       }
       action={
-        <Link to={`/affaires/${affaire.id}/devis`} className="btn btn--primary btn--sm">
-          <Wand2 aria-hidden /> Générer un devis
-        </Link>
+        confirmation ? (
+          <div className="row">
+            <button className="btn btn--danger btn--sm" onClick={supprimer} disabled={enCours}>
+              <Trash2 aria-hidden /> Confirmer la suppression
+            </button>
+            <button className="btn btn--ghost btn--sm" onClick={() => demander(false)} disabled={enCours}>
+              Annuler
+            </button>
+          </div>
+        ) : (
+          <div className="row">
+            <button className="btn btn--ghost btn--sm" onClick={() => demander(true)}>
+              <Trash2 aria-hidden /> Supprimer l’affaire
+            </button>
+            <Link to={`/affaires/${affaire.id}/devis`} className="btn btn--primary btn--sm">
+              <Wand2 aria-hidden /> Générer un devis
+            </Link>
+          </div>
+        )
       }
     >
+      {(confirmation || refus) && (
+        <div style={{ marginBottom: 'var(--space-4)' }}>
+          {confirmation ? (
+            <Alert tone="warning" title="Supprimer cette affaire ?">
+              Ses notes, ses devis en brouillon ou refusés et ses poses seront supprimés. Le client est conservé.
+            </Alert>
+          ) : (
+            <Alert tone="danger" title="Suppression impossible">{refus}</Alert>
+          )}
+        </div>
+      )}
       <EtatChargement chargement={detail.chargement && !a} erreur={detail.erreur} recharger={detail.recharger} />
       {a && (
         <div className="grid grid--2-1">

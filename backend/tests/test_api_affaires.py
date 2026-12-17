@@ -1,4 +1,6 @@
 """API du suivi commercial : clients, affaires (pipeline) et notes."""
+import pytest
+
 
 
 def _affaire(client, nom="Durand", titre="Fenêtres salon", **extra):
@@ -66,3 +68,89 @@ def test_affaire_inconnue_404(client):
     assert r.status_code == 404 and r.json()["detail"] == "Affaire introuvable : 999"
     assert client.get("/api/clients/999").status_code == 404
     assert client.put("/api/notes/999", json={"texte": "x"}).status_code == 404
+
+
+# ---------- Suppression d'une affaire (#48) ----------
+def _affaire_avec_devis(client):
+    a = _affaire(client, nom="Mme Efface", titre="2 fenêtres PVC")
+    client.post(f"/api/affaires/{a['id']}/notes", json={"texte": "2 fenêtres", "origine": "saisie"})
+    d = client.post(f"/api/affaires/{a['id']}/devis", json={
+        "pre_devis": {"lignes": [{"ref_produit": "PVC-FEN-CONF-04", "quantite": 2}]},
+        "notes_ids": [], "objet": "Fenêtres", "contexte": {"logement_plus_2ans": True, "local_pro": False}})
+    assert d.status_code == 201, d.text
+    return a, d.json()["numero"]  # le devis assisté part au statut « envoyé »
+
+
+def _remettre_en_brouillon(client, numero):
+    assert client.patch(f"/api/devis/{numero}/statut", json={"statut": "brouillon"}).status_code == 200
+
+
+def test_supprimer_affaire_avec_notes_brouillon_et_pose(client, db):
+    from sqlalchemy import func, select
+
+    from app.models import Devis, DevisLigne, Note, PlanningPose
+    a, numero = _affaire_avec_devis(client)
+    _remettre_en_brouillon(client, numero)
+    db.add(PlanningPose(affaire_id=a["id"], client_nom="Mme Efface"))
+    db.commit()
+
+    assert client.delete(f"/api/affaires/{a['id']}").status_code == 204
+    assert client.get(f"/api/affaires/{a['id']}").status_code == 404
+    assert client.get(f"/api/devis/{numero}").status_code == 404
+    compte = lambda m, col, v: db.scalar(select(func.count()).select_from(m).where(col == v))  # noqa: E731
+    assert compte(Note, Note.affaire_id, a["id"]) == 0
+    assert compte(Devis, Devis.affaire_id, a["id"]) == 0
+    assert compte(PlanningPose, PlanningPose.affaire_id, a["id"]) == 0
+    assert db.scalar(select(func.count()).select_from(DevisLigne).where(
+        DevisLigne.devis_id.not_in(select(Devis.id)))) == 0
+    # le client reste
+    assert client.get(f"/api/clients/{a['client_id']}").json()["affaires"] == []
+
+
+@pytest.mark.parametrize("statut, mot", [("envoye", "envoyé"), ("en_attente", "en attente"),
+                                         ("relance", "relancé"), ("signe", "signé")])
+def test_supprimer_affaire_refusee_si_devis_envoye_ou_signe(client, statut, mot):
+    a, numero = _affaire_avec_devis(client)
+    if statut != "envoye":
+        assert client.patch(f"/api/devis/{numero}/statut", json={"statut": statut}).status_code == 200
+    r = client.delete(f"/api/affaires/{a['id']}")
+    assert r.status_code == 409
+    assert r.json()["detail"] == f"Suppression refusée : le devis {numero} est {mot}."
+    d = client.get(f"/api/affaires/{a['id']}").json()
+    assert len(d["notes"]) == 1 and [x["numero"] for x in d["devis"]] == [numero]
+
+
+def test_supprimer_affaire_avec_devis_refuse_autorisee(client):
+    a, numero = _affaire_avec_devis(client)
+    assert client.patch(f"/api/devis/{numero}/statut", json={"statut": "refuse"}).status_code == 200
+    assert client.delete(f"/api/affaires/{a['id']}").status_code == 204
+    assert client.get(f"/api/devis/{numero}").status_code == 404
+
+
+def test_refus_ne_supprime_rien_meme_un_brouillon_numerote_avant(client, db):
+    """Tout est contrôlé avant de supprimer quoi que ce soit : le brouillon reste, comme la note et la pose."""
+    from app.models import PlanningPose
+    a, brouillon = _affaire_avec_devis(client)
+    _remettre_en_brouillon(client, brouillon)
+    envoye = client.post(f"/api/affaires/{a['id']}/devis", json={
+        "pre_devis": {"lignes": [{"ref_produit": "PVC-FEN-CONF-04", "quantite": 1}]},
+        "notes_ids": [], "objet": "Fenêtre", "contexte": {"logement_plus_2ans": True, "local_pro": False}}).json()["numero"]
+    assert brouillon < envoye
+    db.add(PlanningPose(affaire_id=a["id"], client_nom="Mme Efface"))
+    db.commit()
+
+    assert client.delete(f"/api/affaires/{a['id']}").status_code == 409
+    db.expire_all()
+    d = client.get(f"/api/affaires/{a['id']}").json()
+    assert sorted(x["numero"] for x in d["devis"]) == [brouillon, envoye] and len(d["notes"]) == 1
+    assert db.query(PlanningPose).filter_by(affaire_id=a["id"]).count() == 1
+
+
+def test_supprimer_affaire_inconnue(client):
+    assert client.delete("/api/affaires/9999").status_code == 404
+
+
+def test_statuts_bloquants_alignes_sur_le_module_devis():
+    from app.domaines.affaires.service import STATUTS_BLOQUANTS
+    from app.domaines.devis.service import STATUTS_ENVOYES
+    assert set(STATUTS_BLOQUANTS) == set(STATUTS_ENVOYES)

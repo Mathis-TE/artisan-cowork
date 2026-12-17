@@ -2,15 +2,21 @@
 from pathlib import Path
 
 from fastapi import UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ... import schemas
 from ...ia.ocr import LecteurImage
 from ...ia.transcription import Transcripteur
-from ...models import CHAMPS_CONTEXTE, Affaire, Client, Note
+from ...models import CHAMPS_CONTEXTE, Affaire, Client, Note, PlanningPose
+from ...socle.erreurs import Conflit
 from ...socle.fichiers import AUDIOS, IMAGES, StockageFichiers
 from .cycle import CycleAffaire, dernier_devis
 from .depots import DepotAffaires, DepotClients, DepotNotes
+
+# Un devis parti chez le client (envoyé, en attente, relancé, signé) est une pièce commerciale :
+# l'affaire qui le porte ne se supprime pas (même règle que la suppression d'un devis).
+STATUTS_BLOQUANTS = {"envoye": "envoyé", "en_attente": "en attente", "relance": "relancé", "signe": "signé"}
 
 
 def affaire_out(a: Affaire) -> schemas.AffaireOut:
@@ -68,6 +74,20 @@ class ServiceAffaires:
         appliquer_contexte(a, entree)
         self.db.commit()
         return affaire_out(a)
+
+    def supprimer(self, id: int) -> None:
+        """Supprime l'affaire, ses notes, ses devis brouillon ou refusés et ses poses ; le client reste."""
+        a = self.affaires.obtenir(id)
+        for d in sorted(a.devis, key=lambda d: d.numero):
+            if d.statut in STATUTS_BLOQUANTS:
+                raise Conflit(f"Suppression refusée : le devis {d.numero} est {STATUTS_BLOQUANTS[d.statut]}.")
+        for d in list(a.devis):
+            self.db.delete(d)
+        for p in self.db.scalars(select(PlanningPose).where(PlanningPose.affaire_id == a.id)):
+            self.db.delete(p)
+        a.client.affaires.remove(a)
+        self.affaires.supprimer(a)
+        self.db.commit()
 
     def detail_client(self, id: int) -> schemas.ClientDetailOut:
         c = self.clients.obtenir(id)
