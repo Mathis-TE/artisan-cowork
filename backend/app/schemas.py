@@ -2,7 +2,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .graph.ontologie import FAMILLE_PAR_CATEGORIE
 
 StatutDevis = Literal["brouillon", "a_refaire", "envoye", "en_attente", "relance", "signe", "perdu"]
 Attestation = Literal["a_fournir", "fournie", "non_fournie", "non_applicable"]
@@ -298,3 +300,98 @@ class DevisAffaireIn(BaseModel):
 class TexteProposeOut(BaseModel):
     texte: str
     fichier: str  # nom de l'original conservé dans les envois
+
+
+# ---------- Référentiel modifiable par Bruno ----------
+class ProduitMaj(BaseModel):
+    fournisseur: str
+    categorie: str
+    designation: str = Field(min_length=1)
+    dimensions: str = ""
+    prix_achat_ht: Decimal = Field(gt=0)
+    coef_marge: Decimal = Field(gt=0)
+    temps_pose_h: Decimal = Field(ge=0)
+    taux_horaire_pose: Decimal = Field(ge=0)
+    uw: Decimal | None = Field(default=None, gt=0)
+    source: str = ""
+
+    @field_validator("categorie")
+    @classmethod
+    def categorie_connue(cls, v: str) -> str:
+        if v not in FAMILLE_PAR_CATEGORIE:
+            raise ValueError(f"Catégorie inconnue : {v}. Choix : {', '.join(FAMILLE_PAR_CATEGORIE)}")
+        return v
+
+
+class ProduitIn(ProduitMaj):
+    ref: str
+
+    @field_validator("ref")
+    @classmethod
+    def ref_propre(cls, v: str) -> str:
+        v = v.strip().upper()
+        if not v:
+            raise ValueError("Référence obligatoire.")
+        return v
+
+
+class ChoixReferentielOut(BaseModel):
+    categories: list[str]
+    fournisseurs: list[str]
+
+
+class AccordIn(BaseModel):
+    accord_actif: bool
+    remise_pct: float = Field(ge=0, le=100)
+    date_fin: date | None = None
+    note: str | None = ""
+
+
+class AccordModifieOut(BaseModel):
+    id: int
+    fournisseur: str
+    accord_actif: bool
+    remise_pct: float
+    date_fin: date | None
+    note: str | None
+
+
+# ---------- Planning des poses ----------
+class PoseIn(BaseModel):
+    semaine: str = ""  # vide : pose à planifier
+    jour: str = ""
+    equipe: str = ""
+    client_nom: str = ""
+    adresse: str = ""
+    ouvrage: str = Field(min_length=1)
+    heures_prevues: float = Field(ge=0)
+    heures_reelles: float | None = Field(default=None, ge=0)  # vide : pose pas encore faite
+    note_incident: str = ""
+    affaire_id: int | None = None
+
+
+# ---------- Copilote ----------
+class MessageIn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(max_length=4000)
+
+
+class QuestionIn(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    historique: list[MessageIn] = Field(default=[], max_length=20)
+
+
+class AppelOutilOut(BaseModel):
+    nom: str
+    arguments: dict
+    resultat: dict | None
+    erreur: str | None
+
+
+class ReponseOut(BaseModel):
+    reponse: str
+    sources: list[str]
+    outils: list[AppelOutilOut]
+    modele: str
+    jetons: int
+    alertes: list[str]

@@ -3,17 +3,16 @@ from datetime import date
 
 import pytest
 
-from app import routes_produits
+from app.dependances import get_synchro
 from app.main import app
-from app.routes_copilote import get_graphe
+from tests.test_api_produits import SynchroEspion
 
 
 @pytest.fixture()
-def synchro(client, monkeypatch):
-    app.dependency_overrides[get_graphe] = lambda: None
-    appels = []
-    monkeypatch.setattr(routes_produits, "synchroniser_accords", lambda driver, db: appels.append(db))
-    return appels
+def synchro(client):
+    espion = SynchroEspion()
+    app.dependency_overrides[get_synchro] = lambda: espion
+    return espion.appels
 
 
 def _accord(client, fournisseur):

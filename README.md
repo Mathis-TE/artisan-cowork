@@ -53,8 +53,8 @@ MISTRAL_API_KEY=             # facultatif (voir plus bas)
 | `MISTRAL_API_KEY` | OCR Mistral pour les photos et les factures. **Facultatif** : sans elle, ou si le compte n'a pas d'abonnement, l'application bascule toute seule sur Groq | https://console.mistral.ai/api-keys : **Create new key**. L'OCR exige d'activer la facturation du compte, sinon Mistral répond 402 | Payant à l'usage |
 
 Le code lit ces variables ainsi : `docker-compose.yml` les transmet au conteneur `backend`, puis
-`backend/app/copilote/llm.py` (copilote), `backend/app/services/transcription.py` (vocal) et
-`backend/app/services/ocr.py` (photos, factures) les lisent avec `os.getenv`. **Il n'y a rien à modifier dans le
+`backend/app/copilote/llm.py` (copilote), `backend/app/ia/transcription.py` (vocal) et
+`backend/app/ia/ocr.py` (photos, factures) les lisent avec `os.getenv`. **Il n'y a rien à modifier dans le
 code**, seulement le `.env`.
 
 Variante sans clé ni Internet : installez [Ollama](https://ollama.com), lancez `ollama pull qwen3:8b` (environ 5 Go)

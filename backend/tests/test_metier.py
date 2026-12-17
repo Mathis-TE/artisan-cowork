@@ -4,13 +4,13 @@ from decimal import Decimal
 
 import pytest
 
-from app import routes_affaires, routes_metier
 from app.main import app
 from app.models import PlanningPose
-from app.routes_affaires import chat_optionnel
-from app.seed import chemin_referentiel
-from app.services.factures import FactureExtraite, LigneFacture
-from app.services.ingestion import parser_csv_compta, seed_metier
+from app.dependances import chat_optionnel, get_lecteur_image
+from app.imports.referentiel import chemin_referentiel
+from app.domaines.factures.extraction import FactureExtraite, LigneFacture
+from app.imports.metier import parser_csv_compta, seed_metier
+from tests.faux import LecteurFixe
 
 DOSSIER_DATA = chemin_referentiel().parent
 
@@ -100,9 +100,8 @@ class FauxChat:
 
 
 @pytest.fixture()
-def scanner(client, monkeypatch, tmp_path):
-    monkeypatch.setattr(routes_metier, "lire_image", lambda c, m: "KPRO ... FENPVC2V Fenêtre PVC 2 vantaux 6 394,97")
-    monkeypatch.setattr(routes_affaires, "dossier_uploads", lambda: tmp_path)
+def scanner(client, stockage):
+    app.dependency_overrides[get_lecteur_image] = lambda: LecteurFixe("KPRO ... FENPVC2V Fenêtre PVC 2 vantaux 6 394,97")
 
     def scanner(facture):
         app.dependency_overrides[chat_optionnel] = lambda: FauxChat(facture)
@@ -138,9 +137,8 @@ def test_scan_meme_numero_met_a_jour(scanner, client):
     assert f["total_ht"] == 2400.0 and f["lignes"][0]["pu_ht_facture"] == 400.0
 
 
-def test_scan_sans_copilote_503(client, monkeypatch, tmp_path):
-    monkeypatch.setattr(routes_metier, "lire_image", lambda c, m: "texte")
-    monkeypatch.setattr(routes_affaires, "dossier_uploads", lambda: tmp_path)
+def test_scan_sans_copilote_503(client, stockage):
+    app.dependency_overrides[get_lecteur_image] = lambda: LecteurFixe("texte")
     app.dependency_overrides[chat_optionnel] = lambda: None
     try:
         r = client.post("/api/factures-fournisseurs/scanner", files={"fichier": ("s.jpg", b"\xff", "image/jpeg")})

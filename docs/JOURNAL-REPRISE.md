@@ -27,7 +27,7 @@ Projet étudiant HETIC (MD5). C'est un copilote pour **Bruno**, menuisier RGE de
   distante, `docker volume rm`.
 - Ne pas arrêter les conteneurs des autres projets Docker de la machine.
 - Principe central du code : **le LLM extrait, il ne calcule jamais**.
-  - Les montants et la TVA sortent de `routes._calculer`, un moteur déterministe.
+  - Les montants et la TVA sortent de `MoteurChiffrage` (`domaines/devis/chiffrage.py`), un moteur déterministe.
   - Un contexte TVA inconnu bloque la TVA, et une question est posée à Bruno.
   - Ne pas modifier `agent.py`, `tva.py`, `pricing.py` ni `ontologie.py` sans raison forte.
 
@@ -85,6 +85,10 @@ Documents de référence de la branche :
 
 ### Backend (`backend/app/`)
 
+> **Branche `refactor/backend-oo` (18/12)** : le backend est réorganisé en domaines orientés objet (routes, service,
+> dépôts), sans changement de comportement. Les chemins ci-dessous sont ceux de cette organisation. Lire
+> `docs/architecture-backend.md` avant de modifier le backend.
+
 - `models.py` :
   - `Client`, `Affaire`, `Note` ;
   - `Affaire` porte une phase : contact, visite, devis_a_faire, devis_envoye, signe ou perdu ;
@@ -92,9 +96,9 @@ Documents de référence de la branche :
     acces_difficile, zone_abf, depose_integrale, annee_construction ;
   - `Devis.affaire_id` et `Devis.notes_ids` ;
   - `FactureFournisseur`, `FactureLigne`, `MouvementComptable`, `PlanningPose`.
-- `seed_affaires.py` : crée 4 affaires (Gaudin, Pasquier, SCI Tilleuls, Rouxel) à partir de
+- `imports/affaires.py` : crée 4 affaires (Gaudin, Pasquier, SCI Tilleuls, Rouxel) à partir de
   `data/05-Notes-de-chantier`, sans doublon d'un démarrage à l'autre.
-- `routes_affaires.py` :
+- `domaines/affaires/` (`ServiceAffaires`, `ServiceNotes`, `AssistantDevis`) :
   - CRUD des affaires, des phases, du contexte et des notes ;
   - `POST /affaires/{id}/brouillon-devis`, avec `notes_ids` (absent = toutes les notes, `[]` = aucune),
     `complement`, `reponses` et `extraction`. Renvoyer `extraction` permet de recalculer sans rappeler le LLM ;
@@ -105,16 +109,16 @@ Documents de référence de la branche :
   - extraction structurée, chaque élément justifié par une citation de la note ;
   - nouvelle tentative après un 429 Groq ;
   - repli sur les alias de Daryl (`copilote/alias.py`).
-- `devis_assiste.py` :
-  - `construire_brouillon` : le contexte de la fiche l'emporte sur celui de la note ;
+- `domaines/affaires/assistant.py` :
+  - `AssistantDevis.construire` : le contexte de la fiche l'emporte sur celui de la note ;
   - majorations ACCES-08, CENTRE-09 et DEPOSE-07 ;
   - TVA bloquée si le contexte est inconnu ;
   - sources citées.
-- `services/` :
-  - `ocr.py` (Mistral, puis Groq) et `transcription.py` (Whisper Groq) ;
-  - `factures.py` (lecture LLM d'une facture, contrôle du calcul, écart par rapport à l'accord, statut de paiement) ;
-  - `ingestion.py` (CSV de la comptabilité, planning Excel).
-- `routes_metier.py` :
+- `ia/` : `ocr.py` (`LecteurAvecRepli` : Mistral, puis vision Groq) et `transcription.py` (`WhisperGroq`).
+- `domaines/factures/extraction.py` : lecture LLM d'une facture, contrôle du calcul, écart par rapport à l'accord,
+  statut de paiement.
+- `imports/metier.py` : CSV de la comptabilité, planning Excel, ancien suivi des devis.
+- `domaines/planning/`, `domaines/comptabilite/`, `domaines/factures/` :
   - `GET /crm/planning`, `GET /comptabilite/synthese`, `POST /comptabilite/import-csv` ;
   - `GET /factures-fournisseurs`, `POST /factures-fournisseurs/scanner`.
 
@@ -134,15 +138,16 @@ Documents de référence de la branche :
 - **Factures → compta** : une facture scannée au calcul juste devient une écriture d'achat (journal AC,
   `source_import="scan"`), mise à jour à chaque nouveau scan. Si le cabinet l'a déjà saisie, rien n'est ajouté. Un
   import CSV ultérieur remplace l'écriture du scan, car le cabinet fait foi. Champ `comptabilisee` dans l'API :
-  `export`, `scan` ou `null`. Code : `routes_metier.comptabiliser`, `services/ingestion.importer_csv_compta`.
-- **Alertes** : toutes calculées depuis la base dans `backend/app/alertes_metier.py`, et plus aucune donnée de démo.
+  `export`, `scan` ou `null`. Code : `JournalAchats.comptabiliser` (`domaines/comptabilite/journal_achats.py`), `imports/metier.importer_csv_compta`.
+- **Alertes** : toutes calculées depuis la base, une classe par source dans `domaines/alertes/sources.py`, et plus
+  aucune donnée de démo.
   Le bouton de chaque alerte ouvre la page concernée. Elles couvrent :
   - les factures : totaux faux (critique), avoir attendu, écart de tarif > 5 %, lignes hors catalogue ;
   - les devis sans réponse depuis plus de 15 jours ;
   - les dérives de pose ≥ 10 % sur au moins 3 poses ;
   - celles qui existaient déjà : accords fournisseurs et attestations de TVA.
 - **Catalogue modifiable** (option 1 : la base fait foi, l'Excel ne sert qu'au premier chargement) :
-  - `POST`, `PUT` et `DELETE /api/produits`, plus `GET /api/referentiel/choix`, dans `routes_produits.py` ;
+  - `POST`, `PUT` et `DELETE /api/produits`, plus `GET /api/referentiel/choix`, dans `domaines/referentiel/` ;
   - chaque changement resynchronise les nœuds Produit du graphe (`graph/produits.py`) : propriétés, catégorie,
     fournisseur, puis éligibilités RGE recalculées ;
   - si Neo4j ne répond pas, la modification est annulée (503) ;
@@ -159,10 +164,10 @@ dans la plateforme.
     planifier ;
   - saisie des heures réelles et des incidents (« SAV ») ;
   - `PlanningPose.affaire_id`.
-- **Cycle d'une affaire** (`backend/app/cycle_affaire.py`) :
+- **Cycle d'une affaire** (`CycleAffaire`, `domaines/affaires/cycle.py`) :
   - un devis signé ou perdu fait passer l'affaire en phase « signe » ou « perdu », et l'inverse ;
   - une affaire signée crée une pose « à planifier » par ligne du devis, une seule fois, avec les heures du devis.
-- **Historique des devis** (`services/import_suivi.py`) :
+- **Historique des devis** (`imports/suivi_devis.py`) :
   - les 95 devis du tableur « SUIVI DEVIS 2026 » sont importés au premier démarrage, avec `Devis.origine =
     "suivi_excel"`, sans lignes, et une `remarque` ;
   - un statut vide devient « en_attente », avec la remarque « statut absent du suivi », et ressort dans l'alerte
@@ -173,7 +178,7 @@ dans la plateforme.
 - **Alertes de devis regroupées** : « N devis sans réponse depuis plus de 15 jours » et « N devis de l'ancien suivi
   sans statut ».
 - **Correctif** : deux validations simultanées prenaient le même numéro de devis (erreur 500). Un verrou
-  (`routes.VERROU_NUMEROTATION`) le règle, car l'API tourne dans un seul processus. Si plusieurs workers uvicorn
+  (classe `Numerotation`, `domaines/devis/service.py`) le règle, car l'API tourne dans un seul processus. Si plusieurs workers uvicorn
   sont un jour ajoutés, il faudra une vraie séquence en base.
 - **Reste en lecture seule, volontairement** : les règles TVA et RGE (réglementaires). Les fournisseurs se créent
   encore seulement par le référentiel initial.

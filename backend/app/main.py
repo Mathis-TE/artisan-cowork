@@ -1,3 +1,4 @@
+"""Point d'entrée de l'API : création de l'application, démarrage (base, imports, graphe) et routes par domaine."""
 import os
 from contextlib import asynccontextmanager
 
@@ -8,61 +9,65 @@ from neo4j.exceptions import ServiceUnavailable
 
 from . import models  # noqa: F401  (enregistre les tables)
 from .database import Base, SessionLocal, ajouter_colonnes_manquantes, engine
+from .domaines.affaires.routes import router as routes_affaires
+from .domaines.alertes.routes import router as routes_alertes
+from .domaines.comptabilite.routes import router as routes_comptabilite
+from .domaines.copilote.routes import router as routes_copilote
+from .domaines.devis.routes import router as routes_devis
+from .domaines.factures.routes import router as routes_factures
+from .domaines.planning.routes import router as routes_planning
+from .domaines.referentiel.routes import router as routes_referentiel
 from .graph.connexion import creer_driver
-from .graph.produits import synchroniser_au_demarrage
-from .routes import router
-from .routes_affaires import router as router_affaires
-from .routes_metier import router as router_metier
-from .routes_produits import router as router_produits
-from .routes_copilote import router as router_copilote
-from .seed import chemin_referentiel, seed_referentiel
-from .seed_affaires import seed_affaires
-from .services.ingestion import seed_metier
+from .graph.synchro import SynchroGraphe
+from .imports.chargement import ChargementInitial
+from .socle.erreurs import installer_gestionnaires
+
+ROUTES = (routes_referentiel, routes_devis, routes_affaires, routes_planning, routes_comptabilite, routes_factures,
+          routes_alertes, routes_copilote)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def demarrage(app: FastAPI):
     Base.metadata.create_all(engine)
     ajouter_colonnes_manquantes(engine)
     with SessionLocal() as db:
-        seed_referentiel(db)
-        seed_affaires(db)
-        try:
-            seed_metier(db, chemin_referentiel().parent)
-        except FileNotFoundError:
-            pass
+        ChargementInitial(db).executer()
     # le driver ne se connecte qu'à la première requête : l'API démarre même si Neo4j est absent
     app.state.graphe = creer_driver()
     with SessionLocal() as db:  # la base fait foi pour le catalogue : le graphe est réaligné sur elle
-        synchroniser_au_demarrage(app.state.graphe, db)
+        SynchroGraphe(app.state.graphe).au_demarrage(db)
     yield
     app.state.graphe.close()
 
 
-app = FastAPI(
-    title="Copilote Ateliers Michel — API",
-    version="0.1.0",
-    description="API REST du copilote. Tous les calculs de prix sont faits par le moteur déterministe (jamais par un LLM).",
-    lifespan=lifespan,
-)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-app.include_router(router, prefix="/api")
-app.include_router(router_copilote, prefix="/api")
-app.include_router(router_affaires, prefix="/api")
-app.include_router(router_metier, prefix="/api")
-app.include_router(router_produits, prefix="/api")
-
-
-@app.exception_handler(ServiceUnavailable)
-def graphe_injoignable(request: Request, exc: ServiceUnavailable):
+def graphe_injoignable(request: Request, exc: ServiceUnavailable) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": "Graphe de connaissances (Neo4j) injoignable."})
 
 
-@app.get("/api/health", tags=["Technique"])
-def health():
-    return {"status": "ok"}
+def creer_application() -> FastAPI:
+    app = FastAPI(
+        title="Copilote Ateliers Michel — API",
+        version="0.1.0",
+        description="API REST du copilote. Tous les calculs de prix sont faits par le moteur déterministe "
+                    "(jamais par un LLM).",
+        lifespan=demarrage,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    installer_gestionnaires(app)
+    app.add_exception_handler(ServiceUnavailable, graphe_injoignable)
+    for routes in ROUTES:
+        app.include_router(routes, prefix="/api")
+
+    @app.get("/api/health", tags=["Technique"])
+    def health():
+        return {"status": "ok"}
+
+    return app
+
+
+app = creer_application()
