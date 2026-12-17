@@ -27,7 +27,8 @@ test('une carte se déplace par glisser-déposer vers une autre phase', async ({
 
   await page.goto('/affaires')
   const carte = page.getByRole('region', { name: 'Visite' }).getByRole('article', { name: /SCI Tilleuls/ })
-  await carte.dragTo(page.getByRole('region', { name: 'Devis à faire' }))
+  // haut de la colonne : elle s'allonge avec le nombre de cartes des autres colonnes
+  await carte.dragTo(page.getByRole('region', { name: 'Devis à faire' }), { targetPosition: { x: 40, y: 20 } })
   await expect(
     page.getByRole('region', { name: 'Devis à faire' }).getByRole('article', { name: /SCI Tilleuls/ }),
   ).toBeVisible()
