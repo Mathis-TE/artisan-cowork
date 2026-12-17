@@ -1,25 +1,37 @@
 """Catalogue modifiable par Bruno : la base fait foi, le graphe est resynchronisé à chaque changement."""
 import pytest
 
-from app import routes_produits
+from app.dependances import get_synchro
+from app.graph.synchro import SynchroGraphe
 from app.main import app
-from app.routes_copilote import get_graphe
 
 NOUVEAU = {"ref": "PVC-FEN-TEST-99", "fournisseur": "Deceuninck", "categorie": "Fenêtres PVC",
            "designation": "Fenêtre PVC test", "dimensions": "100 × 120", "prix_achat_ht": 300, "coef_marge": 1.5,
            "temps_pose_h": 3, "taux_horaire_pose": 55, "uw": 1.1, "source": "Saisie de Bruno"}
 
 
-@pytest.fixture(autouse=True)
-def sans_neo4j(client):
-    app.dependency_overrides[get_graphe] = lambda: None
+class SynchroEspion(SynchroGraphe):
+    """Note chaque synchronisation au lieu d'écrire dans Neo4j ; `en_panne` simule un graphe injoignable."""
+
+    def __init__(self, en_panne: bool = False):
+        super().__init__(driver=None)
+        self.appels: list[str] = []
+        self.en_panne = en_panne
+
+    def produits(self, db):
+        if self.en_panne:
+            raise RuntimeError("Neo4j injoignable")
+        self.appels.append("produits")
+
+    def accords(self, db):
+        self.appels.append("accords")
 
 
 @pytest.fixture()
-def synchro(monkeypatch):
-    appels = []
-    monkeypatch.setattr(routes_produits, "synchroniser_produits", lambda driver, db: appels.append(db))
-    return appels
+def synchro(client):
+    espion = SynchroEspion()
+    app.dependency_overrides[get_synchro] = lambda: espion
+    return espion.appels
 
 
 def test_choix_du_formulaire(client):
@@ -76,21 +88,16 @@ def test_suppression_d_un_produit_deja_devise_409(client, synchro):
     assert r.status_code == 409 and "devis" in r.json()["detail"]
 
 
-def test_graphe_indisponible_annule_la_modification(client, monkeypatch):
-    def en_panne(driver, db):
-        raise RuntimeError("Neo4j injoignable")
-
-    monkeypatch.setattr(routes_produits, "synchroniser_produits", en_panne)
+def test_graphe_indisponible_annule_la_modification(client):
+    app.dependency_overrides[get_synchro] = lambda: SynchroEspion(en_panne=True)
     r = client.post("/api/produits", json=NOUVEAU)
     assert r.status_code == 503 and "annulée" in r.json()["detail"]
     assert "PVC-FEN-TEST-99" not in [p["ref"] for p in client.get("/api/produits").json()]
 
 
 def test_synchronisation_au_demarrage_tolere_un_graphe_absent(db):
-    from app.graph.produits import synchroniser_au_demarrage
-
     class GrapheAbsent:
         def execute_query(self, *a, **k):
             raise RuntimeError("Neo4j injoignable")
 
-    assert synchroniser_au_demarrage(GrapheAbsent(), db) is False
+    assert SynchroGraphe(GrapheAbsent()).au_demarrage(db) is False

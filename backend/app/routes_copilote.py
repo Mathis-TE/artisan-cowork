@@ -2,7 +2,7 @@
 from datetime import date
 from functools import lru_cache
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
 from neo4j import Driver
 from pydantic import BaseModel, Field
 
@@ -11,12 +11,9 @@ from langchain_core.language_models import BaseChatModel
 from .copilote.agent import repondre
 from .copilote.llm import LLMNonConfigure, creer_chat, schema_graphe
 from .copilote.outils import Outils, outils_langchain
+from .dependances import get_graphe
 
 router = APIRouter()
-
-
-def get_graphe(request: Request) -> Driver:
-    return request.app.state.graphe
 
 
 @lru_cache

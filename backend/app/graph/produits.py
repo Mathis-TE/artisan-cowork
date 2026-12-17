@@ -4,7 +4,6 @@ Après chaque ajout, modification ou suppression d'un produit dans l'application
 les nœuds Produit du graphe sont réalignés sur la base : propriétés, catégorie, fournisseur, puis éligibilités
 RGE recalculées. Un rechargement du graphe depuis l'Excel est donc rattrapé au démarrage suivant.
 """
-import logging
 
 from neo4j import Driver
 from sqlalchemy import select
@@ -14,7 +13,6 @@ from ..models import Produit
 from .deriver import deriver_eligibilites
 from .ontologie import FAMILLE_PAR_CATEGORIE, GRANDEUR_PAR_FAMILLE
 
-log = logging.getLogger(__name__)
 
 SOURCE_APPLICATION = "Saisi dans l'application"
 
@@ -68,17 +66,3 @@ def synchroniser_produits(driver: Driver, db: Session) -> int:
     driver.execute_query(REQUETE_RETRAIT, refs=[p.ref for p in produits])
     deriver_eligibilites(driver)
     return len(produits)
-
-
-def synchroniser_au_demarrage(driver: Driver, db: Session) -> bool:
-    """Au démarrage de l'API (produits et accords) : rattrape un graphe rechargé depuis l'Excel. Neo4j absent : l'API démarre quand même."""
-    from .accords import synchroniser_accords
-
-    try:
-        n = synchroniser_produits(driver, db)
-        synchroniser_accords(driver, db)
-    except Exception as e:
-        log.warning("Catalogue non synchronisé dans le graphe au démarrage : %s", e)
-        return False
-    log.info("Catalogue synchronisé dans le graphe : %d produits.", n)
-    return True

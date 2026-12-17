@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from . import schemas
@@ -16,40 +16,6 @@ from .engine.tva import decider_tva
 from .models import Accord, Devis, DevisLigne, Produit, Regle
 
 router = APIRouter()
-
-
-# ---------- Référentiel ----------
-@router.get("/produits", response_model=list[schemas.ProduitOut], tags=["Référentiel"])
-def lister_produits(categorie: str | None = None, db: Session = Depends(get_db)):
-    q = select(Produit).options(joinedload(Produit.fournisseur)).order_by(Produit.ref)
-    if categorie:
-        q = q.where(Produit.categorie.ilike(f"%{categorie}%"))
-    return [
-        schemas.ProduitOut(**{c: getattr(p, c) for c in (
-            "ref", "categorie", "designation", "dimensions", "prix_achat_ht", "coef_marge",
-            "temps_pose_h", "taux_horaire_pose", "uw", "source")}, fournisseur=p.fournisseur.nom)
-        for p in db.scalars(q).unique()
-    ]
-
-
-@router.get("/regles", response_model=list[schemas.RegleOut], tags=["Référentiel"])
-def lister_regles(db: Session = Depends(get_db)):
-    return db.scalars(select(Regle).order_by(Regle.code)).all()
-
-
-@router.get("/accords", response_model=list[schemas.AccordOut], tags=["Référentiel"])
-def lister_accords(aujourdhui: date | None = None, db: Session = Depends(get_db)):
-    jour = aujourdhui or date.today()
-    nb_produits = dict(db.execute(select(Produit.fournisseur_id, func.count()).group_by(Produit.fournisseur_id)).all())
-    accords = db.scalars(select(Accord).options(joinedload(Accord.fournisseur))).unique()
-    return [
-        schemas.AccordOut(
-            id=a.id, accord_actif=a.accord_actif, fournisseur=a.fournisseur.nom, actif=accord_en_vigueur(a, jour),
-            remise_pct=a.remise_pct if accord_en_vigueur(a, jour) else 0,
-            date_fin=a.date_fin, produits=nb_produits.get(a.fournisseur_id, 0), note=a.note,
-        )
-        for a in accords
-    ]
 
 
 # ---------- Alertes ----------
