@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Boxes, Handshake, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Alert, Badge, Card, EtatChargement, Kpi, Origine, PageHeader, Source } from '../components/ui'
 import { ProduitFormulaire } from '../components/ProduitFormulaire'
+import { AccordFormulaire } from '../components/AccordFormulaire'
 import { catalogue, depuisProduit, formulaireVide, type FormulaireProduit } from '../api/referentiel'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -26,6 +27,7 @@ export function Partenariats() {
   const accords = useApi(api.accords)
   const choix = useApi(catalogue.choix)
   const [edition, setEdition] = useState<{ initial: FormulaireProduit; creation: boolean } | null>(null)
+  const [accordEdite, setAccordEdite] = useState<Accord | null>(null)
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; texte: string } | null>(null)
 
   function finEdition(enregistre: boolean) {
@@ -83,6 +85,20 @@ export function Partenariats() {
         <Kpi label="Produits au catalogue" value={produits.data ? listeProduits.length : '—'} foot="Grille_Tarifs_Fournisseurs" />
       </div>
 
+      {accordEdite && (
+        <AccordFormulaire
+          key={accordEdite.id}
+          accord={accordEdite}
+          onFini={(ok) => {
+            if (ok) {
+              setMessage({ tone: 'success', texte: `Accord ${accordEdite.fournisseur} mis à jour : base, alertes et graphe du copilote à jour.` })
+              accords.recharger()
+            }
+            setAccordEdite(null)
+          }}
+        />
+      )}
+
       <Card
         title="Accords fournisseurs"
         icon={<Handshake aria-hidden />}
@@ -106,6 +122,7 @@ export function Partenariats() {
                   <th>Échéance</th>
                   <th className="right">Produits</th>
                   <th>Remarque</th>
+                  <th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -131,6 +148,18 @@ export function Partenariats() {
                       </td>
                       <td className="right num">{a.produits}</td>
                       <td className="muted">{a.note ?? ''}</td>
+                      <td className="right">
+                        <button
+                          className="btn btn--ghost btn--sm"
+                          aria-label={`Modifier l'accord ${a.fournisseur}`}
+                          onClick={() => {
+                            setMessage(null)
+                            setAccordEdite(a)
+                          }}
+                        >
+                          <Pencil aria-hidden />
+                        </button>
+                      </td>
                     </tr>
                   )
                 })}

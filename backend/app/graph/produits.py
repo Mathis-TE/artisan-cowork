@@ -71,9 +71,12 @@ def synchroniser_produits(driver: Driver, db: Session) -> int:
 
 
 def synchroniser_au_demarrage(driver: Driver, db: Session) -> bool:
-    """Au démarrage de l'API : rattrape un graphe rechargé depuis l'Excel. Neo4j absent : l'API démarre quand même."""
+    """Au démarrage de l'API (produits et accords) : rattrape un graphe rechargé depuis l'Excel. Neo4j absent : l'API démarre quand même."""
+    from .accords import synchroniser_accords
+
     try:
         n = synchroniser_produits(driver, db)
+        synchroniser_accords(driver, db)
     except Exception as e:
         log.warning("Catalogue non synchronisé dans le graphe au démarrage : %s", e)
         return False

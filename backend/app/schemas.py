@@ -24,12 +24,14 @@ class ProduitOut(BaseModel):
 
 
 class AccordOut(BaseModel):
+    id: int
     fournisseur: str
     actif: bool  # vrai seulement si l'accord est actif ET non expiré à la date du jour
     remise_pct: float
     date_fin: date | None
     produits: int
     note: str | None = None
+    accord_actif: bool = True  # tel que saisi (actif peut être faux si la date est dépassée)
 
 
 class RegleOut(BaseModel):

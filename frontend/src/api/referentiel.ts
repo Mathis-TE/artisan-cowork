@@ -93,5 +93,7 @@ export const catalogue = {
     const { ref, ...corps } = p
     return requete<unknown>(`/produits/${encodeURIComponent(ref)}`, { method: 'PUT', body: JSON.stringify(corps) })
   },
+  modifierAccord: (id: number, a: { accord_actif: boolean; remise_pct: number; date_fin: string | null; note: string }) =>
+    requete<unknown>(`/accords/${id}`, { method: 'PUT', body: JSON.stringify(a) }),
   supprimer: (ref: string) => requete<void>(`/produits/${encodeURIComponent(ref)}`, { method: 'DELETE' }),
 }

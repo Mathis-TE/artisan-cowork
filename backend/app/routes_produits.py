@@ -3,6 +3,7 @@
 Si le graphe ne répond pas, la modification est annulée : la base et le graphe ne divergent jamais.
 """
 import logging
+from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -14,8 +15,9 @@ from sqlalchemy.orm import Session
 from . import schemas
 from .database import get_db
 from .graph.ontologie import FAMILLE_PAR_CATEGORIE
+from .graph.accords import synchroniser_accords
 from .graph.produits import synchroniser_produits
-from .models import DevisLigne, FactureLigne, Fournisseur, Produit
+from .models import Accord, DevisLigne, FactureLigne, Fournisseur, Produit
 from .routes_copilote import get_graphe
 
 log = logging.getLogger(__name__)
@@ -74,11 +76,11 @@ def _appliquer(p: Produit, payload: ProduitMaj, f: Fournisseur) -> None:
         setattr(p, champ, getattr(payload, champ))
 
 
-def _valider(db: Session, driver: Driver) -> None:
+def _valider(db: Session, driver: Driver, synchroniser=None) -> None:
     """Graphe d'abord, base ensuite : si le graphe échoue, rien n'est enregistré."""
     db.flush()
     try:
-        synchroniser_produits(driver, db)
+        (synchroniser or synchroniser_produits)(driver, db)
     except Exception as e:
         db.rollback()
         log.warning("Synchronisation du graphe impossible : %s", e)
@@ -127,3 +129,23 @@ def supprimer_produit(ref: str, db: Session = Depends(get_db), driver: Driver = 
     db.delete(p)
     _valider(db, driver)
     return Response(status_code=204)
+
+
+# ---------- Accords fournisseurs (renégociation) ----------
+class AccordIn(BaseModel):
+    accord_actif: bool
+    remise_pct: float = Field(ge=0, le=100)
+    date_fin: date | None = None
+    note: str | None = ""
+
+
+@router.put("/accords/{id}", tags=["Référentiel"])
+def modifier_accord(id: int, payload: AccordIn, db: Session = Depends(get_db), driver: Driver = Depends(get_graphe)):
+    a = db.get(Accord, id)
+    if not a:
+        raise HTTPException(404, f"Accord introuvable : {id}")
+    a.accord_actif, a.remise_pct, a.date_fin = payload.accord_actif, payload.remise_pct, payload.date_fin
+    a.note = (payload.note or "").strip() or None
+    _valider(db, driver, lambda drv, s: synchroniser_accords(drv, s))
+    return {"id": a.id, "fournisseur": a.fournisseur.nom, "accord_actif": a.accord_actif, "remise_pct": a.remise_pct,
+            "date_fin": a.date_fin, "note": a.note}

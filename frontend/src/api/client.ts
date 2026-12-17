@@ -58,6 +58,8 @@ interface ProduitApi {
 }
 
 interface AccordApi {
+  id: number
+  accord_actif: boolean
   fournisseur: string
   actif: boolean
   remise_pct: number
@@ -292,6 +294,8 @@ const versProduit = (p: ProduitApi): Produit => ({
 })
 
 const versAccord = (a: AccordApi): Accord => ({
+  id: a.id,
+  accordActif: a.accord_actif,
   fournisseur: a.fournisseur,
   actif: a.actif,
   remisePct: a.remise_pct,

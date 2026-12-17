@@ -47,6 +47,9 @@ export interface NoteChantier {
 }
 
 export interface Accord {
+  id: number
+  /** tel que saisi ; `actif` vaut faux aussi quand la date de fin est dépassée */
+  accordActif: boolean
   fournisseur: string
   actif: boolean
   remisePct: number
