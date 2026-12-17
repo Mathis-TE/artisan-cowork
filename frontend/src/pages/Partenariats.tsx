@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Boxes, Handshake } from 'lucide-react'
-import { Badge, Card, EtatChargement, Kpi, Origine, PageHeader, Source } from '../components/ui'
+import { Boxes, CalendarClock, Handshake, Percent } from 'lucide-react'
+import { Badge, Card, EtatChargement, Kpi, PageHeader } from '../components/ui'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import type { Accord } from '../data/types'
@@ -46,27 +46,22 @@ export function Partenariats() {
       />
 
       <div className="grid grid--kpi">
-        <Kpi label="Accords actifs" value={accords.data ? actifs.length : '—'} foot={`sur ${listeAccords.length} fournisseurs suivis`} />
-        <Kpi label="Remise moyenne" value={accords.data ? formatNombre(remiseMoyenne) : '—'} unit="%" foot="Accords actifs uniquement" />
+        <Kpi featured icon={<Handshake aria-hidden />} label="Accords actifs" value={accords.data ? actifs.length : '—'} foot={`sur ${listeAccords.length} fournisseurs suivis`} />
+        <Kpi icon={<Percent aria-hidden />} label="Remise moyenne" value={accords.data ? formatNombre(remiseMoyenne) : '—'} unit="%" foot="Accords actifs uniquement" />
         <Kpi
+          icon={<CalendarClock aria-hidden />}
           label="Prochaine échéance"
           value={prochaine ? prochaine.j : '—'}
           unit={prochaine ? 'jours' : undefined}
           foot={prochaine ? `${formatDate(prochaine.a.dateFin!)} · ${memeEcheance} accord${memeEcheance > 1 ? 's' : ''}` : 'Aucune'}
         />
-        <Kpi label="Produits au catalogue" value={produits.data ? listeProduits.length : '—'} foot="Grille_Tarifs_Fournisseurs" />
+        <Kpi icon={<Boxes aria-hidden />} label="Produits au catalogue" value={produits.data ? listeProduits.length : '—'} foot="Références actives" />
       </div>
 
       <Card
         title="Accords fournisseurs"
         icon={<Handshake aria-hidden />}
         flush
-        action={
-          <div className="row">
-            <Origine api />
-            <Source>GET /api/accords</Source>
-          </div>
-        }
       >
         <EtatChargement {...accords} />
         {accords.data && (
@@ -151,7 +146,7 @@ export function Partenariats() {
                     <td>
                       <strong>{p.designation}</strong>
                       <div className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                        {p.dimensions} cm · {p.source}
+                        {p.dimensions} cm
                       </div>
                     </td>
                     <td>{p.fournisseur}</td>

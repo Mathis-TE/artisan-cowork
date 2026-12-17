@@ -15,7 +15,7 @@ import {
   Upload,
   Wrench,
 } from 'lucide-react'
-import { Alert, Badge, Card, EtatChargement, Origine, PageHeader, Source, Tva } from '../components/ui'
+import { Alert, Badge, Card, EtatChargement, PageHeader, Tva } from '../components/ui'
 import {
   api,
   type DevisEnregistre,
@@ -274,7 +274,7 @@ export function PreDevis() {
     setMessageNote(null)
     try {
       const res = await api.uploadNoteChantier(fichier)
-      setMessageNote({ tone: 'success', texte: `Note « ${res.note.fichier ?? fichier.name} » importée et analysée.` })
+      setMessageNote({ tone: 'success', texte: 'Note importée et analysée.' })
       notesReq.recharger()
       selectionnerNote(res.note)
     } catch (err) {
@@ -314,7 +314,7 @@ export function PreDevis() {
     setMessageNote(null)
     try {
       const res = await api.analyserNoteChantier(noteActive.id)
-      setMessageNote({ tone: 'success', texte: `Extraction relancée (${res.entites.methode_extraction ?? 'moteur NER'}).` })
+      setMessageNote({ tone: 'success', texte: 'Analyse relancée.' })
       notesReq.recharger()
       selectionnerNote(res.note)
     } catch (err) {
@@ -432,7 +432,6 @@ export function PreDevis() {
   }
 
   const entites = noteActive.entites_extraites ?? {}
-  const fichierAffiche = noteActive.fichier || `note_${noteActive.id || '01'}.txt`
   const bienResume = [
     entites.type_bien && entites.type_bien !== 'non_precise' ? entites.type_bien.replace('_', ' ') : 'Logement',
     entites.annee_construction ? `${entites.annee_construction}` : null,
@@ -457,9 +456,9 @@ export function PreDevis() {
   return (
     <>
       <PageHeader
-        eyebrow={devis ? `Devis · ${devis.numero}` : `Pré-devis · ${fichierAffiche.replace(/\.txt$/, '')}`}
+        eyebrow={devis ? `Devis · ${devis.numero}` : 'Pré-devis'}
         title={clientNom}
-        description={`Chiffré par le moteur du backend à partir de ${fichierAffiche}. Chaque montant cite sa règle ou sa source : rien ne part chez le client sans votre validation.`}
+        description="Vérifiez le chiffrage proposé et les règles de TVA appliquées : rien ne part chez le client sans votre validation."
         actions={
           <>
             <input
@@ -507,8 +506,7 @@ export function PreDevis() {
               className={n.id === noteActive.id ? 'tab active' : 'tab'}
               onClick={() => selectionnerNote(n)}
             >
-              <span>{n.fichier ? n.fichier.replace(/\.txt$/, '') : `Note #${n.id}`}</span>
-              <span className="muted">· {nomClientAffiche(n)}</span>
+              <span>{nomClientAffiche(n)}</span>
             </button>
           ))}
         </div>
@@ -519,7 +517,7 @@ export function PreDevis() {
             disabled={actionNoteEnCours}
             onClick={() => uploadNoteRef.current?.click()}
           >
-            <Upload aria-hidden /> Importer .txt
+            <Upload aria-hidden /> Importer une note
           </button>
           <button
             type="button"
@@ -591,20 +589,17 @@ export function PreDevis() {
             title="Note de chantier"
             icon={<NotebookPen aria-hidden />}
             action={
-              <div className="row">
-                <Source>{fichierAffiche}</Source>
-                {noteActive.id > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    disabled={actionNoteEnCours}
-                    onClick={reanalyserNote}
-                    title="Relancer l'extraction NER sur cette note"
-                  >
-                    <RefreshCw aria-hidden /> Analyser
-                  </button>
-                )}
-              </div>
+              noteActive.id > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  disabled={actionNoteEnCours}
+                  onClick={reanalyserNote}
+                  title="Relancer l'analyse de cette note"
+                >
+                  <RefreshCw aria-hidden /> Analyser
+                </button>
+              ) : undefined
             }
           >
             <pre className="note-paper">{nettoyerContenuNote(noteActive.contenu_brut)}</pre>
@@ -615,12 +610,9 @@ export function PreDevis() {
             icon={<ScanSearch aria-hidden />}
             flush
             action={
-              <div className="row">
-                <Badge tone={statutNote[noteActive.statut_note]?.tone ?? 'info'}>
-                  {statutNote[noteActive.statut_note]?.label ?? noteActive.statut_note}
-                </Badge>
-                <Origine api={notesDepuisApi} />
-              </div>
+              <Badge tone={statutNote[noteActive.statut_note]?.tone ?? 'info'}>
+                {statutNote[noteActive.statut_note]?.label ?? noteActive.statut_note}
+              </Badge>
             }
           >
             <dl className="facts">
@@ -847,12 +839,6 @@ export function PreDevis() {
             title="Chiffrage proposé"
             icon={<ClipboardList aria-hidden />}
             flush
-            action={
-              <div className="row">
-                <Origine api />
-                <Source>POST /api/pre-devis/calculer</Source>
-              </div>
-            }
           >
             {lignes.length === 0 ? (
               <div style={{ padding: 'var(--space-5)' }}>
@@ -881,10 +867,6 @@ export function PreDevis() {
                             <td className="num">{l.quantite}</td>
                             <td>
                               <strong>{l.designation}</strong>
-                              <div className="row" style={{ marginTop: 4 }}>
-                                <Source>{l.ref}</Source>
-                                <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>{l.source}</span>
-                              </div>
                               {extraitsParRef[l.ref] && (
                                 <div className="muted" style={{ fontSize: 'var(--text-xs)', marginTop: 2 }}>
                                   Note : « {extraitsParRef[l.ref]} »
@@ -903,7 +885,6 @@ export function PreDevis() {
                             <td>
                               <div className="stack" style={{ gap: 4 }} title={l.explicationTva}>
                                 <Tva taux={l.tva} />
-                                <Source rule>{l.regleTva}</Source>
                                 {l.reservesTva.map((r) => (
                                   <span key={r} className="muted" style={{ fontSize: '11px' }}>
                                     Réserve : {r}
@@ -940,24 +921,19 @@ export function PreDevis() {
                   <input type="checkbox" checked={depose} disabled={!!devis} onChange={(e) => setDepose(e.target.checked)} />
                   <span>
                     Dépose totale ancien dormant <strong>+25 %</strong>
-                    <br />
-                    <Source rule>{MAJ_DEPOSE}</Source>
                   </span>
                 </label>
                 <label className="check">
                   <input type="checkbox" checked={acces} disabled={!!devis} onChange={(e) => setAcces(e.target.checked)} />
                   <span>
-                    Accès difficile / étage sans ascenseur <strong>+15 %</strong>
-                    <br />
-                    <Source rule>{MAJ_ACCES}</Source> <Badge tone="warning" plain>Suggestion</Badge>
+                    Accès difficile / étage sans ascenseur <strong>+15 %</strong>{' '}
+                    <Badge tone="warning" plain>Suggestion</Badge>
                   </span>
                 </label>
                 <label className="check">
                   <input type="checkbox" checked={centre} disabled={!!devis} onChange={(e) => setCentre(e.target.checked)} />
                   <span>
                     Contraintes hyper-centre / ABF <strong>+10 %</strong>
-                    <br />
-                    <Source rule>{MAJ_CENTRE}</Source>
                   </span>
                 </label>
               </div>
@@ -1027,7 +1003,7 @@ export function PreDevis() {
                 <p className="muted">
                   {valide ? (
                     <>
-                      Enregistré en base au statut « Brouillon », validé ({formatEur(devis!.totalTtc)} TTC). Il apparaît dans la{' '}
+                      Enregistré au statut « Brouillon », validé ({formatEur(devis!.totalTtc)} TTC). Il apparaît dans la{' '}
                       <Link to="/pre-devis">liste des devis</Link> ·{' '}
                       <Link to={`/devis/${encodeURIComponent(devis!.numero)}`}>ouvrir le document client</Link>.
                     </>

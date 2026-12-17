@@ -117,7 +117,7 @@ def _date_suivi(v: Any) -> date | None:
 def _statut_suivi(v: Any) -> tuple[str, int | None]:
     s = str(v or "").strip().lower()
     if not s:
-        return "non_renseigne", None
+        return "en_attente", None
     if s.startswith("sign") or s == "ok":
         return "signe", None
     if s.startswith("envoy"):
@@ -128,9 +128,9 @@ def _statut_suivi(v: Any) -> tuple[str, int | None]:
     if s == "en attente":
         return "en_attente", None
     if "refaire" in s:
-        return "a_refaire", None
-    if s == "perdu":
-        return "perdu", None
+        return "brouillon", None
+    if s in ("perdu", "refuse", "refusé"):
+        return "refuse", None
     return "en_attente", None
 
 
@@ -522,7 +522,7 @@ def _seed_devis_historiques(db: Session, data_dir: Path) -> tuple[int, int]:
             attestation_tva=attestation,
             total_ht=Decimal(str(montant_ht)),
             total_ttc=Decimal(str(montant_ttc)),
-            valide_par_bruno=(st in ("envoye", "en_attente", "relance", "signe", "perdu")),
+            valide_par_bruno=(st in ("envoye", "en_attente", "relance", "signe", "refuse")),
             chantier_id=chantier.id,
             taux_tva_resume=tva_val,
             source_import="suivi_excel",

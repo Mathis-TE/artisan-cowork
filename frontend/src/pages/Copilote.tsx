@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { MessageSquare, RotateCcw, Send, Waypoints } from 'lucide-react'
-import { Alert, Badge, Card, PageHeader, Source } from '../components/ui'
+import { MessageSquare, RotateCcw, Send, Sparkles } from 'lucide-react'
+import { Alert, Card, PageHeader } from '../components/ui'
 import { api, type MessageCopilote, type ReponseCopilote } from '../api/client'
 
 const SUGGESTIONS = [
@@ -10,23 +10,13 @@ const SUGGESTIONS = [
   'Chantier au 3e étage sans ascenseur : quelle majoration de pose ?',
 ]
 
-const NOMS_OUTILS: Record<string, string> = {
-  catalogue: 'Catalogue',
-  fiche_produit: 'Fiche produit',
-  regle_tva: 'Règle de TVA',
-  majorations: 'Majorations',
-  accords_fournisseurs: 'Accords fournisseurs',
-  detail_regle: 'Détail de règle',
-  requete_cypher: 'Requête Cypher (lecture seule)',
-}
-
 interface Echange {
   question: string
   reponse?: ReponseCopilote
   erreur?: string
 }
 
-/** Rendu sobre du texte du LLM : paragraphes, puces et **gras**, sans HTML injecté. */
+/** Rendu sobre du texte : paragraphes, puces et **gras**, sans HTML injecté. */
 function TexteReponse({ texte }: { texte: string }) {
   const enLigne = (ligne: string): ReactNode[] =>
     ligne.split(/(\*\*[^*]+\*\*)/g).map((m, i) =>
@@ -49,30 +39,6 @@ function TexteReponse({ texte }: { texte: string }) {
   }
   viderPuces()
   return <div className="copilote__texte">{blocs}</div>
-}
-
-function CheminGraphe({ reponse }: { reponse: ReponseCopilote }) {
-  if (!reponse.outils.length) return <p className="copilote__meta">Aucun appel au graphe pour cette réponse.</p>
-  return (
-    <details className="copilote__chemin">
-      <summary>
-        <Waypoints aria-hidden />
-        Chemin dans le graphe · {reponse.outils.length} appel{reponse.outils.length > 1 ? 's' : ''}
-      </summary>
-      <ol>
-        {reponse.outils.map((o, i) => (
-          <li key={i}>
-            <strong>{NOMS_OUTILS[o.nom] ?? o.nom}</strong>{' '}
-            <code>{JSON.stringify(o.arguments)}</code>
-            {o.erreur && <Badge tone="danger">{o.erreur}</Badge>}
-          </li>
-        ))}
-      </ol>
-      <p className="copilote__meta">
-        Modèle : {reponse.modele} · {reponse.jetons} jetons
-      </p>
-    </details>
-  )
 }
 
 export function Copilote() {
@@ -126,7 +92,7 @@ export function Copilote() {
       <PageHeader
         eyebrow="Question au référentiel"
         title="Demandez au copilote"
-        description="Les réponses viennent du graphe de connaissances : produits, règles RGE et TVA, accords. Chacune cite ses sources."
+        description="Posez vos questions sur le catalogue produits, les règles RGE et TVA, et les accords fournisseurs."
         actions={
           echanges.length > 0 && (
             <button className="btn btn--secondary" onClick={() => setEchanges([])} disabled={enCours}>
@@ -137,15 +103,20 @@ export function Copilote() {
         }
       />
 
-      <Card title="Conversation" icon={<MessageSquare aria-hidden />}>
+      <Card
+        title="Assistant métier"
+        subtitle="Réponses instantanées basées sur votre référentiel Ateliers Michel"
+        icon={<MessageSquare aria-hidden />}
+      >
         <div className="copilote" aria-live="polite">
           {echanges.length === 0 && (
             <div className="copilote__vide">
-              <p>Quelques questions pour commencer :</p>
+              <p>Questions fréquentes pour démarrer :</p>
               <div className="copilote__suggestions">
                 {SUGGESTIONS.map((s) => (
-                  <button key={s} className="btn btn--secondary btn--sm" onClick={() => void poser(s)}>
-                    {s}
+                  <button key={s} type="button" className="copilote__suggestion-card" onClick={() => void poser(s)}>
+                    <Sparkles aria-hidden />
+                    <span>{s}</span>
                   </button>
                 ))}
               </div>
@@ -155,44 +126,47 @@ export function Copilote() {
           {echanges.map((e, i) => (
             <div key={i} className="copilote__echange">
               <div className="copilote__question">{e.question}</div>
-              {!e.reponse && !e.erreur && <div className="copilote__attente">Le copilote interroge le graphe…</div>}
+              {!e.reponse && !e.erreur && (
+                <div className="copilote__attente">
+                  <span className="ai-badge" aria-hidden>
+                    <Sparkles />
+                  </span>
+                  <span>Recherche en cours…</span>
+                </div>
+              )}
               {e.erreur && (
                 <Alert tone="danger" title="Le copilote n'a pas pu répondre">
                   {e.erreur}
                 </Alert>
               )}
               {e.reponse && (
-                <div className="copilote__reponse">
-                  <TexteReponse texte={e.reponse.reponse} />
-                  {e.reponse.alertes.map((a) => (
-                    <Alert key={a} tone="warning" title="Garde-fou">
-                      {a}
-                    </Alert>
-                  ))}
-                  {e.reponse.sources.length > 0 && (
-                    <div className="copilote__sources">
-                      {e.reponse.sources.map((s) => (
-                        <Source key={s} rule={/^[A-Z]{3}-/.test(s)}>
-                          {s}
-                        </Source>
-                      ))}
-                    </div>
-                  )}
-                  <CheminGraphe reponse={e.reponse} />
+                <div className="copilote__reponse-wrap">
+                  <span className="ai-badge" aria-hidden>
+                    <Sparkles />
+                  </span>
+                  <div className="copilote__reponse">
+                    <TexteReponse texte={e.reponse.reponse} />
+                    {e.reponse.alertes.map((a) => (
+                      <Alert key={a} tone="warning" title="Point d'attention">
+                        {a}
+                      </Alert>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
           ))}
         </div>
 
-        <form className="copilote__form" onSubmit={envoyer}>
+        <form className="copilote__composer" onSubmit={envoyer}>
           <label className="sr-only" htmlFor="question">
             Votre question
           </label>
           <textarea
             id="question"
+            name="question"
             ref={champ}
-            className="input copilote__champ"
+            className="copilote__champ"
             rows={2}
             maxLength={1000}
             placeholder="Ex. : quelle TVA pour la porte d'entrée chêne massif chez les Martin, maison de 1950 ?"
@@ -201,14 +175,16 @@ export function Copilote() {
             onKeyDown={raccourci}
             disabled={enCours}
           />
-          <button className="btn btn--primary" type="submit" disabled={enCours || !question.trim()}>
-            <Send aria-hidden />
-            Demander
-          </button>
+          <div className="copilote__composer-foot">
+            <p className="copilote__meta">
+              Le copilote ne calcule pas les prix des devis : le pré-devis s'en charge, et Bruno valide avant tout envoi.
+            </p>
+            <button className="btn btn--primary" type="submit" disabled={enCours || !question.trim()}>
+              <Send aria-hidden />
+              Demander
+            </button>
+          </div>
         </form>
-        <p className="copilote__meta">
-          Le copilote ne calcule pas les prix des devis : le pré-devis s'en charge, et Bruno valide avant tout envoi.
-        </p>
       </Card>
     </>
   )

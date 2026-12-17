@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { BarChart3, Percent, ReceiptText, Table2, TrendingUp, Upload } from 'lucide-react'
-import { Alert, Badge, Card, Kpi, Origine, PageHeader, Source } from '../components/ui'
+import { ArrowDownLeft, ArrowUpRight, BarChart3, Clock, Percent, ReceiptText, Table2, TrendingUp, Upload } from 'lucide-react'
+import { Alert, Badge, Card, ClientAvatar, Kpi, PageHeader } from '../components/ui'
 import { api, type FactureFournisseurApi } from '../api/client'
 import { useApi } from '../api/useApi'
 import { compta as comptaDemo, factures as facturesDemo } from '../data/demo'
@@ -17,7 +17,6 @@ const SERIES = [
 interface FactureAffichee {
   numero: string
   fournisseur: string
-  scan: string
   date: string | null
   totalHt: number
   totalTtc: number
@@ -29,11 +28,9 @@ interface FactureAffichee {
 }
 
 function versFactureAffichee(f: FactureFournisseurApi): FactureAffichee {
-  const brutScan = f.chemin_scan ? f.chemin_scan.split('/').pop() ?? f.chemin_scan : f.numero_facture
   return {
     numero: f.numero_facture,
     fournisseur: f.fournisseur_nom,
-    scan: brutScan,
     date: f.date_facture,
     totalHt: f.total_ht,
     totalTtc: f.total_ttc,
@@ -168,11 +165,10 @@ export function Comptabilite() {
     try {
       const res = await api.importerCsvCompta(fichier)
       const ajouts = res.import.lignes_importees ?? 0
-      const doublons = res.import.doublons_ignores ?? 0
       setFeedback({
         tone: 'success',
-        titre: `Export comptable « ${res.fichier} » importé`,
-        message: `${ajouts} nouvelle${ajouts > 1 ? 's' : ''} écriture${ajouts > 1 ? 's' : ''} intégrée${ajouts > 1 ? 's' : ''} (${doublons} doublon${doublons > 1 ? 's' : ''} ignoré${doublons > 1 ? 's' : ''}).`,
+        titre: 'Export comptable importé',
+        message: `${ajouts} nouvelle${ajouts > 1 ? 's' : ''} écriture${ajouts > 1 ? 's' : ''} intégrée${ajouts > 1 ? 's' : ''}.`,
       })
       syntheseReq.recharger()
       facturesReq.recharger()
@@ -198,7 +194,7 @@ export function Comptabilite() {
       setFeedback({
         tone: 'success',
         titre: `Facture ${res.numero_facture} (${res.fournisseur_nom}) extraite`,
-        message: `Total ${formatEur(res.total_ht)} HT (${formatEur(res.total_ttc)} TTC)${res.methode_extraction ? ` · extraction ${res.methode_extraction}` : ''}.`,
+        message: `Total ${formatEur(res.total_ht)} HT (${formatEur(res.total_ttc)} TTC).`,
       })
       facturesReq.recharger()
       syntheseReq.recharger()
@@ -249,7 +245,7 @@ export function Comptabilite() {
               disabled={importEnCours !== null}
               onClick={() => scanInputRef.current?.click()}
             >
-              <Upload aria-hidden /> {importEnCours === 'scan' ? 'Analyse OCR…' : 'Scanner une facture'}
+              <Upload aria-hidden /> {importEnCours === 'scan' ? 'Analyse en cours…' : 'Scanner une facture'}
             </button>
           </>
         }
@@ -262,32 +258,26 @@ export function Comptabilite() {
       )}
 
       <div className="grid grid--kpi">
-        <Kpi label="Facturé clients 2026 (HT)" value={formatEurRond(facture)} foot={<Source>journal VE</Source>} />
-        <Kpi label="Encaissé" value={formatEurRond(encaisse)} foot={`${pctEncaisse} % du facturé · journal BQ`} />
-        <Kpi label="Achats fournisseurs (HT)" value={formatEurRond(achats)} foot={<Source>journal AC</Source>} />
-        <Kpi label="Reste à encaisser" value={formatEurRond(resteAEncaisser)} foot="Facturé − encaissé" />
+        <Kpi featured icon={<ArrowUpRight aria-hidden />} label="Facturé clients 2026 (HT)" value={formatEurRond(facture)} foot="Ventes facturées" />
+        <Kpi icon={<TrendingUp aria-hidden />} label="Encaissé" value={formatEurRond(encaisse)} foot={`${pctEncaisse} % du facturé`} />
+        <Kpi icon={<ArrowDownLeft aria-hidden />} label="Achats fournisseurs (HT)" value={formatEurRond(achats)} foot="Achats enregistrés" />
+        <Kpi icon={<Clock aria-hidden />} label="Reste à encaisser" value={formatEurRond(resteAEncaisser)} foot="Facturé − encaissé" />
       </div>
 
       <Card
         title="TVA collectée, déductible et solde"
         icon={<Percent aria-hidden />}
-        action={
-          <div className="row">
-            <Origine api={syntheseLive} />
-            <Source>GET /api/comptabilite/synthese</Source>
-          </div>
-        }
       >
         <div className="grid grid--3">
           <Kpi
             label="TVA collectée (ventes)"
             value={formatEur(tvaCollectee)}
-            foot="Calculée sur le journal VE (taux 5,5 % / 10 % / 20 %)"
+            foot="Ventes (taux 5,5 % / 10 % / 20 %)"
           />
           <Kpi
             label="TVA déductible (achats)"
             value={formatEur(tvaDeductible)}
-            foot="Calculée sur le journal AC et les factures fournisseurs (20 %)"
+            foot="Achats et factures fournisseurs (20 %)"
           />
           <Kpi
             label={soldeTva >= 0 ? 'Solde TVA à reverser' : 'Crédit de TVA'}
@@ -301,28 +291,25 @@ export function Comptabilite() {
         title="Flux mensuels 2026"
         icon={<BarChart3 aria-hidden />}
         action={
-          <div className="row">
-            <Origine api={syntheseLive} />
-            <div className="tabs" role="tablist" aria-label="Affichage">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={vue === 'graphique'}
-                className={vue === 'graphique' ? 'tab active' : 'tab'}
-                onClick={() => setVue('graphique')}
-              >
-                <BarChart3 aria-hidden /> Graphique
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={vue === 'tableau'}
-                className={vue === 'tableau' ? 'tab active' : 'tab'}
-                onClick={() => setVue('tableau')}
-              >
-                <Table2 aria-hidden /> Tableau
-              </button>
-            </div>
+          <div className="tabs" role="tablist" aria-label="Affichage">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={vue === 'graphique'}
+              className={vue === 'graphique' ? 'tab active' : 'tab'}
+              onClick={() => setVue('graphique')}
+            >
+              <BarChart3 aria-hidden /> Graphique
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={vue === 'tableau'}
+              className={vue === 'tableau' ? 'tab active' : 'tab'}
+              onClick={() => setVue('tableau')}
+            >
+              <Table2 aria-hidden /> Tableau
+            </button>
           </div>
         }
       >
@@ -333,11 +320,6 @@ export function Comptabilite() {
               {s.label}
             </span>
           ))}
-          <Source>
-            {syntheseLive
-              ? `${syntheseReq.data!.nb_mouvements} écritures en base`
-              : 'export_compta_2026_cabinet.csv'}
-          </Source>
         </div>
         {vue === 'graphique' ? (
           <GraphiqueMensuel donnees={serie} />
@@ -375,12 +357,9 @@ export function Comptabilite() {
           icon={<TrendingUp aria-hidden />}
           flush
           action={
-            <div className="row">
-              <Origine api={syntheseLive} />
-              <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                CA − achats − MO réelle (55 € HT/h)
-              </span>
-            </div>
+            <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
+              CA − achats − MO réelle (55 € HT/h)
+            </span>
           }
         >
           <div className="table-wrap">
@@ -402,7 +381,12 @@ export function Comptabilite() {
                   const tone = m.taux_marge_pct >= 30 ? 'success' : m.taux_marge_pct >= 15 ? 'warning' : 'danger'
                   return (
                     <tr key={m.client}>
-                      <td><strong>{m.client}</strong></td>
+                      <td>
+                        <div className="client-cell">
+                          <ClientAvatar name={m.client} />
+                          <strong>{m.client}</strong>
+                        </div>
+                      </td>
                       <td className="right num">{formatEur(m.ca_facture_ht)}</td>
                       <td className="right num">{formatEur(m.ca_encaisse)}</td>
                       <td className="right num">{formatEur(m.cout_achats)}</td>
@@ -429,12 +413,9 @@ export function Comptabilite() {
         icon={<ReceiptText aria-hidden />}
         flush
         action={
-          <div className="row">
-            <Origine api={facturesLive} />
-            <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-              {facturesLive ? `${listeFactures.length} factures en base` : 'Transcrites depuis les scans'}
-            </span>
-          </div>
+          <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
+            {listeFactures.length} factures
+          </span>
         }
       >
         <div className="table-wrap">
@@ -457,9 +438,6 @@ export function Comptabilite() {
                 <tr key={`${f.numero}-${f.fournisseur}`}>
                   <td>
                     <span className="mono">{f.numero}</span>
-                    <div style={{ marginTop: 4 }} title={f.scan}>
-                      <Source>{f.scan.replace(/^scan_/, '').replace(/\.(jpg|jpeg|png|pdf)$/i, '')}</Source>
-                    </div>
                   </td>
                   <td>
                     <strong>{f.fournisseur}</strong>

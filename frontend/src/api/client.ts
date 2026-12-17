@@ -836,6 +836,4 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ transcription, modele_stt }),
     }).then(versDevisVocal),
-  validerDevis: (numero: string) =>
-    requete<DevisApi>(`/devis/${encodeURIComponent(numero)}/valider`, { method: 'POST' }).then(versDevis),
 }

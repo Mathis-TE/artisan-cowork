@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, ClipboardList, FileDown, Plus, Save, ScrollText, ShieldCheck, Trash2, UserRound, Wrench } from 'lucide-react'
-import { Alert, Badge, Card, EtatChargement, Origine, PageHeader, Source, Tva } from '../components/ui'
+import { Alert, Badge, Card, EtatChargement, PageHeader, Tva } from '../components/ui'
 import { api, type DevisDetail, type DevisEnregistre, type PreDevisChiffre, type PreDevisDemande } from '../api/client'
 import { useApi } from '../api/useApi'
 import { formatEur, formatNombre } from '../lib/format'
@@ -201,7 +201,7 @@ export function PreDevisEditeur() {
       <PageHeader
         eyebrow={enregistre ? `Devis · ${enregistre.numero}` : 'Nouveau pré-devis'}
         title={client.trim() || 'Nouveau pré-devis'}
-        description="Chaque ligne est chiffrée par le moteur du backend (prix, pose, TVA par règle). Toute modification d'un devis validé demande une nouvelle validation."
+        description="Chaque ligne est chiffrée automatiquement selon le catalogue et les règles de TVA. Toute modification d'un devis validé demande une nouvelle validation."
         actions={
           <>
             <Link to="/pre-devis" className="btn btn--ghost">
@@ -260,7 +260,7 @@ export function PreDevisEditeur() {
               </div>
             </Card>
 
-            <Card title="Majorations de chantier" icon={<Wrench aria-hidden />} action={<Origine api />}>
+            <Card title="Majorations de chantier" icon={<Wrench aria-hidden />}>
               <div className="stack">
                 <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>Appliquées à la pose de toutes les lignes.</span>
                 <EtatChargement chargement={regles.chargement && !regles.data} erreur={regles.erreur} recharger={regles.recharger} />
@@ -270,8 +270,6 @@ export function PreDevisEditeur() {
                       onChange={() => changer(setChantier)(basculer(chantier, m.code))} />
                     <span>
                       {COURT[m.code] ?? m.condition} <strong>+{formatNombre(m.majoration_pose_pct)} %</strong>
-                      <br />
-                      <Source rule>{m.code}</Source>
                     </span>
                   </label>
                 ))}
@@ -284,12 +282,6 @@ export function PreDevisEditeur() {
               title="Lignes du devis"
               icon={<ClipboardList aria-hidden />}
               flush
-              action={
-                <div className="row">
-                  <Origine api />
-                  <Source>POST /api/pre-devis/calculer</Source>
-                </div>
-              }
             >
               <EtatChargement chargement={produits.chargement && !produits.data} erreur={produits.erreur} recharger={produits.recharger} />
               <div className="table-wrap" style={{ opacity: calculEnCours ? 0.6 : 1, transition: 'opacity 150ms' }}>
@@ -332,7 +324,7 @@ export function PreDevisEditeur() {
                             </div>
                             {c && (
                               <div className="muted" style={{ fontSize: 'var(--text-xs)', marginTop: 4 }}>
-                                PU {formatEur(c.puVenteHt)} · {formatNombre(c.heuresPose)} h de pose · {c.source}
+                                PU {formatEur(c.puVenteHt)} · {formatNombre(c.heuresPose)} h de pose
                               </div>
                             )}
                           </td>
@@ -347,7 +339,6 @@ export function PreDevisEditeur() {
                             {c && (
                               <div className="stack" style={{ gap: 4 }} title={c.explicationTva}>
                                 <Tva taux={c.tva} />
-                                <Source rule>{c.regleTva}</Source>
                               </div>
                             )}
                           </td>
@@ -426,9 +417,9 @@ export function PreDevisEditeur() {
                         l'attestation se suivent depuis la <Link to="/pre-devis">liste des devis</Link>.
                       </>
                     ) : enregistre && modifie ? (
-                      'Modifications non enregistrées : enregistrez pour rechiffrer le devis en base (il devra être revalidé).'
+                      'Modifications non enregistrées : enregistrez pour recalculer le devis (il devra être revalidé).'
                     ) : enregistre ? (
-                      `Enregistré en base (${formatEur(enregistre.totalTtc)} TTC). Cochez chaque contrôle pour le valider.`
+                      `Enregistré (${formatEur(enregistre.totalTtc)} TTC). Cochez chaque contrôle pour le valider.`
                     ) : (
                       'Le devis est enregistré en brouillon, puis validé par Bruno avant tout envoi.'
                     )}

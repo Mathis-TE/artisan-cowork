@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Coffee, OctagonAlert, AlertTriangle, Info } from 'lucide-react'
-import { Badge, EtatChargement, Origine, PageHeader, Source } from '../components/ui'
+import { Badge, EtatChargement, PageHeader } from '../components/ui'
 import { chargerAlertes, type AlerteAffichee } from '../api/alertes'
 import { useApi } from '../api/useApi'
 import type { Severite } from '../data/types'
@@ -50,7 +50,9 @@ export function Alertes() {
       />
 
       <section className="brief">
-        <Coffee aria-hidden />
+        <span className="brief__icon" aria-hidden>
+          <Coffee />
+        </span>
         <div>
           <span className="eyebrow">Brief du {formatDateLongue(DATE_BRIEF)}</span>
           {data ? (
@@ -97,10 +99,8 @@ export function Alertes() {
                       <h3>{a.titre}</h3>
                       <Badge tone={severite[a.severite].tone}>{severite[a.severite].label}</Badge>
                       <Badge plain>{a.module}</Badge>
-                      <Origine api={a.api} />
                     </div>
                     <p className="muted">{a.detail}</p>
-                    <Source rule>{a.source}</Source>
                   </div>
                   <button
                     type="button"

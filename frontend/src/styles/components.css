@@ -1,22 +1,28 @@
-/* ---------- Boutons ---------- */
+/* ---------- Boutons produit (pilules tactiles HubSpot × Recallo) ---------- */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  height: 38px;
-  padding: 0 var(--space-4);
+  height: 40px;
+  padding: 0 18px;
   border: 1px solid transparent;
-  border-radius: var(--radius-full); /* boutons en pilule, comme sur le site */
+  border-radius: var(--radius-full);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
   transition:
     background var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
     transform var(--duration-fast) var(--ease-out);
+}
+
+.btn:hover {
+  text-decoration: none;
 }
 
 .btn:active:not(:disabled) {
@@ -26,32 +32,53 @@
 .btn:disabled,
 .btn.is-disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.48;
+  box-shadow: none;
 }
 
 .btn svg {
   width: 16px;
   height: 16px;
+  flex-shrink: 0;
 }
 
 .btn--primary {
-  background: var(--color-action);
+  background: var(--gradient-brand);
   color: var(--color-action-text);
+  box-shadow: var(--shadow-brand), inset 0 1px 0 rgb(255 255 255 / 0.22);
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: var(--color-action-hover);
+  filter: brightness(1.04);
+  color: var(--color-action-text);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -4px rgb(242 85 26 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+
+.btn--dark {
+  background: var(--ardoise-900);
+  color: var(--papier-0);
+  box-shadow: 0 6px 16px -4px rgb(25 24 23 / 0.25);
+}
+
+.btn--dark:hover:not(:disabled) {
+  background: var(--ardoise-800);
+  color: var(--papier-0);
+  transform: translateY(-1px);
 }
 
 .btn--secondary {
   background: var(--color-surface);
   border-color: var(--color-border-strong);
   color: var(--color-text);
+  box-shadow: var(--shadow-sm);
 }
 
 .btn--secondary:hover:not(:disabled) {
   background: var(--color-surface-sunken);
   border-color: var(--ardoise-400);
+  color: var(--color-text);
+  transform: translateY(-1px);
 }
 
 .btn--ghost {
@@ -70,18 +97,21 @@
 }
 
 .btn--sm {
-  height: 30px;
-  padding: 0 var(--space-3);
+  height: 32px;
+  padding: 0 13px;
   font-size: var(--text-xs);
 }
 
-/* ---------- Cartes ---------- */
+/* ---------- Cartes Bento ---------- */
 
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
+  transition:
+    box-shadow var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out);
 }
 
 .card__header {
@@ -89,77 +119,186 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
+  padding: 18px 22px;
   border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.card__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.card__icon-box {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-accent);
+  flex-shrink: 0;
+}
+
+.card__icon-box svg {
+  width: 17px;
+  height: 17px;
 }
 
 .card__header h3 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  font-size: 1.02rem;
 }
 
-.card__header h3 svg {
-  width: 18px;
-  height: 18px;
-  color: var(--color-brand-accent);
+.card__subtitle {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--color-text-muted);
+  margin-top: 2px;
 }
 
 .card__body {
-  padding: var(--space-5);
+  padding: 22px;
 }
 
 .card__body--flush {
   padding: 0;
 }
 
-/* ---------- KPI ---------- */
+/* ---------- KPI Bento (avec variante Héro Corail façon Recallo) ---------- */
 
 .kpi {
-  padding: var(--space-5);
+  position: relative;
+  overflow: hidden;
+  padding: 22px;
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+.kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.kpi__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 
 .kpi__label {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-semibold);
+}
+
+.kpi__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-brand-accent);
+  flex-shrink: 0;
+}
+
+.kpi__icon svg {
+  width: 17px;
+  height: 17px;
 }
 
 .kpi__value {
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-semibold);
-  line-height: 1;
-  letter-spacing: -0.02em;
+  font-size: 2.35rem;
+  font-weight: var(--weight-bold);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums lining-nums;
+  color: var(--color-text);
 }
 
 .kpi__value small {
   font-size: var(--text-md);
   color: var(--color-text-muted);
   font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
-  margin-left: var(--space-1);
+  font-weight: var(--weight-semibold);
+  margin-left: 4px;
 }
 
 .kpi__foot {
   font-size: var(--text-xs);
   color: var(--color-text-muted);
+  margin-top: auto;
 }
 
-/* ---------- Badges (statuts) ---------- */
+/* Variante Héro Corail-Orange (inspirée directement des cartes Recallo / HubSpot) */
+.kpi--featured {
+  background: var(--gradient-hero);
+  border-color: transparent;
+  color: var(--papier-0);
+  box-shadow: 0 14px 32px -8px rgb(242 84 27 / 0.42);
+}
+
+.kpi--featured::after {
+  content: '';
+  position: absolute;
+  right: -28px;
+  top: -28px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.24) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.kpi--featured:hover {
+  box-shadow: 0 18px 38px -8px rgb(242 84 27 / 0.52);
+}
+
+.kpi--featured .kpi__label,
+.kpi--featured .kpi__value,
+.kpi--featured .kpi__value small,
+.kpi--featured .kpi__foot {
+  color: var(--papier-0);
+}
+
+.kpi--featured .kpi__label {
+  opacity: 0.92;
+}
+
+.kpi--featured .kpi__foot {
+  opacity: 0.88;
+}
+
+.kpi--featured .kpi__icon {
+  background: rgb(255 255 255 / 0.2);
+  border-color: rgb(255 255 255 / 0.25);
+  color: var(--papier-0);
+  backdrop-filter: blur(6px);
+}
+
+/* ---------- Badges (statuts pilules pastel) ---------- */
 
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 22px;
-  padding: 0 var(--space-2);
+  height: 24px;
+  padding: 0 10px;
   border-radius: var(--radius-full);
-  font-size: var(--text-xs);
+  font-size: 11.5px;
   font-weight: var(--weight-semibold);
   white-space: nowrap;
   background: var(--color-surface-muted);
@@ -208,47 +347,17 @@
   color: var(--papier-50);
 }
 
-/* ---------- Puce de source (traçabilité) ----------
-   Élément signature : chaque chiffre affiche la règle ou la source
-   qui le justifie (exigence CDCF §5.2). */
-
-.source {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--color-text-muted);
-  background: var(--color-surface-sunken);
-  white-space: nowrap;
-}
-
-.source svg {
-  width: 11px;
-  height: 11px;
-}
-
-.source--rule {
-  border-color: var(--chene-300);
-  color: var(--chene-700);
-  background: var(--chene-50);
-}
-
 /* ---------- Taux de TVA ---------- */
 
 .tva {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 48px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-xs);
+  min-width: 52px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  font-size: 11.5px;
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
@@ -264,27 +373,27 @@
 }
 
 .tva--20 {
-  background: var(--ardoise-200);
-  color: var(--ardoise-800);
+  background: var(--color-surface-muted);
+  color: var(--ardoise-700);
 }
 
-/* ---------- Tableaux ---------- */
+/* ---------- Tableaux CRM ---------- */
 
 .table th {
   text-align: left;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
+  font-size: 11px;
+  font-weight: var(--weight-bold);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-  padding: var(--space-3) var(--space-4);
+  letter-spacing: 0.06em;
+  color: var(--color-text-faint);
+  padding: 13px 18px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-sunken);
   white-space: nowrap;
 }
 
 .table td {
-  padding: var(--space-3) var(--space-4);
+  padding: 14px 18px;
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--color-border-subtle);
   vertical-align: middle;
@@ -295,7 +404,7 @@
 }
 
 .table tbody tr {
-  transition: background var(--duration-fast);
+  transition: background var(--duration-fast) var(--ease-out);
 }
 
 .table tbody tr:hover {
@@ -310,59 +419,74 @@
   overflow-x: auto;
 }
 
+.client-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.client-cell__info {
+  min-width: 0;
+}
+
 /* ---------- Alertes ---------- */
 
 .alert {
   display: flex;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: 14px 18px;
   border-radius: var(--radius-md);
-  border-left: 3px solid currentColor;
+  border: 1px solid transparent;
   font-size: var(--text-sm);
 }
 
 .alert svg {
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   margin-top: 1px;
 }
 
 .alert strong {
   display: block;
   color: var(--color-text);
+  margin-bottom: 2px;
 }
 
 .alert p {
-  color: var(--color-text-muted);
+  color: var(--color-text-body);
 }
 
 .alert--danger {
   background: var(--color-danger-soft);
+  border-color: rgb(196 54 44 / 0.18);
   color: var(--color-danger);
 }
 
 .alert--warning {
   background: var(--color-warning-soft);
+  border-color: rgb(166 99 8 / 0.18);
   color: var(--color-warning);
 }
 
 .alert--info {
   background: var(--color-info-soft);
+  border-color: rgb(37 99 166 / 0.18);
   color: var(--color-info);
 }
 
 .alert--success {
   background: var(--color-success-soft);
+  border-color: rgb(31 122 76 / 0.18);
   color: var(--color-success);
 }
 
-/* ---------- Champs ---------- */
+/* ---------- Champs & Formulaires ---------- */
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 6px;
 }
 
 .field label {
@@ -372,12 +496,19 @@
 }
 
 .input {
-  height: 38px;
-  padding: 0 var(--space-3);
+  height: 40px;
+  padding: 0 13px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   font-size: var(--text-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.input:hover:not(:disabled) {
+  border-color: var(--ardoise-400);
 }
 
 .input::placeholder {
@@ -386,21 +517,21 @@
 
 .input:focus {
   outline: none;
-  border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px var(--chene-100);
+  border-color: var(--color-brand-accent);
+  box-shadow: 0 0 0 3.5px rgb(255 92 53 / 0.16);
 }
 
 .check {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: 10px;
   font-size: var(--text-sm);
   cursor: pointer;
 }
 
 .check input {
   margin-top: 3px;
-  accent-color: var(--color-brand);
+  accent-color: var(--color-brand-accent);
   width: 16px;
   height: 16px;
 }
@@ -419,6 +550,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--color-brand-accent);
+  transition: width var(--duration-base) var(--ease-out);
 }
 
 /* ---------- Divers ---------- */
@@ -431,23 +563,25 @@
 }
 
 .eyebrow {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: var(--weight-bold);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--color-brand);
 }
 
 .empty {
-  padding: var(--space-8);
+  padding: var(--space-10);
   text-align: center;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
 .stack > .badge,
-.stack > .tva,
-.stack > .source {
+.stack > .tva {
   align-self: flex-start;
 }
 

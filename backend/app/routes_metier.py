@@ -44,7 +44,7 @@ from .services.ingestion import (
 router = APIRouter()
 
 MOIS_FR = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."]
-ORDRE_PIPELINE = ["brouillon", "non_renseigne", "a_refaire", "envoye", "en_attente", "relance", "signe", "perdu"]
+ORDRE_PIPELINE = ["brouillon", "envoye", "en_attente", "relance", "signe", "refuse"]
 TAUX_HORAIRE_MO_REEL = 55.0  # coût horaire main-d'œuvre Atelier Michel (€ HT/h)
 
 
@@ -249,8 +249,8 @@ def crm_dashboard(db: Session = Depends(get_db)):
             "montant_ht": round(sum(float(d.total_ht or 0) for d in filtres), 2),
         })
 
-    en_cours = sum(par_statut.get(s, 0) for s in ("brouillon", "a_refaire", "envoye", "en_attente", "relance"))
-    denom = par_statut.get("signe", 0) + par_statut.get("perdu", 0) + par_statut.get("envoye", 0)
+    en_cours = sum(par_statut.get(s, 0) for s in ("brouillon", "envoye", "en_attente", "relance"))
+    denom = par_statut.get("signe", 0) + par_statut.get("refuse", 0) + par_statut.get("envoye", 0)
     taux_signature = round((par_statut.get("signe", 0) / denom) * 100.0, 1) if denom > 0 else 0.0
     ca_signe_ht = round(sum(float(d.total_ht or 0) for d in tous_devis if d.statut == "signe"), 2)
     ca_encaisse_ht = round(
