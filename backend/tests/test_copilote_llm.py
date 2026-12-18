@@ -9,7 +9,7 @@ from app.copilote.llm import HF_BASE_URL_PAR_DEFAUT, LLMNonConfigure, creer_chat
 @pytest.fixture(autouse=True)
 def env_vide(monkeypatch):
     for nom in ("LLM_FOURNISSEUR", "LLM_MODEL", "OLLAMA_URL", "LLM_NUM_CTX", "HF_TOKEN", "HUGGINGFACEHUB_API_TOKEN",
-                "HF_BASE_URL", "GROQ_API_KEY", "LLM_REASONING_EFFORT"):
+                "HF_BASE_URL", "GROQ_API_KEY", "LLM_REASONING_EFFORT", "LLM_MAX_TOKENS", "GEMINI_API_KEY", "GEMINI_MODEL"):
         monkeypatch.delenv(nom, raising=False)
 
 
