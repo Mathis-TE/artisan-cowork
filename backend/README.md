@@ -38,6 +38,13 @@ uvicorn app.main:app --reload    # http://localhost:8000
 | GET | `/graphe/catalogue` · `/graphe/produits/{ref}` · `/graphe/regles/{code}` | Référentiel lu dans le graphe Neo4j, avec sources |
 | GET | `/graphe/tva?ref=…&contextes=logement_plus_2_ans` | TVA décidée par le graphe : règle, justification, sources |
 | GET | `/graphe/majorations?contraintes=…` · `/graphe/accords` | Majorations de pose, accords en vigueur |
+| GET / POST | `/notes-chantier` | Lister les notes et analyser une nouvelle note |
+| POST | `/notes-chantier/upload` · `/notes-chantier/{note_id}/analyser` | Importer une note texte ou relancer son extraction |
+| GET | `/crm/dashboard` · `/crm/clients` · `/crm/planning` | Indicateurs du CRM, clients et planning |
+| GET | `/comptabilite/synthese` | Flux, TVA et marges des chantiers |
+| POST | `/comptabilite/import-csv` | Importer un export comptable |
+| GET | `/factures-fournisseurs` | Lister les factures fournisseurs |
+| POST | `/factures-fournisseurs/scanner` | Extraire les informations d'une facture et contrôler les tarifs |
 | POST | `/vocal/transcrire` | Mémo vocal (mp3, m4a, wav, webm, ogg ; 25 Mo max) transcrit par Whisper |
 | POST | `/vocal/devis` | Transcription -> pré-devis rédigé par un LLM -> chiffré par le moteur et enregistré en **brouillon** |
 | POST | `/vocal/audio-vers-devis` | Les deux étapes en un appel |
@@ -69,7 +76,9 @@ app/
   models.py       tables SQL
   schemas.py      contrat d'API (Pydantic) — miroir de frontend/src/data/types.ts
   routes.py       endpoints
+  routes_metier.py  notes, CRM, planning, comptabilité et factures fournisseurs
   seed.py         chargement du référentiel Excel
+  services/       ingestion des données métier et des fichiers importés
   graph/          graphe Neo4j : ontologie.py (savoir explicité) · extraction.py (Excel -> nœuds) · charger.py (script de chargement) · deriver.py (éligibilités calculées) · raisonnement.py (décision TVA sourcée)
   copilote/       outils.py (outils LangChain sur le graphe) · agent.py (agent LangGraph) · llm.py (modèles de chat et schéma Neo4jGraph) · evaluer.py (banc d'essai)
   routes_copilote.py  routes /graphe et /copilote
