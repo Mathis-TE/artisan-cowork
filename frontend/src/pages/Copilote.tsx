@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { MessageSquare, RotateCcw, Send, Waypoints } from 'lucide-react'
-import { Alert, Badge, Card, PageHeader, Source } from '../components/ui'
+import { MessageSquare, RotateCcw, Send } from 'lucide-react'
+import { Alert, Card, PageHeader, Source } from '../components/ui'
 import { api, type MessageCopilote, type ReponseCopilote } from '../api/client'
 
 const SUGGESTIONS = [
@@ -9,16 +9,6 @@ const SUGGESTIONS = [
   "Quels fournisseurs ont un accord en vigueur aujourd'hui ?",
   'Chantier au 3e étage sans ascenseur : quelle majoration de pose ?',
 ]
-
-const NOMS_OUTILS: Record<string, string> = {
-  catalogue: 'Catalogue',
-  fiche_produit: 'Fiche produit',
-  regle_tva: 'Règle de TVA',
-  majorations: 'Majorations',
-  accords_fournisseurs: 'Accords fournisseurs',
-  detail_regle: 'Détail de règle',
-  requete_cypher: 'Requête Cypher (lecture seule)',
-}
 
 interface Echange {
   question: string
@@ -49,30 +39,6 @@ export function TexteReponse({ texte }: { texte: string }) {
   }
   viderPuces()
   return <div className="copilote__texte">{blocs}</div>
-}
-
-export function CheminGraphe({ reponse }: { reponse: ReponseCopilote }) {
-  if (!reponse.outils.length) return null
-  return (
-    <details className="copilote__chemin">
-      <summary>
-        <Waypoints aria-hidden />
-        Chemin dans le graphe · {reponse.outils.length} appel{reponse.outils.length > 1 ? 's' : ''}
-      </summary>
-      <ol>
-        {reponse.outils.map((o, i) => (
-          <li key={i}>
-            <strong>{NOMS_OUTILS[o.nom] ?? o.nom}</strong>{' '}
-            <code>{JSON.stringify(o.arguments)}</code>
-            {o.erreur && <Badge tone="danger">{o.erreur}</Badge>}
-          </li>
-        ))}
-      </ol>
-      <p className="copilote__meta">
-        Modèle : {reponse.modele} · {reponse.jetons} jetons
-      </p>
-    </details>
-  )
 }
 
 export function Copilote() {
@@ -126,7 +92,7 @@ export function Copilote() {
       <PageHeader
         eyebrow="Question au référentiel"
         title="Demandez au copilote"
-        description="Les réponses viennent du graphe de connaissances : produits, règles RGE et TVA, accords. Chacune cite ses sources."
+        description="Les réponses viennent des référentiels de l'atelier : produits, règles RGE et TVA, accords. Chacune cite ses sources."
         actions={
           echanges.length > 0 && (
             <button className="btn btn--secondary" onClick={() => setEchanges([])} disabled={enCours}>
@@ -155,7 +121,7 @@ export function Copilote() {
           {echanges.map((e, i) => (
             <div key={i} className="copilote__echange">
               <div className="copilote__question">{e.question}</div>
-              {!e.reponse && !e.erreur && <div className="copilote__attente">Le copilote interroge le graphe…</div>}
+              {!e.reponse && !e.erreur && <div className="copilote__attente">Le copilote cherche la réponse…</div>}
               {e.erreur && (
                 <Alert tone="danger" title="Le copilote n'a pas pu répondre">
                   {e.erreur}
@@ -178,7 +144,6 @@ export function Copilote() {
                       ))}
                     </div>
                   )}
-                  <CheminGraphe reponse={e.reponse} />
                 </div>
               )}
             </div>
