@@ -4,8 +4,9 @@
 
 Application web qui aide Bruno, codirigeant des Ateliers Michel, à chiffrer ses devis et à piloter son activité.
 
-**Plateforme en ligne : https://frontend-production-a31b468e.up.railway.app** (accès protégé : demandez les
-identifiants à l'équipe).
+**Plateforme en ligne : https://frontend-production-a31b468e.up.railway.app** (accès protégé : les
+identifiants sont dans ce [dossier Drive privé](https://drive.google.com/drive/folders/1bVI-L4cth2U3rd-Dr7qQlLYncOQsIQOu),
+ouvert aux correcteurs).
 
 ![Tableau de bord du Copilote Ateliers Michel : affaires en cours, devis, taux de signature, chiffre facturé et pipeline des affaires](docs/captures/tableau-de-bord.png)
 
@@ -70,6 +71,13 @@ ajouter des notes et générer le devis.
 Le schéma se modifie dans [Excalidraw](https://excalidraw.com) : ouvrez
 [`docs/architecture/architecture.excalidraw`](docs/architecture/architecture.excalidraw) (menu ☰ → *Ouvrir*), puis
 réexportez le PNG (☰ → *Exporter l'image* → PNG, échelle 2×) sous `docs/architecture/architecture.png`.
+
+Le graphe de connaissances, tel qu'il est chargé dans Neo4j AuraDB. Les produits sont reliés à leur fournisseur, à leur
+catégorie, aux règles RGE et TVA qui s'y appliquent et aux appellations utilisées par Bruno (alias). Les fournisseurs
+sont reliés à leurs accords négociés. C'est ce graphe que le copilote parcourt pour répondre et citer ses sources (détail dans
+[`docs/ontologie_graphe.md`](docs/ontologie_graphe.md)).
+
+![Graphe de connaissances dans Neo4j : produits, fournisseurs, règles RGE et TVA, accords, catégories et alias](docs/captures/graphe-neo4j.png)
 
 Organisation du dépôt :
 
