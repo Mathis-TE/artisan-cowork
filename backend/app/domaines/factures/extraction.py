@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pydantic import BaseModel, Field
 
 from ...copilote.alias import ALIAS_NORMALISES, normaliser
+from ...prompts import charger
 
 
 class LigneFacture(BaseModel):
@@ -32,12 +33,7 @@ class FactureExtraite(BaseModel):
 
 Appelant = Callable[[str], FactureExtraite]
 
-CONSIGNE = """Voici le texte lu (OCR) sur une facture fournisseur reçue par Bruno, menuisier.
-Recopie les champs demandés, sans rien inventer ni recalculer. Les montants sont des nombres (point décimal).
-
-Texte de la facture :
-{texte}
-"""
+CONSIGNE = charger("facture")  # app/prompts/facture.txt
 
 
 def appelant_facture(chat) -> Appelant:

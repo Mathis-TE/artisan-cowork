@@ -24,15 +24,11 @@ from ..imports.referentiel import chemin_referentiel
 from .agent import repondre
 from .llm import creer_chat, fournisseur, nom_modele, schema_graphe
 from .outils import Outils, outils_langchain
+from ..prompts import charger
 
 QUESTIONS = Path(__file__).with_name("questions_bruno.json")
 
-PROMPT_TABLEUR = """Tu es le copilote des Ateliers Michel, une menuiserie RGE près d'Angers. Tu réponds à Bruno, \
-qui chiffre les devis. Voici son référentiel complet (export de son classeur Excel, un onglet par bloc).
-
-{tableur}
-
-Réponds en français, brièvement, en citant le code de la règle utilisée. Date du jour : {aujourdhui}."""
+PROMPT_TABLEUR = charger("banc_essai_tableur")  # app/prompts/banc_essai_tableur.txt
 
 
 def normaliser(texte: str) -> str:

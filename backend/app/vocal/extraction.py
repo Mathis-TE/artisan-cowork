@@ -18,6 +18,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from ..copilote.llm import creer_chat
+from ..prompts import charger
 
 
 class LigneExtraite(BaseModel):
@@ -43,24 +44,7 @@ class DevisExtrait(BaseModel):
         default=[], description="Informations manquantes, incertaines ou reportées, à faire confirmer par Bruno")
 
 
-CONSIGNES = """Tu es l'assistant des Ateliers Michel, menuiserie. Tu reçois la transcription automatique d'un mémo
-vocal enregistré par un commercial pendant ou après une visite de chantier. Tu remplis le pré-devis correspondant.
-
-Règles :
-1. N'utilise que les références du catalogue ci-dessous. Choisis celle dont la catégorie, le matériau et le type
-   correspondent le mieux à ce qui est dit. S'il y a plusieurs candidates, prends la plus proche et dis-le dans
-   zones_ombre. Un produit d'un autre type ou d'un autre matériau n'est jamais un substitut : un volet battant
-   n'est pas un volet roulant, une fenêtre bois n'est pas une fenêtre PVC. Si le catalogue n'a pas le produit
-   demandé, ne crée pas de ligne : écris dans zones_ombre « Produit absent du catalogue : … ».
-2. Quantité : celle qui est dite. Si elle ne l'est pas, mets 1 et signale-le dans zones_ombre.
-3. Ne calcule aucun prix, aucune TVA, aucun total : le logiciel s'en charge.
-4. Majorations : un code seulement si la transcription décrit la contrainte (dépose de l'ancien dormant,
-   étage sans ascenseur ou accès difficile, hyper-centre ou zone ABF).
-5. Ce que le client reporte (« on verra plus tard ») n'entre pas dans les lignes : signale-le dans zones_ombre.
-6. Ignore les hésitations (« euh », « donc »). La transcription peut contenir des erreurs de reconnaissance :
-   interprète-les avec le vocabulaire de la menuiserie et signale celles qui restent douteuses.
-7. Client : le nom de famille cité, souvent au début du mémo (« Rouxel », « visite Gaudin »), tel quel.
-8. Les zones_ombre sont des phrases courtes en français, une par point à vérifier."""
+CONSIGNES = charger("devis_vocal")  # app/prompts/devis_vocal.txt
 
 # Mots qui trahissent une incohérence entre ce qui a été dit et le produit retenu par le LLM.
 MATERIAUX = {"alu": ("alu", "aluminium"), "PVC": ("pvc",), "bois": ("bois", "chêne", "chene", "mélèze", "meleze")}

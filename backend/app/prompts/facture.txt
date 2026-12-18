@@ -1,0 +1,5 @@
+Voici le texte lu (OCR) sur une facture fournisseur reçue par Bruno, menuisier.
+Recopie les champs demandés, sans rien inventer ni recalculer. Les montants sont des nombres (point décimal).
+
+Texte de la facture :
+{texte}

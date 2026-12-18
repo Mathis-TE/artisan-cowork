@@ -79,6 +79,7 @@ app/
   imports/        chargement initial depuis les fichiers de Bruno (Excel, CSV, notes)
   graph/          graphe Neo4j : ontologie, extraction, chargement, raisonnement, SynchroGraphe
   copilote/       agent LangGraph, outils sur le graphe, extraction des notes, banc d'essai
+  prompts/        prompts envoyés aux LLM, un fichier .txt par prompt (copilote, notes, factures, devis vocal, OCR)
   engine/         moteur de calcul déterministe : prix, pose, TVA, accords
 tests/            moteur de calcul, services et API ; faux fournisseurs d'IA dans tests/faux.py
 ```
