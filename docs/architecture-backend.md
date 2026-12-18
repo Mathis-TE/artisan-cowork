@@ -36,7 +36,7 @@ backend/app/
     copilote/          outils du graphe et questions au LLM                  ServiceGraphe, ServiceCopilote
 
   ia/                fournisseurs d'IA externes, derrière une interface commune
-    ocr.py             LecteurImage -> OcrMistral, VisionGroq, LecteurAvecRepli
+    ocr.py             LecteurImage -> VisionGroq (Qwen sur Groq)
     transcription.py   Transcripteur -> WhisperGroq
   imports/           chargement initial depuis les fichiers de Bruno (Excel, CSV, notes), une seule fois
   graph/             graphe Neo4j : ontologie, chargement, raisonnement, SynchroGraphe (base -> graphe)
@@ -60,7 +60,7 @@ app.dependency_overrides[get_lecteur_image] = lambda: LecteurFixe("baie 240 alu"
 Les faux fournisseurs réutilisables sont dans `backend/tests/faux.py`.
 
 **Un fournisseur d'IA se remplace sans toucher aux domaines.** `ServiceNotes` demande un `LecteurImage` et ignore
-lequel il reçoit. La bascule Mistral → Groq est elle-même un lecteur (`LecteurAvecRepli`). Pour ajouter un
+lequel il reçoit (`VisionGroq` en service, `LecteurFixe` dans les tests). Pour ajouter un
 fournisseur, on écrit une sous-classe et on l'ajoute à `lecteur_depuis_env` dans `ia/ocr.py`.
 
 **La base et le graphe ne divergent jamais.** `SynchroGraphe.enregistrer` aligne d'abord le graphe et valide

@@ -75,7 +75,7 @@ app/
   schemas.py      contrat d'API (Pydantic)
   socle/          erreurs métier, dépôt de base, stockage des fichiers déposés
   domaines/       referentiel · devis · affaires · planning · comptabilite · factures · alertes · copilote
-  ia/             OCR (Mistral, vision Groq) et transcription (Whisper), derrière une interface commune
+  ia/             OCR (Qwen sur Groq) et transcription (Whisper), derrière une interface commune
   imports/        chargement initial depuis les fichiers de Bruno (Excel, CSV, notes)
   graph/          graphe Neo4j : ontologie, extraction, chargement, raisonnement, SynchroGraphe
   copilote/       agent LangGraph, outils sur le graphe, extraction des notes, banc d'essai

@@ -57,7 +57,6 @@ Le graphe n'a pas besoin d'être chargé à la main : le backend le charge au pr
 | `NEO4J_PASSWORD` | la valeur du fichier AuraDB |
 | `LLM_FOURNISSEUR` | `groq` |
 | `GROQ_API_KEY` | votre clé Groq |
-| `MISTRAL_API_KEY` | facultatif (OCR Mistral, sinon repli sur Groq) |
 | `AUTH_UTILISATEUR` | `bruno` (l'identifiant de connexion) |
 | `AUTH_MOT_DE_PASSE` | un mot de passe solide, **obligatoire en ligne** |
 | `AUTH_SECRET` | une clé aléatoire longue, qui signe le cookie de session (voir ci-dessous) |

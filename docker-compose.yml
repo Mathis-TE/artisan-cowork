@@ -20,8 +20,6 @@ services:
       HF_BASE_URL: ${HF_BASE_URL:-https://router.huggingface.co/v1}
       # Option en ligne : la clé est lu dans le fichier .env (jamais commité)
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      # Notes photo : OCR Mistral (la transcription des vocaux utilise GROQ_API_KEY)
-      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       # Connexion de Bruno : sans AUTH_MOT_DE_PASSE, l'application reste ouverte (local). Voir .env.example.
       AUTH_UTILISATEUR: ${AUTH_UTILISATEUR:-}
       AUTH_MOT_DE_PASSE: ${AUTH_MOT_DE_PASSE:-}

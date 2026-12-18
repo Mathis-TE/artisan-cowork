@@ -2,7 +2,7 @@
 import pytest
 
 from app.dependances import get_lecteur_image, get_transcripteur
-from app.ia.ocr import LecteurAvecRepli, OcrMistral, VisionGroq, lecteur_depuis_env
+from app.ia.ocr import OcrNonConfigure, VisionGroq, lecteur_depuis_env
 from app.ia.transcription import TranscriptionNonConfiguree, WhisperGroq, transcripteur_depuis_env
 from app.main import app
 from app.socle.erreurs import ServiceIndisponible
@@ -30,27 +30,21 @@ def test_photo_renvoie_le_texte_sans_creer_de_note(client, affaire, stockage):
 
 
 def test_photo_sans_cle_503_message_fr(client, affaire, monkeypatch):
-    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     r = _photo(client, affaire)
     assert r.status_code == 503
-    assert r.json()["detail"] == "OCR non configuré : ajoutez MISTRAL_API_KEY ou GROQ_API_KEY."
+    assert r.json()["detail"] == "OCR non configuré : ajoutez GROQ_API_KEY."
 
 
-def test_ocr_mistral_indisponible_bascule_sur_groq():
-    lecteur = LecteurAvecRepli(LecteurFixe(erreur=RuntimeError("402 You need a subscription")),
-                               LecteurFixe("<think>je lis</think>\nbaie 240 alu"))
-    assert lecteur.lire(b"img", "image/jpeg") == "baie 240 alu"
+def test_le_raisonnement_du_modele_est_retire():
+    assert LecteurFixe("<think>je lis</think>\nbaie 240 alu").lire(b"img", "image/jpeg") == "baie 240 alu"
 
 
-def test_le_lecteur_suit_les_cles_configurees(monkeypatch):
-    monkeypatch.setenv("MISTRAL_API_KEY", "x")
+def test_le_lecteur_suit_la_cle_groq(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "y")
-    lecteur = lecteur_depuis_env()
-    assert isinstance(lecteur, LecteurAvecRepli)
-    assert isinstance(lecteur.principal, OcrMistral) and isinstance(lecteur.secours, VisionGroq)
-    monkeypatch.delenv("MISTRAL_API_KEY")
     assert isinstance(lecteur_depuis_env(), VisionGroq)
+    monkeypatch.delenv("GROQ_API_KEY")
+    assert isinstance(lecteur_depuis_env(), OcrNonConfigure)
 
 
 def test_erreur_du_fournisseur_502(client, affaire):

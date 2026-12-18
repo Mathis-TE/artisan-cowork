@@ -44,13 +44,11 @@ Puis ouvrez `.env` et remplissez :
 ```dotenv
 LLM_FOURNISSEUR=groq
 GROQ_API_KEY=gsk_...         # obligatoire pour le copilote, les notes vocales et le scan de factures
-MISTRAL_API_KEY=             # facultatif (voir plus bas)
 ```
 
 | Clé | À quoi elle sert | Où la créer | Coût |
 | :--- | :--- | :--- | :--- |
 | `GROQ_API_KEY` | Copilote (modèle `openai/gpt-oss-120b`), extraction des notes pour le devis assisté, transcription des notes vocales (Whisper), lecture des photos et des factures | https://console.groq.com/keys : se connecter (compte Google ou GitHub), **Create API Key**, copier la clé `gsk_…` (elle n'est affichée qu'une fois) | Gratuit : 100 requêtes par jour pour le copilote et 8 000 jetons par minute |
-| `MISTRAL_API_KEY` | OCR Mistral pour les photos et les factures. **Facultatif** : sans elle, ou si le compte n'a pas d'abonnement, l'application bascule toute seule sur Groq | https://console.mistral.ai/api-keys : **Create new key**. L'OCR exige d'activer la facturation du compte, sinon Mistral répond 402 | Payant à l'usage |
 
 Le code lit ces variables ainsi : `docker-compose.yml` les transmet au conteneur `backend`, puis
 `backend/app/copilote/llm.py` (copilote), `backend/app/ia/transcription.py` (vocal) et
