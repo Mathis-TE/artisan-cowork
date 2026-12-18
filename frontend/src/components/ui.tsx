@@ -158,7 +158,7 @@ export function Alert({
       <Icon aria-hidden />
       <div>
         <strong>{title}</strong>
-        {children && <p>{children}</p>}
+        {children && <div className="alert__detail">{children}</div>}
       </div>
     </div>
   )

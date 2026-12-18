@@ -453,7 +453,7 @@
   margin-bottom: 2px;
 }
 
-.alert p {
+.alert__detail {
   color: var(--color-text-body);
 }
 
