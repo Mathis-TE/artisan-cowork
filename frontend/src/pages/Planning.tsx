@@ -1,3 +1,4 @@
+/** Planning des poses (route /planning) : heures prévues contre heures réelles par chantier. */
 import { useState } from 'react'
 import { CalendarClock, CalendarDays, Gauge, Pencil, Plus } from 'lucide-react'
 import { Badge, Card, EtatChargement, Kpi, PageHeader } from '../components/ui'
@@ -9,6 +10,7 @@ import { formatNombre } from '../lib/format'
 
 const ecartTexte = (e: number | null) => (e === null ? '—' : `${e > 0 ? '+' : ''}${formatNombre(e)} h`)
 
+/** Poses par semaine, avec l'écart d'heures qui sert à ajuster les temps de pose du catalogue. */
 export function Planning() {
   const planning = useApi(metier.planning)
   const p = planning.data

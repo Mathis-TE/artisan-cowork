@@ -10,6 +10,9 @@ from neo4j import Driver, GraphDatabase
 
 
 def creer_driver() -> Driver:
+    """Driver Neo4j configuré par l'environnement. Il ne se connecte qu'à la première requête : l'API démarre même
+    si le graphe est absent.
+    """
     uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
     mot_de_passe = os.getenv("NEO4J_PASSWORD")
     auth = (os.getenv("NEO4J_USER", "neo4j"), mot_de_passe) if mot_de_passe else None

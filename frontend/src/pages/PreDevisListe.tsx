@@ -1,3 +1,4 @@
+/** Liste des devis enregistrés (route /pre-devis) : statut, attestation TVA, relances. */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, FileDown, FilePlus2, FileSignature, NotebookPen, Pencil, Trash2 } from 'lucide-react'
@@ -13,6 +14,7 @@ const STATUTS: StatutDevis[] = ['brouillon', 'envoye', 'en_attente', 'relance', 
 const ENVOYES: StatutDevis[] = ['envoye', 'en_attente', 'relance', 'signe']
 const ATTESTATIONS: Attestation[] = ['a_fournir', 'fournie', 'non_fournie']
 
+/** Devis enregistrés, filtrables par statut. Un devis ne passe « envoyé » qu'une fois validé par Bruno. */
 export function PreDevisListe() {
   const liste = useApi(api.devis)
   const [erreur, setErreur] = useState<string | null>(null)

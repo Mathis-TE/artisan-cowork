@@ -3,6 +3,10 @@
 Règle d'architecture stricte :
 - Le LLM ne fait QUE de l'extraction structurée (entités, ouvrages, contraintes, lignes de facture).
 - Le LLM NE CALCULE JAMAIS les prix finaux ni les montants de TVA (calculs 100 % déterministes en Python).
+
+Attention, code inutilisé : aucun module de l'API n'importe ce fichier. Il vient d'une première version (branche de
+Daryl). L'extraction des notes passe aujourd'hui par copilote/extraction_notes.py, la lecture des factures par
+domaines/factures (OCR de ia/ocr.py, puis extraction.py), et la normalisation des fournisseurs par imports/metier.py.
 """
 from __future__ import annotations
 

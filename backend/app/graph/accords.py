@@ -19,6 +19,9 @@ SET a.actif = l.actif, a.remise_pct = l.remise_pct, a.date_fin = l.date_fin, a.n
 
 
 def synchroniser_accords(driver: Driver, db: Session) -> int:
+    """Recopie dans le graphe l'état de chaque accord de la base (actif, remise, date de fin). Un fournisseur sans
+    nœud Accord en reçoit un. Renvoie le nombre d'accords.
+    """
     accords = list(db.scalars(select(Accord).options(joinedload(Accord.fournisseur))).unique())
     lignes = [{"fournisseur": a.fournisseur.nom, "actif": a.accord_actif, "remise_pct": float(a.remise_pct or 0),
                "date_fin": a.date_fin, "note": a.note} for a in accords]

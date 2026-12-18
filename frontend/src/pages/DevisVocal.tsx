@@ -1,3 +1,7 @@
+/**
+ * Devis vocal (route /pre-devis/vocal) : enregistrement au micro ou fichier audio -> transcription ->
+ * devis brouillon. La transcription peut être corrigée puis relancée.
+ */
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AudioLines, Check, FileDown, Mic, Pencil, RefreshCw, ScanSearch, Square, Upload } from 'lucide-react'
@@ -25,6 +29,7 @@ function formatMicro(): { mime: string; extension: string } {
   return { mime: '', extension: 'webm' }
 }
 
+/** Parcours en quatre étapes : mémo, transcription, rédaction du devis, validation par Bruno. */
 export function DevisVocal() {
   const [phase, setPhase] = useState<Phase>('attente')
   const [audioUrl, setAudioUrl] = useState<string | null>(null)

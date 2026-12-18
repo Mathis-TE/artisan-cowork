@@ -1,3 +1,4 @@
+"""Outil commun aux fournisseurs d'IA : un appel externe qui échoue devient une erreur métier lisible (502)."""
 import logging
 from collections.abc import Callable
 from typing import TypeVar

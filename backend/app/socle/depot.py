@@ -22,6 +22,7 @@ class Depot(Generic[T]):
         self.db = db
 
     def trouver(self, cle: Any) -> T | None:
+        """L'objet de clé primaire `cle`, ou None."""
         return self.db.get(self.modele, cle)
 
     def obtenir(self, cle: Any) -> T:
@@ -32,8 +33,10 @@ class Depot(Generic[T]):
         return objet
 
     def ajouter(self, objet: T) -> T:
+        """Ajoute l'objet à la session ; il sera écrit au commit du service."""
         self.db.add(objet)
         return objet
 
     def supprimer(self, objet: T) -> None:
+        """Marque l'objet pour suppression ; effective au commit du service."""
         self.db.delete(objet)

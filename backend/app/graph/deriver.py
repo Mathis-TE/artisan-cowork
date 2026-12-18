@@ -32,5 +32,8 @@ FOREACH (_ IN CASE WHEN respecte THEN [] ELSE [1] END |
 
 
 def deriver_eligibilites(driver: Driver) -> None:
+    """Recalcule toutes les relations ELIGIBLE_A et NON_ELIGIBLE_A entre produits et règles RGE. Chacune porte sa
+    justification en clair, que le copilote cite dans ses réponses.
+    """
     driver.execute_query("MATCH (:Produit)-[e:ELIGIBLE_A|NON_ELIGIBLE_A]->(:Regle) DELETE e")
     driver.execute_query(REQUETE)

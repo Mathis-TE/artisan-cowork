@@ -15,12 +15,16 @@ AUDIOS = {"audio/webm": ".webm", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "au
 
 @dataclass(frozen=True)
 class FichierRecu:
+    """Un fichier accepté : son contenu, son type MIME et le nom sous lequel il est conservé."""
     contenu: bytes
     mime: str
     nom: str  # nom sous lequel l'original est conservé
 
 
 class StockageFichiers:
+    """Reçoit, contrôle et conserve les fichiers déposés. Les originaux sont gardés pour pouvoir relire une note ou
+    une facture plus tard.
+    """
     def __init__(self, dossier: Path):
         self.dossier = dossier
 

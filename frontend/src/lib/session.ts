@@ -1,3 +1,4 @@
+/** Contexte React de la session : qui est connecté et comment se déconnecter. Fourni par <Garde>. */
 import { createContext, useContext } from 'react'
 
 export interface ContexteSession {
@@ -12,4 +13,5 @@ export const SessionContext = createContext<ContexteSession>({
   deconnecter: async () => {},
 })
 
+/** Session courante, depuis n'importe quel composant. */
 export const useSession = () => useContext(SessionContext)

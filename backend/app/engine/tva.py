@@ -1,4 +1,8 @@
-"""Choix du taux de TVA à partir des règles du référentiel (feuille Regles_RGE_2026)."""
+"""Choix du taux de TVA à partir des règles du référentiel (feuille Regles_RGE_2026), pour le chiffrage des devis.
+
+Le copilote, lui, répond sur la TVA en interrogeant le graphe (graph/raisonnement.py). Les deux suivent les mêmes
+règles du référentiel ; celui-ci sert au moteur de chiffrage, qui travaille sur la base SQL.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -9,6 +13,9 @@ from ..graph.ontologie import CONDITIONS_NON_VERIFIABLES
 
 @dataclass
 class DecisionTva:
+    """Le taux de TVA retenu, la règle qui le justifie et son explication en clair. `reserves` liste les conditions
+    que le logiciel ne peut pas vérifier seul (attestation du client, pose par un artisan RGE…).
+    """
     taux: Decimal
     code_regle: str
     explication: str
@@ -50,6 +57,15 @@ def decider_tva(
     logement_plus_2ans: bool = True,
     local_pro: bool = False,
 ) -> DecisionTva:
+    """Choisit le taux de TVA d'une ligne, dans cet ordre de priorité :
+
+    1. local professionnel ou logement de moins de 2 ans : 20 % ;
+    2. agencement sur mesure : 20 % ;
+    3. produit dont la performance thermique respecte le seuil RGE du référentiel : 5,5 % ;
+    4. sinon, rénovation standard : 10 %.
+
+    Les seuils sont lus dans les règles du référentiel, jamais écrits dans le code.
+    """
     # 1. Local professionnel ou construction neuve (< 2 ans) : TVA 20 %
     if local_pro or not logement_plus_2ans:
         r = regles["TVA-NEUF-AGENC-06"]

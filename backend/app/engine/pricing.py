@@ -13,11 +13,13 @@ COEF_MARGE_HISTORIQUE_BRUNO = Decimal("1") / Decimal("0.62")
 
 
 def arrondi(x) -> Decimal:
+    """Arrondi au centime, demi supérieur (0,005 -> 0,01), comme sur un devis papier."""
     return Decimal(x).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 @dataclass
 class ProduitCalc:
+    """Les données d'un produit dont le calcul a besoin, détachées de la base."""
     ref: str
     prix_achat_ht: Decimal
     coef_marge: Decimal
@@ -27,6 +29,10 @@ class ProduitCalc:
 
 @dataclass
 class LigneCalculee:
+    """Une ligne chiffrée. Les quatre derniers champs servent à Bruno pour juger sa marge : prix d'achat après
+    remise, coefficient appliqué, prix qu'il aurait fait avec sa marge historique de 38 %, et marge réelle
+    obtenue.
+    """
     ref: str
     quantite: int
     pu_vente_ht: Decimal

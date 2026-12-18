@@ -1,3 +1,4 @@
+/** Protection de l'application par la connexion de Bruno. */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { auth, EVENEMENT_SESSION_EXPIREE, evenementsSession, type Session } from '../api/auth'
 import { SessionContext } from '../lib/session'

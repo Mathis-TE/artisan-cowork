@@ -78,6 +78,7 @@ MESSAGE_TROP_DE_TOURS = "Je n'ai pas pu conclure : la question demande trop d'é
 
 @dataclass
 class AppelOutil:
+    """Un appel d'outil fait par le LLM : son nom, ses arguments, et son résultat ou son erreur."""
     nom: str
     arguments: dict
     resultat: dict | None = None
@@ -86,6 +87,9 @@ class AppelOutil:
 
 @dataclass
 class Reponse:
+    """Ce que le copilote renvoie : le texte, les sources récoltées dans les outils, les appels faits et les alertes
+    du garde-fou.
+    """
     reponse: str
     sources: list[str] = field(default_factory=list)
     outils: list[AppelOutil] = field(default_factory=list)
@@ -184,6 +188,9 @@ def _depuis_la_question(messages: list[BaseMessage]) -> list[BaseMessage]:
 
 
 def construire_agent(chat: BaseChatModel, outils: list[BaseTool], systeme: str):
+    """Graphe LangGraph à deux nœuds : `modele` (le LLM, qui répond ou demande des outils) et `outils` (exécution
+    sur Neo4j). Ils alternent jusqu'à une réponse sans appel d'outil.
+    """
     def modele(etat: MessagesState):
         deja_consulte = any(isinstance(m, ToolMessage) for m in _depuis_la_question(etat["messages"]))
         lie = chat.bind_tools(outils, tool_choice="auto")

@@ -26,6 +26,7 @@ FOURNISSEURS_EXTERNES: dict[str, list[str]] = {
 
 
 def normaliser_fournisseur_externe(nom_brut: str | None) -> str:
+    """Nom canonique d'un distributeur à partir du libellé de l'écriture (« K-PRO fact. » -> « KPRO Menuiseries »)."""
     if not nom_brut:
         return "Fournisseur inconnu"
     cle = nom_brut.strip().upper()
@@ -36,6 +37,7 @@ def normaliser_fournisseur_externe(nom_brut: str | None) -> str:
 
 
 def nombre(v: Any) -> float | None:
+    """Montant écrit à la française (« 1 450,00 € ») -> float, None si illisible."""
     if v is None:
         return None
     if isinstance(v, (int, float)):
@@ -50,6 +52,9 @@ def nombre(v: Any) -> float | None:
 
 
 def date_fr(v: Any) -> date | None:
+    """Date de l'export ou du tableur, quel que soit son format (20260115, 2026-01-15, 15/01/2026…), None si
+    illisible.
+    """
     if isinstance(v, datetime):
         return v.date()
     if isinstance(v, date):
@@ -66,6 +71,7 @@ def date_fr(v: Any) -> date | None:
 
 
 def _nom_client(v: str) -> str:
+    """« MME PASQUIER » -> « Mme Pasquier » ; laisse les noms déjà en casse normale."""
     s = (v or "").strip()
     if s.isupper():
         s = " ".join(w.capitalize() if w not in ("M.", "SCI") else w for w in s.split())
@@ -73,6 +79,7 @@ def _nom_client(v: str) -> str:
 
 
 def _tiers(journal: str, libelle: str) -> str:
+    """Client (journal VE) ou fournisseur (journal AC) déduit du libellé de l'écriture."""
     s = (libelle or "").strip()
     if journal == "VE":
         return _nom_client(re.sub(r"^Fact\.?\s+", "", s, flags=re.IGNORECASE).strip())
@@ -144,6 +151,7 @@ def importer_csv_compta(db: Session, contenu: bytes, source: str = "export_csv")
 
 
 def _seed_planning(db: Session, fichier: Path) -> int:
+    """Importe le planning des poses (Excel) si la table est vide. Renvoie le nombre de poses ajoutées."""
     if db.scalar(select(PlanningPose.id).limit(1)) or not fichier.exists():
         return 0
     from openpyxl import load_workbook

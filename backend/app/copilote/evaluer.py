@@ -36,6 +36,7 @@ Réponds en français, brièvement, en citant le code de la règle utilisée. Da
 
 
 def normaliser(texte: str) -> str:
+    """Texte comparable pour la notation : minuscules, sans accents, espaces simplifiés."""
     t = re.sub("[\u202f\xa0]", " ", texte.lower())  # espaces insécables -> espace
     t = re.sub("[\u2010\u2011\u2012\u2013\u2212]", "-", t)  # tirets typographiques (RGE\u2011BAIE) -> tiret simple
     t = re.sub(r"(?<=\d) */ *(?=\d)", "/", t)  # 30 / 06 / 2026 -> 30/06/2026
@@ -46,11 +47,13 @@ def normaliser(texte: str) -> str:
 
 
 def satisfait(texte: str, groupes: list[list[str]]) -> bool:
+    """Vrai si chaque groupe de variantes attendues a au moins une variante dans le texte."""
     t = normaliser(texte)
     return all(any(normaliser(v) in t for v in groupe) for groupe in groupes)
 
 
 def tableur_en_texte() -> str:
+    """Le référentiel Excel recopié en texte, pour le mode « tableur collé dans le prompt »."""
     wb = load_workbook(chemin_referentiel(), read_only=True, data_only=True)
     blocs = []
     for ws in wb:
@@ -75,6 +78,7 @@ def _avec_relances(appel, attente=20, essais=6):
 
 @dataclass
 class Resultat:
+    """Résultat d'une question dans un mode : réponse, notes juste/source, durée, outils appelés."""
     reponse: str
     juste: bool
     source: bool
@@ -89,6 +93,7 @@ def _noter(q: dict, texte: str, debut: float, outils: list[str]) -> Resultat:
 
 
 def mode_tableur(chat, q: dict, aujourdhui: date, tableur: str) -> Resultat:
+    """Réponse du LLM avec le tableur entier dans le prompt, sans outils : la méthode à battre."""
     debut = time.monotonic()
     systeme = PROMPT_TABLEUR.format(tableur=tableur, aujourdhui=aujourdhui.isoformat())
     r = _avec_relances(lambda: chat.invoke([SystemMessage(systeme), HumanMessage(q["question"])]))
@@ -96,6 +101,7 @@ def mode_tableur(chat, q: dict, aujourdhui: date, tableur: str) -> Resultat:
 
 
 def mode_graphe(chat, q: dict, aujourdhui: date, driver, schema: str | None) -> Resultat:
+    """Réponse du copilote branché au graphe, avec ses outils."""
     debut = time.monotonic()
     executeur = Outils(driver, aujourdhui)
     r = _avec_relances(lambda: repondre(q["question"], chat, outils_langchain(executeur, schema), executeur,
@@ -110,6 +116,7 @@ def _cellule(r: Resultat) -> str:
 
 
 def rapport(questions: list[dict], resultats: list[dict], modele: str, aujourdhui: date) -> str:
+    """Rapport Markdown du banc d'essai : tableau comparatif des deux modes, puis chaque réponse en entier."""
     def total(mode, critere):
         return sum(getattr(r[mode], critere) for r in resultats)
 
@@ -147,6 +154,7 @@ def rapport(questions: list[dict], resultats: list[dict], modele: str, aujourdhu
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Commande en ligne du banc d'essai (voir l'en-tête du module)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sortie", type=Path, help="fichier Markdown du rapport (sinon : sortie standard)")
     parser.add_argument("--aujourdhui", type=date.fromisoformat, default=date(2026, 12, 15))

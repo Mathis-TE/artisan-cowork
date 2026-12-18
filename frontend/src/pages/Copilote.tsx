@@ -1,3 +1,7 @@
+/**
+ * Questions au copilote (route /question) : chat sur les référentiels de l'atelier, chaque réponse cite ses
+ * sources.
+ */
 import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { MessageSquare, RotateCcw, Send } from 'lucide-react'
 import { Alert, Card, PageHeader, Source } from '../components/ui'
@@ -41,6 +45,7 @@ export function TexteReponse({ texte }: { texte: string }) {
   return <div className="copilote__texte">{blocs}</div>
 }
 
+/** Conversation avec le copilote. L'historique est renvoyé à chaque question pour garder le contexte. */
 export function Copilote() {
   const [echanges, setEchanges] = useState<Echange[]>([])
   const [question, setQuestion] = useState('')

@@ -26,6 +26,7 @@ QUESTION_AUCUN_PRODUIT = "Aucun produit reconnu dans les notes : quels produits 
 
 
 class LigneExtraite(BaseModel):
+    """Ligne proposée par le LLM, avec l'extrait de la note qui la justifie."""
     ref: str = Field(description="Référence exacte du catalogue fourni (colonne ref). Jamais une référence inventée.")
     quantite: int = Field(description="Nombre d'unités demandées dans la note.")
     justification: str = Field(description="Extrait de la note, mot pour mot, qui justifie cette ligne.")
@@ -41,11 +42,15 @@ class LigneRetenue(LigneExtraite):
 
 
 class FaitExtrait(BaseModel):
+    """Un fait sur le chantier lu dans les notes : vrai, faux ou inconnu (null), avec sa justification."""
     valeur: bool | None = Field(description="true ou false si la note le dit clairement, sinon null.")
     justification: str = Field(default="", description="Extrait de la note qui le dit, vide si valeur est null.")
 
 
 class ExtractionLLM(BaseModel):
+    """Schéma imposé au LLM (sortie structurée) : lignes à chiffrer et contexte du chantier. Il ne contient aucun
+    prix.
+    """
     lignes: list[LigneExtraite] = Field(description="Produits à chiffrer maintenant.")
     logement_plus_2ans: FaitExtrait = Field(description="Logement d'habitation achevé depuis plus de 2 ans.")
     local_pro: FaitExtrait = Field(description="Local professionnel ou commercial (pas un logement).")
@@ -59,6 +64,7 @@ class ExtractionLLM(BaseModel):
 
 
 class Extraction(ExtractionLLM):
+    """Extraction contrôlée par le code. `methode` dit si elle vient du LLM ou du repli sans LLM."""
     lignes: list[LigneRetenue]
     methode: Literal["llm", "secours"]
 
@@ -90,6 +96,7 @@ Notes de chantier :
 
 
 def appelant_depuis_chat(chat) -> Appelant:
+    """Adapte un modèle LangChain : il renverra directement un objet ExtractionLLM."""
     return chat.with_structured_output(ExtractionLLM).invoke
 
 

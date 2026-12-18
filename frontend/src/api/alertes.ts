@@ -1,3 +1,4 @@
+/** Alertes du jour (page Alertes, tableau de bord, pastille du menu), calculées par le backend. */
 import type { Alerte } from '../data/types'
 import { api } from './client'
 

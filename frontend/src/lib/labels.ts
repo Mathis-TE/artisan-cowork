@@ -1,3 +1,4 @@
+/** Libellés et couleurs de badge des statuts (devis, notes, attestations, paiements, sévérités). */
 import type { Attestation, Severite, StatutDevis, StatutNote, StatutPaiement } from '../data/types'
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'brand' | 'dark'

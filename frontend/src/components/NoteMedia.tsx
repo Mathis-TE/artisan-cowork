@@ -1,3 +1,4 @@
+/** Ajout d'une note par photo ou mémo vocal, transformés en texte par le backend (OCR ou Whisper). */
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Camera, Mic, Square } from 'lucide-react'
 import { Alert } from './ui'

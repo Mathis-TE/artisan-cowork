@@ -11,10 +11,12 @@ from ...socle.erreurs import DonneeInvalide, ErreurServiceExterne, Introuvable, 
 
 
 class ServiceGraphe:
+    """Appelle un outil du graphe sans LLM et traduit ses erreurs en erreurs métier (404, 422)."""
     def __init__(self, driver: Driver):
         self.driver = driver
 
     def outil(self, nom: str, jour: date | None = None, **arguments) -> dict:
+        """Résultat de l'outil `nom`, avec ses sources."""
         try:
             return Outils(self.driver, jour or date.today()).executer(nom, arguments)
         except KeyError as e:
@@ -32,6 +34,9 @@ class ServiceCopilote:
         self.schema = schema
 
     def question(self, entree: schemas.QuestionIn, jour: date) -> schemas.ReponseOut:
+        """Répond à une question de Bruno. Les erreurs connues des fournisseurs de LLM (quota, modèle absent)
+        deviennent un message clair.
+        """
         executeur = Outils(self.driver, jour)
         try:
             r = repondre(entree.question, self.chat, outils_langchain(executeur, self.schema), executeur,

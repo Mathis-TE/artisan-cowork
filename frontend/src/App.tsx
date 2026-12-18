@@ -1,3 +1,7 @@
+/**
+ * Routes de l'application. Toutes passent par <Garde> (connexion de Bruno) ; toutes sauf le document de devis
+ * imprimable s'affichent dans <AppLayout> (menu latéral).
+ */
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
 import { Garde } from './components/Garde'
@@ -16,6 +20,7 @@ import { DevisVocal } from './pages/DevisVocal'
 import { Factures } from './pages/Factures'
 import { Planning } from './pages/Planning'
 
+/** Arbre des routes : une route par page de pages/. */
 export default function App() {
   return (
     <BrowserRouter>

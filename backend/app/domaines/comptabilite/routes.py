@@ -1,3 +1,4 @@
+"""Routes HTTP de la comptabilité : synthèse et import de l'export du cabinet."""
 from fastapi import APIRouter, Depends, File, UploadFile
 
 from ...dependances import service_comptabilite
@@ -8,6 +9,7 @@ router = APIRouter(tags=["Comptabilité"])
 
 @router.get("/comptabilite/synthese")
 def synthese_comptabilite(service: ServiceComptabilite = Depends(service_comptabilite)):
+    """Synthèse de l'année : facturé, encaissé, achats, TVA et marge par chantier."""
     return service.synthese()
 
 

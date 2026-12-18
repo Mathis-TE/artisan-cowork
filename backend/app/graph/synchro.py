@@ -17,13 +17,18 @@ log = logging.getLogger(__name__)
 
 
 class SynchroGraphe:
+    """Garde le graphe du copilote aligné sur la base, qui fait foi. Utilisée par les services du référentiel à
+    chaque modification, et au démarrage de l'API.
+    """
     def __init__(self, driver: Driver):
         self.driver = driver
 
     def produits(self, db: Session) -> int:
+        """Réaligne les produits du graphe sur la base."""
         return synchroniser_produits(self.driver, db)
 
     def accords(self, db: Session) -> int:
+        """Réaligne les accords fournisseurs du graphe sur la base."""
         return synchroniser_accords(self.driver, db)
 
     def enregistrer(self, db: Session, synchroniser: Callable[[Session], object]) -> None:

@@ -1,3 +1,4 @@
+"""Routes HTTP des devis : calcul à blanc, création, document client, validation et cycle de vie."""
 from datetime import date
 
 from fastapi import APIRouter, Depends, Response
@@ -18,6 +19,7 @@ def calculer_pre_devis(entree: schemas.PreDevisIn, aujourdhui: date | None = Non
 
 @router.get("/devis", response_model=list[schemas.DevisOut], tags=["Devis"])
 def lister_devis(statut: schemas.StatutDevis | None = None, service: ServiceDevis = Depends(service_devis)):
+    """Les devis, du plus récent au plus ancien, filtrables par statut."""
     return service.lister(statut)
 
 
@@ -54,6 +56,9 @@ def valider_devis(numero: str, service: ServiceDevis = Depends(service_devis)):
 
 @router.patch("/devis/{numero}/statut", response_model=schemas.DevisOut, tags=["Devis"])
 def changer_statut(numero: str, entree: schemas.StatutIn, service: ServiceDevis = Depends(service_devis)):
+    """Fait avancer le devis (envoyé, relancé, signé, refusé). Bloqué tant que Bruno ne l'a pas validé ; une
+    transition non prévue répond 409.
+    """
     return service.changer_statut(numero, entree.statut)
 
 

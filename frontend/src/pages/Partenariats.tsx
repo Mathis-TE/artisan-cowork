@@ -1,3 +1,4 @@
+/** Référentiel (route /partenariats) : fournisseurs, accords négociés et catalogue, modifiables par Bruno. */
 import { useState } from 'react'
 import { Boxes, Handshake, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Alert, Badge, Card, EtatChargement, Kpi, Origine, PageHeader } from '../components/ui'
@@ -21,6 +22,7 @@ function etatAccord(a: Accord): { label: string; tone: Tone; jours: number | nul
   return { label: 'Actif', tone: 'success', jours: j }
 }
 
+/** Accords fournisseurs (avec leur échéance) et catalogue des produits. */
 export function Partenariats() {
   const [cat, setCat] = useState('Toutes')
   const produits = useApi(api.produits)

@@ -1,3 +1,4 @@
+/** Tableau de bord (route /) : chiffres clés, alertes du jour, affaires et derniers devis. */
 import { Link } from 'react-router-dom'
 import { ArrowRight, BellRing, FileText, KanbanSquare, NotebookPen, Plus } from 'lucide-react'
 import { Badge, Card, EtatChargement, Kpi, PageHeader, Tva } from '../components/ui'
@@ -18,6 +19,7 @@ function tauxEffectif(ht: number, ttc: number): TauxTva {
   return ([5.5, 10, 20] as TauxTva[]).reduce((a, b) => (Math.abs(b - r) < Math.abs(a - r) ? b : a))
 }
 
+/** Vue d'ensemble du matin pour Bruno, assemblée à partir de quatre appels à l'API. */
 export function Dashboard() {
   const alertesApi = useApi(chargerAlertes)
   const devisApi = useApi(api.devis)

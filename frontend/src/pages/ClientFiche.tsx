@@ -1,3 +1,4 @@
+/** Fiche client (route /clients/:id) : ses affaires, leurs notes et l'accès au devis assisté. */
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, FileSignature, Trash2, Wand2 } from 'lucide-react'
@@ -11,6 +12,7 @@ import { statutDevis } from '../lib/labels'
 
 const TYPES = { particulier: 'Particulier', sci: 'SCI', collectivite: 'Collectivité', pro: 'Professionnel' }
 
+/** Fiche d'un client et de ses affaires. */
 export function ClientFiche() {
   const id = Number(useParams().id)
   const client = useApi(() => api.client(id), [id])

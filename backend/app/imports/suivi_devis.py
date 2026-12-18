@@ -18,6 +18,7 @@ ORIGINE = "suivi_excel"
 
 
 def numero_canonique(v) -> str:
+    """« D7 » ou « 2026/7 » -> « D2026-007 », le format des devis de la plateforme."""
     s = str(v).strip()
     if m := re.fullmatch(r"D(\d+)", s):
         return f"D2026-{int(m[1]):03d}"
@@ -27,6 +28,7 @@ def numero_canonique(v) -> str:
 
 
 def date_suivi(v) -> date | None:
+    """Date du suivi ; « 15/03 » sans année est lu en 2026."""
     if isinstance(v, datetime):
         return v.date()
     if isinstance(v, date):
@@ -43,6 +45,7 @@ def date_suivi(v) -> date | None:
 
 
 def montant(v) -> float | None:
+    """« 8 330€ » -> 8330.0, None si la case est vide."""
     if v is None:
         return None
     if isinstance(v, (int, float)):
@@ -71,6 +74,7 @@ def statut_suivi(v) -> tuple[str, int]:
 
 
 def relances(v) -> int:
+    """Nombre de relances de la colonne dédiée : un chiffre, ou 1 pour « x » ou « oui »."""
     s = str(v or "").strip().lower()
     if not s:
         return 0
@@ -78,6 +82,7 @@ def relances(v) -> int:
 
 
 def tva_suivi(v) -> float | None:
+    """Taux de TVA reconnu dans la case (5,5, 10 ou 20), None sinon."""
     s = str(v or "").replace(",", ".").strip()
     for t in (5.5, 10.0, 20.0):
         if re.match(rf"^{t:g}\b", s):
@@ -86,6 +91,7 @@ def tva_suivi(v) -> float | None:
 
 
 def nom_client(v) -> str:
+    """« MME PASQUIER » -> « Mme Pasquier »."""
     s = str(v or "").strip()
     if s.isupper():  # « MME PASQUIER » -> « Mme Pasquier »
         s = " ".join(w if w == "M." else w.capitalize() for w in s.split())

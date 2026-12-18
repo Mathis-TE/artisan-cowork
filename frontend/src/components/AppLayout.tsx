@@ -1,3 +1,4 @@
+/** Mise en page de l'application : menu latéral, état de l'API, déconnexion, puis la page courante. */
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   Bell,
@@ -32,6 +33,7 @@ const liens = [
   { to: '/alertes', label: 'Alertes & brief', icon: Bell, critiques: true },
 ]
 
+/** Menu latéral (avec le nombre d'alertes critiques) et zone de contenu où s'affiche la route active. */
 export function AppLayout() {
   const { data: alertes } = useApi(chargerAlertes)
   const critiques = alertes?.filter((a) => a.severite === 'critique').length ?? 0

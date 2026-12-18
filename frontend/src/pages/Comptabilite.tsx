@@ -1,3 +1,7 @@
+/**
+ * Comptabilité (route /comptabilite) : flux mensuels, TVA et marge par chantier, à partir de l'export du cabinet
+ * et des factures scannées. Import d'un nouvel export CSV.
+ */
 import { useRef, useState, type ChangeEvent } from 'react'
 import { BarChart3, Percent, Table2, TrendingUp, Upload } from 'lucide-react'
 import { Alert, Card, EtatChargement, Kpi, PageHeader, Source } from '../components/ui'
@@ -83,6 +87,7 @@ function GraphiqueMensuel({ compta }: { compta: MoisCompta[] }) {
   )
 }
 
+/** Synthèse comptable et import de l'export du cabinet. */
 export function Comptabilite() {
   const [vue, setVue] = useState<'graphique' | 'tableau'>('graphique')
   const synthese = useApi(metier.synthese)

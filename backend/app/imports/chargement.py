@@ -1,3 +1,4 @@
+"""Chargement initial des données de Bruno, appelé une fois au démarrage de l'API (voir main.py)."""
 import logging
 
 from sqlalchemy.orm import Session
@@ -17,6 +18,7 @@ class ChargementInitial:
         self.db = db
 
     def executer(self) -> None:
+        """Lance les imports dans l'ordre. L'absence des fichiers métier n'empêche pas le démarrage."""
         seed_referentiel(self.db)
         seed_affaires(self.db)
         try:
