@@ -819,6 +819,7 @@ export function PreDevis() {
                         className="btn btn--ghost btn--sm"
                         disabled={lignes.length <= 1}
                         onClick={() => supprimerLigne(l.id)}
+                        aria-label="Supprimer cette ligne"
                         title="Supprimer cette ligne"
                       >
                         <Trash2 aria-hidden />

@@ -178,6 +178,7 @@ export function PreDevisListe() {
                             <Link
                               to={`/pre-devis/${encodeURIComponent(d.numero)}`}
                               className="btn btn--ghost btn--sm"
+                              aria-label="Modifier"
                               title="Modifier"
                             >
                               <Pencil aria-hidden />
