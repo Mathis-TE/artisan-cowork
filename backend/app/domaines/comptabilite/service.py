@@ -1,3 +1,4 @@
+"""Synthèse comptable de l'atelier, calculée à partir des écritures (export du cabinet et factures scannées)."""
 from collections import defaultdict
 from typing import Any
 
@@ -13,6 +14,7 @@ TAUX_HORAIRE_MO_REEL = 55.0  # coût horaire de la main-d'œuvre de l'atelier (�
 
 
 class ServiceComptabilite:
+    """Calcule la synthèse comptable et importe l'export du cabinet."""
     def __init__(self, db: Session):
         self.db = db
         self.mouvements = DepotMouvements(db)
@@ -48,6 +50,8 @@ class ServiceComptabilite:
 
     def _marges(self, ca_client: dict[str, float], achats: float, facture: float) -> list[dict[str, Any]]:
         """Marge réelle par client : CA facturé - achats (au prorata global) - heures réellement posées."""
+        # Les achats ne sont pas rattachés à un chantier dans l'export : on applique à chaque client la part des achats
+        # dans le CA de l'année (45 % sans données), bornée entre 25 et 70 % pour qu'une année atypique ne fausse pas tout.
         ratio_achats = min(max(achats / facture if facture else 0.45, 0.25), 0.70)
         heures: dict[str, float] = defaultdict(float)
         prevues: dict[str, float] = defaultdict(float)

@@ -31,11 +31,17 @@ ROUTES = (routes_auth, routes_referentiel, routes_devis, routes_affaires, routes
 
 @asynccontextmanager
 async def demarrage(app: FastAPI):
+    """Démarrage et arrêt de l'API, dans cet ordre :
+
+    1. vérifie la configuration de la connexion (mot de passe sans secret = refus de démarrer) ;
+    2. crée les tables, ajoute les colonnes nouvelles et réécrit les anciens statuts ;
+    3. importe une seule fois les fichiers de Bruno (`data/`) dans une base vide ;
+    4. ouvre le driver Neo4j et réaligne le graphe sur le catalogue de la base.
+    """
     verifier_configuration()
     Base.metadata.create_all(engine)
     ajouter_colonnes_manquantes(engine)
     normaliser_statuts(engine)  # anciens statuts de devis (« perdu », « à refaire ») réécrits
-    normaliser_statuts(engine)
     with SessionLocal() as db:
         ChargementInitial(db).executer()
     # le driver ne se connecte qu'à la première requête : l'API démarre même si Neo4j est absent
@@ -61,10 +67,14 @@ async def exiger_session(request: Request, suite):
 
 
 def graphe_injoignable(request: Request, exc: ServiceUnavailable) -> JSONResponse:
+    """Neo4j absent ou en pause (AuraDB) : 503 avec un message lisible, au lieu d'une erreur 500."""
     return JSONResponse(status_code=503, content={"detail": "Graphe de connaissances (Neo4j) injoignable."})
 
 
 def creer_application() -> FastAPI:
+    """Construit l'application : CORS (front en développement), contrôle de session, gestion des erreurs métier,
+    puis les routes de chaque domaine sous /api.
+    """
     app = FastAPI(
         title="Copilote Ateliers Michel — API",
         version="0.1.0",

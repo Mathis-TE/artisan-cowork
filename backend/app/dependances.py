@@ -37,6 +37,7 @@ def get_graphe(request: Request) -> Driver:
 
 
 def get_synchro(driver: Driver = Depends(get_graphe)) -> SynchroGraphe:
+    """Synchronisation base -> graphe, utilisée par les services qui modifient le catalogue ou les accords."""
     return SynchroGraphe(driver)
 
 
@@ -47,6 +48,7 @@ def chat_en_cache() -> BaseChatModel:
 
 
 def get_chat() -> BaseChatModel:
+    """Le modèle du copilote, obligatoire : sans clé, la route répond 503 avec un message en français."""
     try:
         return chat_en_cache()
     except LLMNonConfigure as e:
@@ -67,14 +69,17 @@ def get_schema() -> str | None:
 
 
 def get_lecteur_image() -> LecteurImage:
+    """OCR des photos et des scans (Qwen sur Groq), choisi selon les clés présentes."""
     return lecteur_depuis_env()
 
 
 def get_transcripteur() -> Transcripteur:
+    """Transcription des mémos vocaux (Whisper sur Groq), choisie selon les clés présentes."""
     return transcripteur_depuis_env()
 
 
 def get_stockage() -> StockageFichiers:
+    """Dossier où sont conservés les fichiers déposés (photos, vocaux, scans)."""
     return StockageFichiers.depuis_env()
 
 

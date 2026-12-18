@@ -1,3 +1,4 @@
+/** Pastille d'état du backend, en bas du menu latéral. */
 import { useEffect, useState } from 'react'
 
 type Etat = 'verif' | 'ok' | 'ko'

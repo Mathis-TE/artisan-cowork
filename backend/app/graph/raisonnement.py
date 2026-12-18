@@ -38,6 +38,7 @@ RETURN r {.code, .taux_tva, .mention_obligatoire, .source_reglementaire, .source
 
 @dataclass
 class DecisionTva:
+    """Réponse du graphe sur la TVA : la règle retenue, le chemin qui y mène et les sources à citer."""
     code: str
     taux_tva: float
     mention_obligatoire: str
@@ -69,6 +70,9 @@ def regle_tva(driver: Driver, ref_produit: str, contextes: set[str]) -> Decision
 
 
 def majorations_pour(driver: Driver, contraintes: set[str]) -> list[dict]:
+    """Règles de majoration de pose déclenchées par les contraintes du chantier (étage sans ascenseur, accès
+    difficile…).
+    """
     records, _, _ = driver.execute_query("""
         MATCH (c:Contrainte)-[:DECLENCHE]->(r:Regle) WHERE c.code IN $contraintes
         RETURN r.code AS code, r.majoration_pose_pct AS majoration_pose_pct, c.libelle AS contrainte,
@@ -96,6 +100,9 @@ _ACCORD = """
 
 
 def fiche_produit(driver: Driver, ref_produit: str, aujourdhui: date) -> dict:
+    """Tout ce que le graphe sait d'un produit : caractéristiques, éligibilités RGE avec leur justification, accord
+    du fournisseur et sources.
+    """
     records, _, _ = driver.execute_query(f"""
         MATCH (p:Produit {{ref: $ref}})-[:APPARTIENT_A]->(c:Categorie)-[:FAIT_PARTIE_DE]->(f:Famille),
               (p)-[:FOURNI_PAR]->(fo:Fournisseur)
@@ -129,6 +136,9 @@ def accords(driver: Driver, aujourdhui: date) -> list[dict]:
 
 
 def regle(driver: Driver, code: str) -> dict:
+    """Une règle et tout son voisinage : familles visées, contextes exigés, qui l'impose ou la déclenche, et sa
+    règle de repli.
+    """
     records, _, _ = driver.execute_query("""
         MATCH (r:Regle {code: $code})
         RETURN r {.code, .libelle, .type, .condition, .seuil_texte, .taux_tva, .majoration_pose_pct,

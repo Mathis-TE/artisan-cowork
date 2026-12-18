@@ -29,6 +29,9 @@ FICHIER_SOURCE = "2-Referentiels-Ateliers-Michel.xlsx"
 
 @dataclass
 class Referentiel:
+    """Le référentiel mis à la forme du graphe : une liste de nœuds ou de relations par attribut. Chaque nœud garde
+    `source_referentiel` (fichier › onglet › ligne), que le copilote cite.
+    """
     produits: list[dict] = field(default_factory=list)
     categories: list[dict] = field(default_factory=list)
     familles: list[dict] = field(default_factory=list)
@@ -83,6 +86,12 @@ def _lignes(wb, feuille: str):
 
 
 def lire_referentiel(chemin: Path | None = None) -> Referentiel:
+    """Lit les trois onglets du fichier Excel (tarifs, règles, accords) et y ajoute les conditions écrites dans
+    ontologie.py.
+
+    Une catégorie ou une règle inconnue de l'ontologie arrête le chargement avec un message qui dit quoi
+    compléter : mieux vaut un échec clair qu'un graphe incomplet.
+    """
     wb = load_workbook(chemin or chemin_referentiel(), read_only=True, data_only=True)
     ref = Referentiel()
     fournisseurs: dict[str, dict] = {}

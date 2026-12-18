@@ -21,12 +21,14 @@ from ..copilote.llm import creer_chat
 
 
 class LigneExtraite(BaseModel):
+    """Une ligne du pré-devis telle que le LLM la propose."""
     ref_produit: str = Field(description="Référence exacte d'un produit du catalogue fourni")
     quantite: int = Field(ge=1, le=1000, description="Nombre d'unités ; 1 si le commercial ne le dit pas")
     entendu: str = Field(description="Passage de la transcription qui justifie cette ligne, mot pour mot")
 
 
 class DevisExtrait(BaseModel):
+    """Schéma imposé au LLM (sortie structurée). Les descriptions des champs lui servent de consignes."""
     client: str = Field(default="", description="Nom du client tel qu'il est dit ; vide s'il n'est pas dit")
     ville: str = Field(default="", description="Ville du chantier ; vide si elle n'est pas dite")
     objet: str = Field(default="", description="Résumé court des travaux, par exemple « Baie alu et 3 volets roulants »")
@@ -66,6 +68,7 @@ TYPES_VOLET = ("battant", "roulant")
 
 
 def _materiaux(texte: str) -> set[str]:
+    """Matériaux cités dans un texte (alu, PVC, bois)."""
     t = texte.lower()
     return {m for m, mots in MATERIAUX.items() if any(re.search(rf"\b{mot}", t) for mot in mots)}
 
@@ -85,6 +88,7 @@ def incoherence(entendu: str, produit: "ProduitCatalogue") -> str | None:
 
 @dataclass
 class ProduitCatalogue:
+    """Ce que le LLM voit d'un produit du catalogue."""
     ref: str
     designation: str
     categorie: str
@@ -105,12 +109,14 @@ class DevisVocal:
 
 
 def creer_chat_devis() -> BaseChatModel:
+    """Modèle de chat du devis vocal, configurable à part de celui du copilote (variables DEVIS_LLM_*)."""
     return creer_chat(modele=os.getenv("DEVIS_LLM_MODEL") or None,
                       max_tokens=int(os.getenv("DEVIS_LLM_MAX_TOKENS", "4000")),
                       nom_fournisseur=os.getenv("DEVIS_LLM_FOURNISSEUR") or None)
 
 
 def prompt_systeme(catalogue: list[ProduitCatalogue], majorations: dict[str, str]) -> str:
+    """Consignes, catalogue et majorations possibles, envoyés au LLM avant la transcription."""
     produits = "\n".join(f"- {p.ref} : {p.designation} ({p.categorie}, {p.dimensions} cm)" for p in catalogue)
     maj = "\n".join(f"- {code} : {condition}" for code, condition in majorations.items())
     return f"{CONSIGNES}\n\nCatalogue :\n{produits}\n\nMajorations de pose :\n{maj}"

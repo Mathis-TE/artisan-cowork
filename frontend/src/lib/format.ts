@@ -1,3 +1,4 @@
+/** Formats français partagés : euros, nombres, pourcentages et dates. */
 import { AUJOURDHUI } from '../data/demo'
 
 const DATE_REF_ENV = (import.meta.env.VITE_DATE_DEMO as string | undefined)?.trim()

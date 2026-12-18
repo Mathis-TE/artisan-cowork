@@ -110,6 +110,7 @@ def _lignes_noeud(source: list[dict]) -> list[dict]:
 
 
 def creer_contraintes(driver: Driver) -> None:
+    """Contraintes d'unicité Neo4j sur la clé de chaque label : un MERGE ne peut pas créer de doublon."""
     for label, cle in LABELS.items():
         driver.execute_query(
             f"CREATE CONSTRAINT {label.lower()}_{cle} IF NOT EXISTS FOR (n:{label}) REQUIRE n.{cle} IS UNIQUE"
@@ -117,10 +118,12 @@ def creer_contraintes(driver: Driver) -> None:
 
 
 def vider(driver: Driver) -> None:
+    """Supprime les nœuds du référentiel (et leurs relations), sans toucher au reste du graphe."""
     driver.execute_query("MATCH (n) WHERE any(l IN labels(n) WHERE l IN $labels) DETACH DELETE n", labels=list(LABELS))
 
 
 def version_chargee(driver: Driver) -> int | None:
+    """Version de l'ontologie actuellement chargée dans le graphe, ou None si le graphe est vide."""
     # labels(n) plutôt que (n:Referentiel) : pas d'avertissement « label inconnu » sur une base neuve
     records, _, _ = driver.execute_query(
         "MATCH (n) WHERE 'Referentiel' IN labels(n) RETURN properties(n)['version'] AS v")
@@ -128,6 +131,9 @@ def version_chargee(driver: Driver) -> int | None:
 
 
 def charger(driver: Driver, ref: Referentiel) -> None:
+    """Écrit le référentiel dans le graphe : les nœuds, puis les relations, puis les éligibilités RGE calculées, et
+    enfin la version chargée.
+    """
     creer_contraintes(driver)
     for attribut, requete in NOEUDS:
         driver.execute_query(requete, lignes=_lignes_noeud(getattr(ref, attribut)))
@@ -139,6 +145,7 @@ def charger(driver: Driver, ref: Referentiel) -> None:
 
 
 def compter(driver: Driver) -> dict[str, int]:
+    """Nombre de nœuds par label et de relations par type, affiché après un chargement pour vérifier."""
     records, _, _ = driver.execute_query(
         "MATCH (n) WHERE any(l IN labels(n) WHERE l IN $labels) "
         "RETURN labels(n)[0] AS label, count(*) AS n ORDER BY label",
@@ -151,6 +158,9 @@ def compter(driver: Driver) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Commande en ligne : recharge le graphe, ou ne fait rien si la bonne version est déjà là (`--si-necessaire`,
+    utilisé par le service graph-init de docker compose).
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--si-necessaire", action="store_true",
                         help="ne recharge pas si le graphe est déjà chargé avec cette version de l'ontologie")

@@ -38,10 +38,17 @@ def suggerer_equivalents(p: Produit, tous: list[Produit], accords_actifs: dict) 
 
 
 def dec(x) -> Decimal:
+    """Conversion en Decimal en passant par le texte : évite les décimales parasites d'un float (0.1 ->
+    0.1000000000000000055…).
+    """
     return Decimal(str(x))
 
 
 class MoteurChiffrage:
+    """Chiffre un pré-devis avec les données de la base (produits, règles, accords) et les fonctions pures de
+    `engine/`. Sert à la fois au calcul à blanc, à l'enregistrement d'un devis et à l'affichage du document
+    client.
+    """
     def __init__(self, db: Session):
         self.produits = DepotProduits(db)
         self.regles = DepotRegles(db)

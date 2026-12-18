@@ -1,3 +1,4 @@
+/** Pipeline des affaires (route /affaires) : kanban par phase, glisser-déposer, ou vue liste. */
 import { useState, type DragEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Columns3, FilePlus2, KanbanSquare, List, NotebookPen, Search, Trash2 } from 'lucide-react'
@@ -14,6 +15,7 @@ function vueEnregistree(): Vue {
   return localStorage.getItem(CLE_VUE) === 'liste' ? 'liste' : 'kanban'
 }
 
+/** Pipeline commercial. Le changement de phase s'affiche tout de suite, puis est confirmé par l'API. */
 export function Affaires() {
   const liste = useApi(api.lister)
   const [erreur, setErreur] = useState<string | null>(null)

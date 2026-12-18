@@ -1,3 +1,9 @@
+"""Contrat de l'API : formats d'entrée et de sortie de chaque route (Pydantic).
+
+Convention de nommage : `XxxIn` pour ce que le front envoie, `XxxOut` pour ce que l'API renvoie. Ces classes ont
+leur miroir TypeScript dans `frontend/src/api/` : une modification ici se reporte là-bas. Les montants sont en
+`Decimal` pour éviter les erreurs d'arrondi des flottants.
+"""
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
@@ -11,6 +17,7 @@ Attestation = Literal["a_fournir", "fournie", "non_fournie", "non_applicable"]
 
 
 class ProduitOut(BaseModel):
+    """Produit du référentiel tel qu'affiché dans le catalogue."""
     model_config = ConfigDict(from_attributes=True)
     ref: str
     categorie: str
@@ -26,6 +33,7 @@ class ProduitOut(BaseModel):
 
 
 class AccordOut(BaseModel):
+    """Accord fournisseur et nombre de produits concernés."""
     id: int
     fournisseur: str
     actif: bool  # vrai seulement si l'accord est actif ET non expiré à la date du jour
@@ -49,6 +57,7 @@ class RegleOut(BaseModel):
 
 
 class AlerteOut(BaseModel):
+    """Une alerte de la page Alertes & brief. `source` dit d'où elle vient (fichier, règle, facture…)."""
     id: str
     severite: Literal["critique", "moderee", "info"]
     module: str
@@ -58,6 +67,9 @@ class AlerteOut(BaseModel):
 
 
 class LigneIn(BaseModel):
+    """Une ligne de pré-devis à chiffrer. Les champs facultatifs permettent à Bruno de corriger le prix, le temps de
+    pose ou la marge proposés par le catalogue.
+    """
     ref_produit: str
     quantite: int = Field(gt=0, le=1000)
     majorations: list[str] = []  # codes MAJ-CHNT-xxx
@@ -71,6 +83,7 @@ class LigneIn(BaseModel):
 
 
 class PreDevisIn(BaseModel):
+    """Demande de chiffrage : les lignes et le contexte du chantier qui décide de la TVA et des majorations."""
     lignes: list[LigneIn] = Field(min_length=1)
     majorations_chantier: list[str] = []  # appliquées à toutes les lignes de pose
     logement_plus_2ans: bool = True
@@ -80,6 +93,9 @@ class PreDevisIn(BaseModel):
 
 
 class LigneOut(BaseModel):
+    """Ligne chiffrée par le moteur, avec le détail qui justifie chaque montant (règle TVA, majorations, marge
+    réelle).
+    """
     ref_produit: str
     designation: str
     quantite: int
@@ -103,12 +119,16 @@ class LigneOut(BaseModel):
 
 
 class TvaVentilee(BaseModel):
+    """Montant de TVA pour un taux donné : un devis peut mélanger 5,5 %, 10 % et 20 %."""
     taux: Decimal
     base: Decimal
     montant: Decimal
 
 
 class PreDevisOut(BaseModel):
+    """Résultat du chiffrage. `alertes_bloquantes` empêche la validation (par exemple une TVA réduite sans contexte
+    confirmé).
+    """
     lignes: list[LigneOut]
     fourniture_ht: Decimal
     pose_ht: Decimal
@@ -123,6 +143,7 @@ class PreDevisOut(BaseModel):
 
 
 class DevisCreate(BaseModel):
+    """Création d'un devis à partir d'un pré-devis chiffré."""
     client: str
     ville: str = ""
     objet: str = ""
@@ -130,6 +151,7 @@ class DevisCreate(BaseModel):
 
 
 class DevisOut(BaseModel):
+    """Devis résumé, pour les listes."""
     model_config = ConfigDict(from_attributes=True)
     numero: str
     date_emission: date
@@ -290,6 +312,7 @@ class QuestionContexte(BaseModel):
 
 
 class BrouillonIn(BaseModel):
+    """Demande de devis assisté à partir des notes d'une affaire."""
     notes_ids: list[int] | None = None  # absent : toutes les notes de l'affaire ; [] : aucune
     complement: str = Field(default="", max_length=4000)
     reponses: ContexteIn | None = None
@@ -297,6 +320,9 @@ class BrouillonIn(BaseModel):
 
 
 class BrouillonOut(BaseModel):
+    """Devis assisté proposé à Bruno : lignes extraites des notes, chiffrage, questions qui bloquent la TVA et
+    points à vérifier.
+    """
     extraction: dict  # Extraction (lignes justifiées, faits, méthode llm/secours)
     contexte: dict[str, bool | int | None]
     justifications: dict[str, str]
@@ -311,6 +337,7 @@ class BrouillonOut(BaseModel):
 
 
 class DevisAffaireIn(BaseModel):
+    """Validation d'un devis assisté par Bruno, avec le contexte qu'il a confirmé."""
     pre_devis: PreDevisIn
     notes_ids: list[int] | None = None  # absent : toutes les notes de l'affaire ; [] : aucune
     objet: str = ""
@@ -318,12 +345,14 @@ class DevisAffaireIn(BaseModel):
 
 
 class TexteProposeOut(BaseModel):
+    """Texte lu sur une photo ou un vocal, proposé à Bruno avant d'être enregistré comme note."""
     texte: str
     fichier: str  # nom de l'original conservé dans les envois
 
 
 # ---------- Référentiel modifiable par Bruno ----------
 class ProduitMaj(BaseModel):
+    """Modification d'un produit du référentiel par Bruno."""
     fournisseur: str
     categorie: str
     designation: str = Field(min_length=1)
@@ -344,6 +373,7 @@ class ProduitMaj(BaseModel):
 
 
 class ProduitIn(ProduitMaj):
+    """Création d'un produit du référentiel."""
     ref: str
 
     @field_validator("ref")
@@ -361,6 +391,7 @@ class ChoixReferentielOut(BaseModel):
 
 
 class AccordIn(BaseModel):
+    """Modification d'un accord fournisseur."""
     accord_actif: bool
     remise_pct: float = Field(ge=0, le=100)
     date_fin: date | None = None
@@ -378,6 +409,7 @@ class AccordModifieOut(BaseModel):
 
 # ---------- Planning des poses ----------
 class PoseIn(BaseModel):
+    """Création ou modification d'une pose du planning."""
     semaine: str = ""  # vide : pose à planifier
     jour: str = ""
     equipe: str = ""
@@ -397,11 +429,13 @@ class MessageIn(BaseModel):
 
 
 class QuestionIn(BaseModel):
+    """Question au copilote, avec l'historique de la conversation."""
     question: str = Field(min_length=1, max_length=1000)
     historique: list[MessageIn] = Field(default=[], max_length=20)
 
 
 class AppelOutilOut(BaseModel):
+    """Un outil du graphe appelé par le copilote (gardé pour le débogage, plus affiché à Bruno)."""
     nom: str
     arguments: dict
     resultat: dict | None
@@ -409,6 +443,7 @@ class AppelOutilOut(BaseModel):
 
 
 class ReponseOut(BaseModel):
+    """Réponse du copilote : texte, sources citées et alertes des garde-fous."""
     reponse: str
     sources: list[str]
     outils: list[AppelOutilOut]
@@ -424,6 +459,7 @@ class ConnexionIn(BaseModel):
 
 
 class SessionOut(BaseModel):
+    """État de la session renvoyé au front après connexion ou au chargement."""
     connecte: bool
     utilisateur: str | None
     protection: bool  # faux : aucun mot de passe configuré, l'application est ouverte (local)

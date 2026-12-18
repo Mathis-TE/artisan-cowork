@@ -11,6 +11,7 @@ from .depots import DepotPoses
 
 
 def pose_out(p: PlanningPose) -> dict[str, Any]:
+    """Pose au format de l'API, avec l'écart entre heures réelles et prévues."""
     reel = float(p.heures_reelles) if p.heures_reelles is not None else None
     return {"id": p.id, "affaire_id": p.affaire_id, "semaine": p.semaine, "jour": p.jour, "equipe": p.equipe,
             "client_nom": p.client_nom, "adresse": p.adresse, "ouvrage": p.ouvrage,
@@ -20,6 +21,7 @@ def pose_out(p: PlanningPose) -> dict[str, Any]:
 
 
 class ServicePlanning:
+    """Règles du planning : saisie des poses par Bruno et tableau prévu contre réalisé."""
     def __init__(self, db: Session):
         self.db = db
         self.poses = DepotPoses(db)
@@ -52,6 +54,7 @@ class ServicePlanning:
             "ecart_total_heures": round(reel_tot - prev_tot, 2), "nb_incidents_sav": sav}}
 
     def ajouter(self, entree: schemas.PoseIn) -> dict[str, Any]:
+        """Ajoute une pose saisie par Bruno."""
         p = PlanningPose()
         self._appliquer(p, entree)
         self.poses.ajouter(p)
@@ -59,12 +62,14 @@ class ServicePlanning:
         return pose_out(p)
 
     def modifier(self, id: int, entree: schemas.PoseIn) -> dict[str, Any]:
+        """Modifie une pose."""
         p = self.poses.obtenir(id)
         self._appliquer(p, entree)
         self.db.commit()
         return pose_out(p)
 
     def supprimer(self, id: int) -> None:
+        """Supprime une pose."""
         self.poses.supprimer(self.poses.obtenir(id))
         self.db.commit()
 

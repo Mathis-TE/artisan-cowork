@@ -11,10 +11,14 @@ CONSIGNE = "Recopie fidèlement tout le texte de cette image, ligne par ligne, s
 
 
 def url_image(contenu: bytes, mime: str) -> str:
+    """Image encodée en data URL base64, le format attendu par l'API de vision de Groq."""
     return f"data:{mime};base64,{base64.b64encode(contenu).decode()}"
 
 
 class LecteurImage(ABC):
+    """Interface de l'OCR : les services (notes, factures) ne connaissent qu'elle. Une sous-classe implémente
+    `lire_brut` ; `lire` ajoute la gestion des erreurs et le nettoyage du texte.
+    """
     def lire(self, contenu: bytes, mime: str) -> str:
         """Texte de l'image, sans le raisonnement <think> que certains modèles ajoutent."""
         texte = proteger(self.lire_brut, contenu, mime)
@@ -22,10 +26,12 @@ class LecteurImage(ABC):
 
     @abstractmethod
     def lire_brut(self, contenu: bytes, mime: str) -> str:
+        """Appel au fournisseur, sans protection : renvoie le texte brut lu sur l'image."""
         ...
 
 
 class VisionGroq(LecteurImage):
+    """OCR par un modèle de vision Qwen sur Groq. Le modèle se change avec OCR_MODELE_GROQ sans toucher au code."""
     def __init__(self, cle: str, modele: str | None = None):
         self.cle = cle
         self.modele = modele or os.getenv("OCR_MODELE_GROQ", "qwen/qwen3.8-27b")
@@ -42,10 +48,12 @@ class VisionGroq(LecteurImage):
 
 
 class OcrNonConfigure(LecteurImage):
+    """Lecteur utilisé quand GROQ_API_KEY manque : chaque lecture répond 503 avec la marche à suivre."""
     def lire_brut(self, contenu: bytes, mime: str) -> str:
         raise ServiceIndisponible("OCR non configuré : ajoutez GROQ_API_KEY.")
 
 
 def lecteur_depuis_env() -> LecteurImage:
+    """Fabrique : VisionGroq si la clé Groq est présente, sinon OcrNonConfigure."""
     groq = os.getenv("GROQ_API_KEY")
     return VisionGroq(groq) if groq else OcrNonConfigure()

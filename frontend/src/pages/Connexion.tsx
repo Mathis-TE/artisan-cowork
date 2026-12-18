@@ -1,3 +1,4 @@
+/** Page de connexion, affichée par <Garde> tant que Bruno n'est pas connecté. */
 import { useEffect, useState, type FormEvent } from 'react'
 import { LogIn } from 'lucide-react'
 import { auth } from '../api/auth'

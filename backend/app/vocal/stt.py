@@ -25,16 +25,19 @@ VOCABULAIRE = (
 
 
 class STTNonConfigure(RuntimeError):
+    """La transcription ne peut pas aboutir : fournisseur inconnu, clé absente ou faster-whisper non installé."""
     pass
 
 
 @dataclass
 class Transcription:
+    """Texte transcrit et nom du modèle utilisé."""
     texte: str
     modele: str
 
 
 def fournisseur() -> str:
+    """Fournisseur de transcription choisi par STT_FOURNISSEUR (groq par défaut)."""
     nom = os.getenv("STT_FOURNISSEUR", "groq").strip().lower() or "groq"
     if nom not in MODELES_PAR_DEFAUT:
         raise STTNonConfigure(f"STT_FOURNISSEUR inconnu : {nom!r} (attendu : groq, gemini ou local).")
@@ -51,6 +54,7 @@ def verifier_configuration() -> None:
 
 
 def transcrire(audio: bytes, nom_fichier: str) -> Transcription:
+    """Transcrit l'audio en français avec le fournisseur configuré. Le vocabulaire du métier est passé en indice."""
     verifier_configuration()
     nom = fournisseur()
     modele = os.getenv("STT_MODEL") or (nom == "gemini" and os.getenv("GEMINI_STT_MODEL")) or MODELES_PAR_DEFAUT[nom]
@@ -76,6 +80,7 @@ CONSIGNE_GEMINI = (
 
 
 def _transcrire_gemini(audio: bytes, nom_fichier: str, modele: str) -> Transcription:
+    """Transcription par Gemini : l'audio est envoyé avec une consigne de transcription mot pour mot."""
     from pathlib import Path
 
     from google import genai
@@ -93,6 +98,7 @@ def _transcrire_gemini(audio: bytes, nom_fichier: str, modele: str) -> Transcrip
 
 @lru_cache
 def _whisper_local(modele: str):
+    """Modèle faster-whisper chargé une seule fois (CPU, int8)."""
     try:
         from faster_whisper import WhisperModel
     except ImportError as e:

@@ -8,6 +8,9 @@ from .database import Base
 
 
 class Fournisseur(Base):
+    """Un fournisseur du catalogue. `interne` marque les produits fabriqués par l'atelier : ils n'ont jamais
+    d'accord de remise.
+    """
     __tablename__ = "fournisseurs"
     id: Mapped[int] = mapped_column(primary_key=True)
     nom: Mapped[str] = mapped_column(String, unique=True)
@@ -17,6 +20,9 @@ class Fournisseur(Base):
 
 
 class Accord(Base):
+    """Accord de partenariat avec un fournisseur : remise négociée et date de fin. Un accord échu n'est plus
+    appliqué, et les alertes préviennent Bruno avant l'échéance.
+    """
     __tablename__ = "accords_fournisseurs"
     id: Mapped[int] = mapped_column(primary_key=True)
     fournisseur_id: Mapped[int] = mapped_column(ForeignKey("fournisseurs.id"))
@@ -28,6 +34,10 @@ class Accord(Base):
 
 
 class Produit(Base):
+    """Produit du référentiel, avec tout ce qu'il faut pour le chiffrer : prix d'achat, coefficient de marge, temps
+    et taux horaire de pose, coefficient Uw (performance thermique, utile aux règles RGE). Recopié dans le graphe
+    Neo4j pour le copilote.
+    """
     __tablename__ = "produits_referentiel"
     ref: Mapped[str] = mapped_column(String, primary_key=True)
     fournisseur_id: Mapped[int] = mapped_column(ForeignKey("fournisseurs.id"))
@@ -44,6 +54,9 @@ class Produit(Base):
 
 
 class Regle(Base):
+    """Règle RGE, TVA ou majoration de pose du référentiel (`RGE-FEN-01`, `MAJ-CHNT-ACCES-08`…). Le moteur
+    l'applique, et le devis cite son code et sa source réglementaire.
+    """
     __tablename__ = "regles"
     code: Mapped[str] = mapped_column(String, primary_key=True)  # ex. RGE-FEN-01, MAJ-CHNT-ACCES-08
     categorie: Mapped[str] = mapped_column(String)
@@ -56,6 +69,10 @@ class Regle(Base):
 
 
 class Devis(Base):
+    """Un devis. Les totaux sont figés à la création par le moteur de calcul. `valide_par_bruno` garantit qu'aucun
+    devis ne part sans validation humaine. Les devis importés du tableur (`origine = suivi_excel`) n'ont pas de
+    lignes.
+    """
     __tablename__ = "devis"
     id: Mapped[int] = mapped_column(primary_key=True)
     numero: Mapped[str] = mapped_column(String, unique=True)
@@ -83,6 +100,9 @@ class Devis(Base):
 
 
 class DevisLigne(Base):
+    """Une ligne de devis : produit, quantité, fourniture, pose et TVA, avec le code de la règle appliquée pour la
+    traçabilité.
+    """
     __tablename__ = "devis_lignes"
     id: Mapped[int] = mapped_column(primary_key=True)
     devis_id: Mapped[int] = mapped_column(ForeignKey("devis.id"))
@@ -110,6 +130,7 @@ CHAMPS_CONTEXTE = (
 
 
 class Client(Base):
+    """Un client de l'atelier (particulier, SCI, collectivité ou professionnel) et ses affaires."""
     __tablename__ = "clients"
     id: Mapped[int] = mapped_column(primary_key=True)
     nom: Mapped[str] = mapped_column(String, unique=True)
@@ -120,6 +141,12 @@ class Client(Base):
 
 
 class Affaire(Base):
+    """Une affaire du pipeline commercial, du premier contact à la signature (champ `phase`, valeurs dans PHASES).
+
+    Les champs de contexte du chantier (ancienneté du logement, étage, accès, zone ABF…) décident de la TVA et
+    des majorations. `None` veut dire « inconnu » : le devis assisté pose alors la question à Bruno au lieu de
+    supposer.
+    """
     __tablename__ = "affaires"
     id: Mapped[int] = mapped_column(primary_key=True)
     client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"))
@@ -145,6 +172,9 @@ class Affaire(Base):
 
 
 class Note(Base):
+    """Note de chantier rattachée à une affaire : saisie, fichier texte, photo (OCR) ou vocal (transcription).
+    `fichier` garde le nom de l'original conservé.
+    """
     __tablename__ = "notes"
     id: Mapped[int] = mapped_column(primary_key=True)
     affaire_id: Mapped[int] = mapped_column(ForeignKey("affaires.id"))
@@ -157,6 +187,9 @@ class Note(Base):
 
 # ---------- Modules métier (repris de la branche de Daryl) : factures, comptabilité, planning ----------
 class FactureFournisseur(Base):
+    """Facture fournisseur scannée puis lue par OCR et LLM. `calcul_juste` dit si les totaux sont cohérents ;
+    `ecart_accord_pct` mesure l'écart au prix négocié dans l'accord.
+    """
     __tablename__ = "factures_fournisseurs"
     id: Mapped[int] = mapped_column(primary_key=True)
     fournisseur_id: Mapped[int | None] = mapped_column(ForeignKey("fournisseurs.id"), nullable=True)
@@ -175,6 +208,7 @@ class FactureFournisseur(Base):
 
 
 class FactureLigne(Base):
+    """Ligne d'une facture fournisseur, reliée si possible à un produit du catalogue (`produit_ref_canonique`)."""
     __tablename__ = "factures_lignes"
     id: Mapped[int] = mapped_column(primary_key=True)
     facture_id: Mapped[int] = mapped_column(ForeignKey("factures_fournisseurs.id"))
@@ -188,6 +222,9 @@ class FactureLigne(Base):
 
 
 class MouvementComptable(Base):
+    """Écriture comptable : export du cabinet (CSV) ou facture scannée passée au journal des achats. Journaux : VE
+    ventes, BQ banque, AC achats, OD opérations diverses.
+    """
     __tablename__ = "mouvements_comptables"
     id: Mapped[int] = mapped_column(primary_key=True)
     sens: Mapped[str] = mapped_column(String)  # entree / sortie
@@ -204,6 +241,9 @@ class MouvementComptable(Base):
 
 
 class PlanningPose(Base):
+    """Une pose prévue ou réalisée. Créée « à planifier » à la signature d'une affaire, puis planifiée par Bruno ;
+    l'écart entre heures prévues et réelles alimente les alertes.
+    """
     __tablename__ = "planning_poses"
     id: Mapped[int] = mapped_column(primary_key=True)
     affaire_id: Mapped[int | None] = mapped_column(ForeignKey("affaires.id"), nullable=True)

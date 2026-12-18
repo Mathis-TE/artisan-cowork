@@ -17,10 +17,14 @@ CHAMPS_PRODUIT = ("categorie", "designation", "dimensions", "prix_achat_ht", "co
 
 
 def produit_out(p: Produit) -> schemas.ProduitOut:
+    """Produit au format de l'API, avec le nom de son fournisseur."""
     return schemas.ProduitOut(**{c: getattr(p, c) for c in ("ref", *CHAMPS_PRODUIT)}, fournisseur=p.fournisseur.nom)
 
 
 class ServiceCatalogue:
+    """Règles du catalogue modifiable par Bruno. Chaque écriture passe par `synchro.enregistrer` : si le graphe ne
+    suit pas, rien n'est enregistré.
+    """
     def __init__(self, db: Session, synchro: SynchroGraphe):
         self.db = db
         self.synchro = synchro
@@ -29,9 +33,11 @@ class ServiceCatalogue:
         self.regles = DepotRegles(db)
 
     def lister(self, categorie: str | None = None) -> list[schemas.ProduitOut]:
+        """Catalogue, éventuellement filtré par catégorie."""
         return [produit_out(p) for p in self.produits.lister(categorie)]
 
     def lister_regles(self):
+        """Règles du référentiel, triées par code."""
         return self.regles.toutes()
 
     def choix(self) -> schemas.ChoixReferentielOut:
@@ -39,6 +45,7 @@ class ServiceCatalogue:
         return schemas.ChoixReferentielOut(categories=list(FAMILLE_PAR_CATEGORIE), fournisseurs=self.fournisseurs.noms())
 
     def ajouter(self, entree: schemas.ProduitIn) -> schemas.ProduitOut:
+        """Ajoute un produit ; une référence déjà prise est refusée (409)."""
         if self.produits.trouver(entree.ref):
             raise Conflit(f"La référence {entree.ref} existe déjà.")
         p = Produit(ref=entree.ref)
@@ -48,6 +55,7 @@ class ServiceCatalogue:
         return produit_out(p)
 
     def modifier(self, ref: str, entree: schemas.ProduitMaj) -> schemas.ProduitOut:
+        """Modifie un produit et resynchronise le graphe."""
         p = self.produits.obtenir(ref)
         self._appliquer(p, entree)
         self.synchro.enregistrer(self.db, self.synchro.produits)
@@ -70,6 +78,7 @@ class ServiceCatalogue:
 
 
 class ServiceAccords:
+    """Règles des accords fournisseurs. Comme le catalogue, chaque modification resynchronise le graphe."""
     def __init__(self, db: Session, synchro: SynchroGraphe):
         self.db = db
         self.synchro = synchro

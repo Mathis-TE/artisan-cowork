@@ -3,6 +3,11 @@ from datetime import date
 
 
 def alerte_accord(accord, aujourdhui: date) -> dict | None:
+    """L'alerte à afficher pour un accord fournisseur, ou None s'il n'y a rien à signaler.
+
+    Paliers : J-60 (info), J-30 (modérée), J-7 (critique), puis « expiré » (critique, la remise ne s'applique
+    plus). Un fournisseur interne (fabrication de l'atelier) n'a pas d'accord : jamais d'alerte.
+    """
     if accord.fournisseur.interne:
         return None
     if accord.date_fin is None:
@@ -25,4 +30,7 @@ def alerte_accord(accord, aujourdhui: date) -> dict | None:
 
 
 def accord_en_vigueur(accord, aujourdhui: date) -> bool:
+    """Vrai si l'accord est actif et pas encore échu à cette date : seule une remise en vigueur est appliquée au
+    prix d'achat.
+    """
     return bool(accord.accord_actif and accord.date_fin and accord.date_fin >= aujourdhui)

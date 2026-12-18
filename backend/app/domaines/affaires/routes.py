@@ -1,3 +1,4 @@
+"""Routes HTTP du suivi commercial : pipeline, fiches clients, notes de chantier et devis assisté."""
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, Response, UploadFile
@@ -13,26 +14,31 @@ router = APIRouter()
 # ---------- Pipeline et fiches clients ----------
 @router.get("/affaires", response_model=list[schemas.AffaireOut], tags=["Affaires"])
 def lister_affaires(service: ServiceAffaires = Depends(service_affaires)):
+    """Toutes les affaires, les plus récentes d'abord (pipeline et liste)."""
     return service.lister()
 
 
 @router.post("/affaires", response_model=schemas.AffaireOut, status_code=201, tags=["Affaires"])
 def creer_affaire(entree: schemas.AffaireIn, service: ServiceAffaires = Depends(service_affaires)):
+    """Nouvelle affaire ; le client est retrouvé par son nom ou créé."""
     return service.creer(entree)
 
 
 @router.get("/affaires/{id}", response_model=schemas.AffaireDetailOut, tags=["Affaires"])
 def detail_affaire(id: int, service: ServiceAffaires = Depends(service_affaires)):
+    """Une affaire avec ses notes et ses devis."""
     return service.detail(id)
 
 
 @router.patch("/affaires/{id}/phase", response_model=schemas.AffaireOut, tags=["Affaires"])
 def changer_phase(id: int, entree: schemas.PhaseIn, service: ServiceAffaires = Depends(service_affaires)):
+    """Déplace l'affaire dans le pipeline ; le dernier devis suit, et une affaire signée arrive au planning."""
     return service.changer_phase(id, entree.phase)
 
 
 @router.patch("/affaires/{id}/contexte", response_model=schemas.AffaireOut, tags=["Affaires"])
 def modifier_contexte(id: int, entree: schemas.ContexteIn, service: ServiceAffaires = Depends(service_affaires)):
+    """Enregistre le contexte du chantier (ancienneté, étage, accès…). Un champ absent n'est pas modifié."""
     return service.modifier_contexte(id, entree)
 
 
@@ -45,22 +51,26 @@ def supprimer_affaire(id: int, service: ServiceAffaires = Depends(service_affair
 
 @router.get("/clients/{id}", response_model=schemas.ClientDetailOut, tags=["Affaires"])
 def detail_client(id: int, service: ServiceAffaires = Depends(service_affaires)):
+    """Fiche client et toutes ses affaires."""
     return service.detail_client(id)
 
 
 # ---------- Notes de chantier ----------
 @router.post("/affaires/{id}/notes", response_model=schemas.NoteOut, status_code=201, tags=["Notes"])
 def ajouter_note(id: int, entree: schemas.NoteIn, service: ServiceNotes = Depends(service_notes)):
+    """Ajoute une note de chantier (saisie, ou texte relu après photo ou vocal)."""
     return service.ajouter(id, entree)
 
 
 @router.put("/notes/{id}", response_model=schemas.NoteOut, tags=["Notes"])
 def modifier_note(id: int, entree: schemas.NoteTexteIn, service: ServiceNotes = Depends(service_notes)):
+    """Remplace le texte d'une note."""
     return service.modifier(id, entree.texte)
 
 
 @router.delete("/notes/{id}", status_code=204, tags=["Notes"])
 def supprimer_note(id: int, service: ServiceNotes = Depends(service_notes)):
+    """Supprime une note."""
     service.supprimer(id)
     return Response(status_code=204)
 

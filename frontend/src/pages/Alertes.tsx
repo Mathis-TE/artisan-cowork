@@ -1,3 +1,4 @@
+/** Alertes & brief du matin (route /alertes), filtrables par sévérité. */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Coffee, OctagonAlert, AlertTriangle, Info } from 'lucide-react'
@@ -12,6 +13,7 @@ import { severite } from '../lib/labels'
 const icones = { critique: OctagonAlert, moderee: AlertTriangle, info: Info }
 const filtres: (Severite | 'toutes')[] = ['toutes', 'critique', 'moderee', 'info']
 
+/** Alertes du jour calculées par le backend, chacune avec un lien vers la page concernée. */
 export function Alertes() {
   const [filtre, setFiltre] = useState<Severite | 'toutes'>('toutes')
   const { data, chargement, erreur, recharger } = useApi(chargerAlertes)

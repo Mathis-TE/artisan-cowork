@@ -18,10 +18,12 @@ from ..referentiel.depots import DepotAccords
 
 
 def pct(x: float) -> str:
+    """Pourcentage signé à la française : 12.34 -> « +12,3 % »."""
     return f"{x:+.1f} %".replace(".", ",")
 
 
 class SourceAlertes(ABC):
+    """Une famille d'alertes. Une sous-classe implémente `alertes(jour)`, calculée depuis la base à chaque appel."""
     def __init__(self, db: Session):
         self.db = db
 

@@ -1,3 +1,7 @@
+/**
+ * Devis assisté (route /affaires/:id/devis) : le copilote propose un devis à partir des notes de l'affaire,
+ * Bruno répond aux questions manquantes, vérifie chaque ligne puis valide.
+ */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CircleHelp, FileCheck2, ListChecks, NotebookPen, Pencil, RefreshCw, Wand2 } from 'lucide-react'

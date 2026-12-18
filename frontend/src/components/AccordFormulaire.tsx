@@ -1,3 +1,4 @@
+/** Formulaire de modification d'un accord fournisseur (page Fournisseurs, accords et catalogue). */
 import { useState, type FormEvent } from 'react'
 import { catalogue } from '../api/referentiel'
 import type { Accord } from '../data/types'

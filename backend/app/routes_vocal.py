@@ -27,6 +27,7 @@ Transcripteur = Callable[[bytes, str], stt.Transcription]
 
 
 def get_transcripteur() -> Transcripteur:
+    """Dépendance FastAPI : la fonction de transcription, ou 503 si aucun fournisseur n'est configuré."""
     try:
         stt.verifier_configuration()
     except stt.STTNonConfigure as e:
@@ -36,10 +37,12 @@ def get_transcripteur() -> Transcripteur:
 
 @lru_cache
 def _chat_devis() -> BaseChatModel:
+    """Modèle de chat qui rédige le pré-devis, créé une seule fois."""
     return creer_chat_devis()
 
 
 def get_chat_devis() -> BaseChatModel:
+    """Dépendance FastAPI : le modèle de chat du devis vocal, ou 503 s'il n'est pas configuré."""
     try:
         return _chat_devis()
     except LLMNonConfigure as e:
@@ -47,16 +50,19 @@ def get_chat_devis() -> BaseChatModel:
 
 
 class TranscriptionOut(BaseModel):
+    """Texte transcrit et modèle qui l'a produit."""
     transcription: str
     modele_stt: str
 
 
 class TranscriptionIn(BaseModel):
+    """Transcription envoyée pour rédiger le devis, éventuellement corrigée à la main par l'utilisateur."""
     transcription: str = Field(min_length=1, max_length=20000)
     modele_stt: str | None = None
 
 
 class LigneVocaleOut(BaseModel):
+    """Ligne retenue, avec le passage entendu qui la justifie."""
     ref_produit: str
     designation: str
     quantite: int
@@ -64,6 +70,7 @@ class LigneVocaleOut(BaseModel):
 
 
 class DevisVocalOut(BaseModel):
+    """Résultat du devis vocal : ce que le LLM a compris, les points à vérifier et le devis brouillon chiffré."""
     transcription: str
     modele_stt: str | None
     modele_llm: str
@@ -79,6 +86,7 @@ class DevisVocalOut(BaseModel):
 
 
 def _transcrire(audio: UploadFile, transcripteur: Transcripteur) -> stt.Transcription:
+    """Contrôle le fichier (format, taille, contenu) puis le transcrit."""
     nom = audio.filename or "memo.webm"
     if Path(nom).suffix.lower() not in FORMATS:
         raise HTTPException(415, f"Format audio non pris en charge ({nom}). Formats : {', '.join(sorted(FORMATS))}.")
@@ -98,6 +106,7 @@ def _transcrire(audio: UploadFile, transcripteur: Transcripteur) -> stt.Transcri
 
 
 def _rediger(transcription: str, modele_stt: str | None, db: Session, chat: BaseChatModel) -> DevisVocalOut:
+    """Transcription -> pré-devis (LLM) -> contrôles -> devis brouillon chiffré par le moteur."""
     produits = {p.ref: p for p in db.scalars(select(Produit).order_by(Produit.ref))}
     catalogue = [ProduitCatalogue(p.ref, p.designation, p.categorie, p.dimensions) for p in produits.values()]
     majorations = {r.code: r.condition for r in db.scalars(select(Regle).where(Regle.code.like("MAJ-%")))}

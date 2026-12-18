@@ -1,3 +1,4 @@
+/** Hook de chargement commun à toutes les pages : état de chargement, erreur et rechargement. */
 import { useCallback, useEffect, useState } from 'react'
 
 export interface EtatApi<T> {

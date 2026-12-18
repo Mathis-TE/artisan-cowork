@@ -21,6 +21,9 @@ from .extraction import FactureExtraite, appelant_facture, calcul_juste, extrair
 
 
 def facture_out(f: FactureFournisseur, pieces: dict[str, str]) -> dict[str, Any]:
+    """Facture au format de l'API. `comptabilisee` dit si elle est dans le journal des achats, par l'export du
+    cabinet ou par le scan.
+    """
     return {"id": f.id, "fournisseur_nom": f.fournisseur_nom, "numero_facture": f.numero_facture,
             "date_facture": f.date_facture.isoformat(), "total_ht": float(f.total_ht or 0), "tva_20": float(f.tva_20 or 0),
             "total_ttc": float(f.total_ttc or 0), "statut_paiement": f.statut_paiement,
@@ -34,6 +37,7 @@ def facture_out(f: FactureFournisseur, pieces: dict[str, str]) -> dict[str, Any]
 
 
 class ServiceFactures:
+    """Lecture des factures scannées et contrôle des prix facturés."""
     def __init__(self, db: Session, stockage: StockageFichiers, lecteur: LecteurImage, chat=None):
         self.db = db
         self.factures = DepotFactures(db)
@@ -46,10 +50,14 @@ class ServiceFactures:
         self.chat = chat
 
     def lister(self) -> list[dict[str, Any]]:
+        """Factures scannées, les plus récentes d'abord."""
         pieces = self.journal.pieces()
         return [facture_out(f, pieces) for f in self.factures.toutes()]
 
     async def scanner(self, fichier: UploadFile) -> dict[str, Any]:
+        """Lit une facture scannée de bout en bout : conserve l'image, OCR, structuration par le LLM, contrôles,
+        enregistrement puis journal des achats.
+        """
         if self.chat is None:
             raise ServiceIndisponible("Copilote non configuré : impossible de lire la facture.")
         recu = await self.stockage.recevoir(fichier, IMAGES, max_mo=10)
