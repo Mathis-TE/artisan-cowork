@@ -2,12 +2,45 @@
 
 [![CI](https://github.com/Mathis-TE/artisan-cowork/actions/workflows/ci.yml/badge.svg)](https://github.com/Mathis-TE/artisan-cowork/actions/workflows/ci.yml)
 
-- `frontend/` : application React (voir `frontend/README.md`)
-- `scripts/generer_donnees_demo.py` : lit les fichiers bruts de `data/` et produit `frontend/src/data/demo.json` (tout ce que l'API ne fournit pas encore)
-- `backend/` : API FastAPI + SQLite (voir `backend/README.md`)
-- `docs/` : cahier des charges, modélisation, charte graphique, [ontologie du graphe Neo4j](docs/ontologie_graphe.md)
+Application web pour Bruno, artisan menuisier RGE des Ateliers Michel. Elle réunit ses affaires, ses devis, ses
+factures fournisseurs, sa comptabilité et son planning de poses. Un copilote répond à ses questions sur le
+référentiel (produits, règles RGE et TVA, accords fournisseurs) en citant ses sources, et prépare les devis à partir
+de ses notes de chantier : texte, photo ou message vocal. Aucun devis ne part sans la validation de Bruno.
 
-## Lancer tout le projet avec Docker
+**Sommaire** · [Architecture](#architecture) · [Démarrage rapide](#démarrage-rapide-avec-docker) ·
+[Visite guidée](#visite-guidée) · [En cas de problème](#en-cas-de-problème) ·
+[Développement et tests](#développement-et-tests) · [Déployer en ligne](#déployer-en-ligne) ·
+[Documentation](#documentation)
+
+## Architecture
+
+![Architecture du Copilote Ateliers Michel : interface React, API FastAPI, SQLite, Neo4j AuraDB et Groq](docs/architecture/architecture.png)
+
+| Brique | Outils | Rôle |
+| :--- | :--- | :--- |
+| Interface web | React 19, TypeScript, Vite, nginx | Les écrans de Bruno. En ligne, nginx sert l'interface et relaie `/api` vers l'API. |
+| API | FastAPI (Python), Pydantic, SQLAlchemy | Domaines métier, moteur de calcul (prix, pose, TVA), copilote, notes et factures. |
+| Copilote | LangGraph, LangChain | Agent qui choisit ses outils de lecture du graphe ; des garde-fous écartent toute affirmation sans appui. |
+| Base de données | SQLite | Devis, clients, factures, planning. |
+| Graphe de connaissances | Neo4j (AuraDB en ligne) | Produits, règles RGE et TVA, accords fournisseurs. Toujours aligné sur la base. |
+| IA | Groq | `gpt-oss-120b` pour le copilote et l'extraction des notes, Whisper pour les vocaux, Qwen pour l'OCR des photos et des factures. |
+| Hébergement | Railway, Neo4j AuraDB Free | L'interface est le seul service exposé sur Internet. |
+
+Le schéma se modifie dans [Excalidraw](https://excalidraw.com) : ouvrez
+[`docs/architecture/architecture.excalidraw`](docs/architecture/architecture.excalidraw) (menu ☰ → *Ouvrir*), puis
+réexportez le PNG (☰ → *Exporter l'image* → PNG, échelle 2×) sous `docs/architecture/architecture.png`.
+
+Organisation du dépôt :
+
+| Dossier | Contenu |
+| :--- | :--- |
+| [`frontend/`](frontend/README.md) | Application React, tests Vitest et Playwright |
+| [`backend/`](backend/README.md) | API FastAPI, moteur de calcul, copilote, graphe Neo4j, tests pytest |
+| `data/` | Fichiers d'origine de Bruno (Excel, CSV, notes, factures scannées), importés au premier démarrage |
+| `docs/` | Architecture, cahier des charges, ontologie du graphe, copilote, déploiement, démo |
+| `scripts/` | `generer_donnees_demo.py` : produit `frontend/src/data/demo.json` (alertes CRM du front) |
+
+## Démarrage rapide avec Docker
 
 ### 1. Installer les prérequis
 
@@ -25,12 +58,11 @@ Docker Desktop doit être **démarré** (l'icône de la baleine est active) avan
 ```bash
 git clone https://github.com/Mathis-TE/artisan-cowork.git
 cd artisan-cowork
-git checkout feature/parcours-devis-assiste    # branche à tester avant la PR
 ```
 
-Si vous avez déjà le dépôt : `git fetch && git checkout feature/parcours-devis-assiste && git pull`.
+Si vous avez déjà le dépôt : `git checkout main && git pull`.
 
-### 3. Créer le fichier `.env` et y mettre les clés API
+### 3. Créer le fichier `.env` et y mettre la clé API
 
 Les clés vont **uniquement** dans un fichier `.env`, à la racine du projet, à côté de `docker-compose.yml`. Ce
 fichier est ignoré par git : **ne jamais commiter une clé**, ni la coller dans le code, dans une issue ou sur Slack.
@@ -48,12 +80,11 @@ GROQ_API_KEY=gsk_...         # obligatoire pour le copilote, les notes vocales e
 
 | Clé | À quoi elle sert | Où la créer | Coût |
 | :--- | :--- | :--- | :--- |
-| `GROQ_API_KEY` | Copilote (modèle `openai/gpt-oss-120b`), extraction des notes pour le devis assisté, transcription des notes vocales (Whisper), lecture des photos et des factures | https://console.groq.com/keys : se connecter (compte Google ou GitHub), **Create API Key**, copier la clé `gsk_…` (elle n'est affichée qu'une fois) | Gratuit : 100 requêtes par jour pour le copilote et 8 000 jetons par minute |
+| `GROQ_API_KEY` | Copilote (modèle `openai/gpt-oss-120b`), extraction des notes pour le devis assisté, transcription des notes vocales (Whisper), lecture des photos et des factures (Qwen) | https://console.groq.com/keys : se connecter (compte Google ou GitHub), **Create API Key**, copier la clé `gsk_…` (elle n'est affichée qu'une fois) | Gratuit : 100 requêtes par jour pour le copilote et 8 000 jetons par minute |
 
-Le code lit ces variables ainsi : `docker-compose.yml` les transmet au conteneur `backend`, puis
-`backend/app/copilote/llm.py` (copilote), `backend/app/ia/transcription.py` (vocal) et
-`backend/app/ia/ocr.py` (photos, factures) les lisent avec `os.getenv`. **Il n'y a rien à modifier dans le
-code**, seulement le `.env`.
+`docker-compose.yml` transmet ces variables au conteneur `backend`, où `backend/app/copilote/llm.py` (copilote),
+`backend/app/ia/transcription.py` (vocal) et `backend/app/ia/ocr.py` (photos, factures) les lisent. **Il n'y a rien
+à modifier dans le code**, seulement le `.env`.
 
 Variante sans clé ni Internet : installez [Ollama](https://ollama.com), lancez `ollama pull qwen3:8b` (environ 5 Go)
 et mettez `LLM_FOURNISSEUR=ollama`. C'est plus lent (environ une minute par devis) et moins précis. La photo, le
@@ -66,11 +97,14 @@ docker compose up -d --build     # 3 à 5 minutes la première fois
 docker compose ps                # backend « healthy », frontend et neo4j « Up »
 ```
 
-Au premier lancement, l'application charge toute seule :
-- le référentiel Excel dans Neo4j et dans SQLite ;
-- les 4 affaires de démo (Gaudin, Pasquier, SCI Tilleuls, Rouxel) ;
-- la comptabilité 2026 ;
+Au premier lancement, l'API charge elle-même les fichiers de `data/` :
+- le référentiel Excel, dans Neo4j et dans SQLite ;
+- les 4 affaires de démo (Gaudin, Pasquier, SCI Tilleuls, Rouxel) et leurs notes de chantier ;
+- la comptabilité 2026 (export CSV) ;
 - le planning des poses.
+
+Ces fichiers ne servent qu'à ce **premier démarrage**. Ensuite, tout se fait dans la plateforme : catalogue,
+accords, devis, planning et notes. Les factures scannées sont lues à la demande, par OCR.
 
 | Quoi | Adresse |
 | :--- | :--- |
@@ -90,7 +124,21 @@ Un port est déjà pris sur votre machine ? Changez-le à la volée :
 FRONT_PORT=3001 API_PORT=8001 docker compose up -d     # PowerShell : $env:FRONT_PORT=3001; docker compose up -d
 ```
 
-### 5. Ce qu'il faut regarder sur cette branche
+### 5. Arrêter ou repartir de zéro
+
+```bash
+docker compose down        # arrête les conteneurs (la base SQLite est conservée)
+docker compose down -v     # arrête et efface la base SQL et le graphe (rechargés depuis l'Excel au prochain lancement)
+```
+
+Pour repartir d'une base de démo propre, à faire aussi après les tests de bout en bout, qui écrivent dans cette
+base :
+
+```bash
+docker compose down && docker volume rm copilote-ateliers-michel_backend-data && docker compose up -d
+```
+
+## Visite guidée
 
 Le scénario complet, clic par clic, est dans [docs/demo/scenario-video.md](docs/demo/scenario-video.md). En bref :
 
@@ -104,26 +152,19 @@ Le scénario complet, clic par clic, est dans [docs/demo/scenario-video.md](docs
    - cochez chaque ligne dans la colonne « Vérifié » ;
    - posez vos questions au copilote ;
    - cliquez sur **Valider et générer le PDF**.
-4. **Factures fournisseurs** : **Scanner une facture**, avec une image de `data/03-Factures-fournisseurs-scannees/`.
+4. **Question au référentiel** : posez une question au copilote. La réponse cite ses sources : fichier, onglet,
+   ligne, règle.
+5. **Factures fournisseurs** : **Scanner une facture**, avec une image de `data/03-Factures-fournisseurs-scannees/`.
    Une facture aux totaux justes passe automatiquement au journal des achats de la **Comptabilité**.
-5. **Alertes & brief** : toutes les alertes sont calculées depuis la base (factures, devis sans réponse, dérives du
+6. **Alertes & brief** : toutes les alertes sont calculées depuis la base (factures, devis sans réponse, dérives du
    planning, accords fournisseurs), et chaque bouton ouvre la page concernée.
-6. **Référentiel & partenaires** : ajouter, modifier ou supprimer un produit. La base et le graphe du copilote sont
+7. **Référentiel & partenaires** : ajouter, modifier ou supprimer un produit. La base et le graphe du copilote sont
    mis à jour ensemble.
-7. **Planning des poses** : passer une affaire en « Signé » (ou son devis) crée ses poses « à planifier ». Bruno les
+8. **Planning des poses** : passer une affaire en « Signé » (ou son devis) crée ses poses « à planifier ». Bruno les
    planifie, puis saisit les heures réelles.
-8. **Devis** : l'historique du tableur de suivi y est repris une fois pour toutes (badge « Ancien suivi »).
+9. **Devis** : l'historique du tableur de suivi y est repris une fois pour toutes (badge « Ancien suivi »).
 
-Les fichiers Excel de `data/` ne servent qu'au **premier démarrage**, comme import de départ. Ensuite, tout se fait
-dans la plateforme : catalogue, accords, devis, planning et notes.
-
-Pour repartir d'une base de démo propre (à faire aussi après les tests e2e, qui écrivent dans cette base) :
-
-```bash
-docker compose down && docker volume rm copilote-ateliers-michel_backend-data && docker compose up -d
-```
-
-### En cas de problème
+## En cas de problème
 
 | Symptôme | Solution |
 | :--- | :--- |
@@ -131,33 +172,22 @@ docker compose down && docker volume rm copilote-ateliers-michel_backend-data &&
 | « Question au référentiel » ou le devis signale un LLM non configuré | Vérifier `LLM_FOURNISSEUR` et `GROQ_API_KEY` dans `.env`, puis `docker compose up -d --build backend`. |
 | Bandeau orange « Extraction simplifiée » sur le devis | Quota Groq par minute atteint : attendre 30 secondes, puis **Régénérer le devis**. |
 | « Lecture impossible » sur la photo ou le vocal | Il manque `GROQ_API_KEY`. Pour le vocal, autoriser le micro pour `localhost:3000` dans le navigateur. |
-| Les journaux du backend | `docker compose logs -f backend` |
+| Comprendre une erreur de l'API | `docker compose logs -f backend` |
 
-### Tester
+## Développement et tests
 
-```bash
-docker compose exec backend python -m pytest -q   # tests du moteur de calcul et de l'API
-docker compose logs -f backend                    # suivre les journaux
-docker compose ps                                 # état des conteneurs
-```
-
-Dans http://localhost:8000/docs, chaque route se teste avec « Try it out », par exemple `POST /api/pre-devis/calculer`.
-
-### Arrêter
+### Lancer sans Docker
 
 ```bash
-docker compose down        # arrête les conteneurs (la base SQLite est conservée)
-docker compose down -v     # arrête et efface la base SQL et le graphe (rechargés depuis l'Excel au prochain lancement)
+# Terminal 1 — API
+cd backend && python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+uvicorn app.main:app --reload            # http://localhost:8000   (Windows : .venv\Scripts\activate)
+
+# Terminal 2 — front (rechargement à chaud, /api relayé vers :8000)
+cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
-## Déployer en ligne
-
-Neo4j sur AuraDB Free, backend et frontend sur Railway : les étapes, les variables à régler et les points
-d'attention sont dans [`docs/deploiement-railway.md`](docs/deploiement-railway.md).
-
-## Tests, CI/CD et suivi des tâches
-
-Les tâches sont suivies dans le [tableau GitHub Projects](https://github.com/users/Mathis-TE/projects/2) : une issue par tâche, fermée quand elle est livrée. Chaque issue indique les tests automatisés qui la couvrent.
+### Tests
 
 | Niveau | Outil | Où | Lancer |
 | :--- | :--- | :--- | :--- |
@@ -166,30 +196,51 @@ Les tâches sont suivies dans le [tableau GitHub Projects](https://github.com/us
 | Front (formats, libellés, client API) | Vitest + oxlint | `frontend/src/**/*.test.ts` | `cd frontend && npm run lint && npm test` |
 | Bout en bout (appli complète) | Playwright | `frontend/e2e/` | `docker compose up -d --build backend frontend` puis `cd frontend && npx playwright install chromium && npm run test:e2e` |
 
-**Tâches à faire :** leurs tests d'acceptation existent déjà, marqués `xfail` (`backend/tests/test_a_faire.py`). Ils ne bloquent pas la CI. Quand la tâche est livrée, pytest affiche `XPASS` : retirez le marqueur pour que le test la protège.
+Avec Docker, les tests du backend se lancent aussi dans le conteneur : `docker compose exec backend python -m pytest -q`.
+Dans http://localhost:8000/docs, chaque route se teste avec « Try it out », par exemple `POST /api/pre-devis/calculer`.
 
-**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque pull request et chaque push sur `main` : job *Backend* (ruff + pytest avec un Neo4j jetable), job *Frontend* (oxlint + Vitest + build), puis job *Docker compose + E2E* (build des images, `docker compose up`, Playwright ; rapport téléchargeable dans les artefacts du run).
+**Tâches à faire :** leurs tests d'acceptation existent déjà, marqués `xfail` (`backend/tests/test_a_faire.py`). Ils
+ne bloquent pas la CI. Quand la tâche est livrée, pytest affiche `XPASS` : retirez le marqueur pour que le test la
+protège.
 
-**CD** ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)), après une CI verte sur `main` : publication des images `backend` et `frontend` sur `ghcr.io`, puis, si la variable de dépôt `APP_URL` (URL Railway) est définie, vérification de l'appli en ligne (`/api/health` et tests E2E en lecture seule). Railway redéploie depuis GitHub avec l'option « Wait for CI ».
+### CI/CD et suivi des tâches
 
-## Copilote et graphe de connaissances
+Les tâches sont suivies dans le [tableau GitHub Projects](https://github.com/users/Mathis-TE/projects/2) : une issue
+par tâche, fermée quand elle est livrée. Chaque issue indique les tests automatisés qui la couvrent.
 
-- Graphe Neo4j du référentiel et règles explicitées : [docs/ontologie_graphe.md](docs/ontologie_graphe.md)
-- Copilote (Ollama en local ou Groq, outils sur le graphe) et banc d'essai des 10 questions de Bruno : [docs/copilote.md](docs/copilote.md)
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque pull request et chaque push sur `main` :
+job *Backend* (ruff + pytest avec un Neo4j jetable), job *Frontend* (oxlint + Vitest + build), puis job
+*Docker compose + E2E* (build des images, `docker compose up`, Playwright ; rapport téléchargeable dans les
+artefacts du run).
 
-## Données des fichiers sources
+**CD** ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)), après une CI verte sur `main` : publication des
+images `backend` et `frontend` sur `ghcr.io`, puis, si la variable de dépôt `APP_URL` (URL Railway) est définie,
+vérification de l'appli en ligne (`/api/health` et tests E2E en lecture seule).
 
-Au démarrage, l'API charge elle-même les fichiers de `data/` : le référentiel Excel, les notes de chantier, l'export
-comptable CSV et le planning Excel. Les factures scannées sont lues à la demande, par OCR. Seules les alertes CRM du
-front lisent encore `frontend/src/data/demo.json`, généré par `python scripts/generer_donnees_demo.py`.
+## Déployer en ligne
 
-## Lancer sans Docker (développement)
+Neo4j sur AuraDB Free, backend et frontend sur Railway : les étapes, les variables à régler et les points
+d'attention sont dans [`docs/deploiement-railway.md`](docs/deploiement-railway.md).
+
+Pour redéployer à la main avec la CLI Railway, depuis la racine du dépôt :
 
 ```bash
-# Terminal 1 — API
-cd backend && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements.txt
-uvicorn app.main:app --reload            # http://localhost:8000
-
-# Terminal 2 — front (rechargement à chaud, /api relayé vers :8000)
-cd frontend && npm install && npm run dev   # http://localhost:5173
+railway up ./frontend --path-as-root --service frontend   # l'interface : n'envoyer que le dossier frontend
+railway up --service backend                              # l'API : construite depuis la racine (backend/Dockerfile)
 ```
+
+Sans `./frontend --path-as-root`, Railway reçoit tout le dépôt et ne trouve pas comment construire l'interface.
+
+## Documentation
+
+| Document | Contenu |
+| :--- | :--- |
+| [Architecture du backend](docs/architecture-backend.md) | Découpage par domaine, couches routes / service / dépôts, choix et recettes |
+| [Ontologie du graphe](docs/ontologie_graphe.md) | Graphe Neo4j du référentiel et règles explicitées |
+| [Copilote](docs/copilote.md) | Agent, outils sur le graphe, Ollama ou Groq, banc d'essai des 10 questions de Bruno |
+| [Évaluation du copilote](docs/evaluation_copilote.md) | Résultats du banc d'essai |
+| [Cahier des charges fonctionnel](docs/cahier_des_charges_fonctionnel.md) | Besoins de Bruno |
+| [Modélisation et architecture](docs/modelisation_et_architecture.md) | Modèle de données et choix d'architecture |
+| [Charte graphique](docs/charte_graphique.md) | Couleurs, polices et composants de l'interface |
+| [Déploiement Railway](docs/deploiement-railway.md) | Mise en ligne pas à pas |
+| [Scénario de la vidéo](docs/demo/scenario-video.md) | Démonstration clic par clic |
