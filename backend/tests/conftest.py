@@ -20,10 +20,15 @@ def db():
 
 
 @pytest.fixture()
-def client(db):
+def client(db, monkeypatch, tmp_path):
+    monkeypatch.setenv("UPLOADS_DIR", str(tmp_path / "uploads"))
     app.dependency_overrides[get_db] = lambda: db
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+    instance = TestClient(app)
+    try:
+        yield instance
+    finally:
+        instance.close()
+        app.dependency_overrides.clear()
 
 
 @pytest.fixture(scope="session")
