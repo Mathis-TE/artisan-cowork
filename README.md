@@ -26,12 +26,12 @@ Avec Ollama, aucune clé API n'est nécessaire : le modèle local doit être lan
 | Documentation interactive de l'API | http://localhost:8000/docs |
 | Graphe de connaissances (Neo4j Browser, « No authentication ») | http://localhost:7474 |
 
-Le front relaie `/api` vers le backend : http://localhost:3000/api/produits renvoie le catalogue. Le badge **« API connectée »** en haut à droite de l'application confirme que les deux communiquent.
+Le front relaie `/api` vers le backend : http://localhost:3000/api/produits renvoie le catalogue et http://localhost:3000/api/health permet de vérifier que l'API répond bien à travers nginx.
 
 Un port est déjà pris sur votre machine ? Changez-le à la volée :
 
 ```bash
-FRONT_PORT=3001 API_PORT=8001 docker compose up -d     # PowerShell : $env:FRONT_PORT=3001; docker compose up -d
+FRONT_PORT=3001 API_PORT=8001 docker compose up -d     # PowerShell : $env:FRONT_PORT=3001; $env:API_PORT=8001; docker compose up -d
 ```
 
 ### Tester
@@ -47,8 +47,8 @@ Dans http://localhost:8000/docs, chaque route se teste avec « Try it out », pa
 ### Arrêter
 
 ```bash
-docker compose down        # arrête les conteneurs (la base SQLite est conservée)
-docker compose down -v     # arrête et efface la base SQL et le graphe (rechargés depuis l'Excel au prochain lancement)
+docker compose down        # arrête les conteneurs (les volumes sont conservés)
+docker compose down -v     # efface les volumes : base SQL, graphe et fichiers importés
 ```
 
 ## Tests, CI/CD et suivi des tâches
@@ -87,9 +87,12 @@ Les règles d'interprétation (statut « ok » = signé, dates sans année = 202
 
 ```bash
 # Terminal 1 — API
-cd backend && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements.txt
+cd backend
+python -m venv .venv
+source .venv/bin/activate          # PowerShell : .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 uvicorn app.main:app --reload            # http://localhost:8000
 
 # Terminal 2 — front (rechargement à chaud, /api relayé vers :8000)
-cd frontend && npm install && npm run dev   # http://localhost:5173
+cd frontend && npm ci && npm run dev   # http://localhost:5173
 ```
