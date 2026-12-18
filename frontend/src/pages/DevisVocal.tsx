@@ -35,6 +35,7 @@ export function DevisVocal() {
   const [duree, setDuree] = useState(0)
   const enregistreur = useRef<MediaRecorder | null>(null)
   const minuteur = useRef<number | null>(null)
+  const fichierAudio = useRef<HTMLInputElement>(null)
 
   useEffect(() => () => {
     if (audioUrl) URL.revokeObjectURL(audioUrl)
@@ -160,20 +161,26 @@ export function DevisVocal() {
                     <Mic aria-hidden /> Enregistrer
                   </button>
                 )}
-                <label className={`btn btn--secondary${occupe || phase === 'enregistrement' ? ' is-disabled' : ''}`}>
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  disabled={occupe || phase === 'enregistrement'}
+                  onClick={() => fichierAudio.current?.click()}
+                >
                   <Upload aria-hidden /> Importer un fichier
-                  <input
-                    type="file"
-                    accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg"
-                    hidden
-                    disabled={occupe || phase === 'enregistrement'}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0]
-                      if (f) traiter(f, f.name)
-                      e.target.value = ''
-                    }}
-                  />
-                </label>
+                </button>
+                <input
+                  ref={fichierAudio}
+                  type="file"
+                  accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg"
+                  hidden
+                  disabled={occupe || phase === 'enregistrement'}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    if (f) traiter(f, f.name)
+                    e.target.value = ''
+                  }}
+                />
               </div>
               <div className={phase === 'enregistrement' ? 'waveform waveform--recording' : 'waveform'} aria-hidden>
                 <AudioLines style={{ width: 18, height: 18, color: 'var(--color-brand-accent)', flexShrink: 0 }} />
