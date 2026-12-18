@@ -6,8 +6,9 @@ from abc import ABC, abstractmethod
 
 from ..socle.erreurs import ServiceIndisponible
 from .base import proteger
+from ..prompts import charger
 
-CONSIGNE = "Recopie fidèlement tout le texte de cette image, ligne par ligne, sans commentaire ni mise en forme."
+CONSIGNE = charger("ocr")  # app/prompts/ocr.txt
 
 
 def url_image(contenu: bytes, mime: str) -> str:
