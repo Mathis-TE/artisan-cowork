@@ -62,7 +62,7 @@ Les tâches sont suivies dans le [tableau GitHub Projects](https://github.com/us
 | Front (formats, libellés, client API) | Vitest + oxlint | `frontend/src/**/*.test.ts` | `cd frontend && npm run lint && npm test` |
 | Bout en bout (appli complète) | Playwright | `frontend/e2e/` | `docker compose up -d --build backend frontend` puis `cd frontend && npx playwright install chromium && npm run test:e2e` |
 
-**Tâches à faire :** leurs tests d'acceptation existent déjà, marqués `xfail` (`backend/tests/test_a_faire.py`) ou `test.fixme` (`frontend/e2e/a-faire.spec.ts`). Ils ne bloquent pas la CI. Quand la tâche est livrée, pytest affiche `XPASS` : retirez le marqueur pour que le test la protège.
+**Tâches à faire :** leurs tests d'acceptation sont marqués `xfail` (`backend/tests/test_a_faire.py`). Ils ne bloquent pas la CI. Quand la tâche est livrée, pytest affiche `XPASS` : retirez le marqueur pour que le test la protège. Les parcours front livrés sont exécutés avec Playwright (`frontend/e2e/acceptation.spec.ts`).
 
 **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque pull request et chaque push sur `main` : job *Backend* (ruff + pytest avec un Neo4j jetable), job *Frontend* (oxlint + Vitest + build), puis job *Docker compose + E2E* (build des images, `docker compose up`, Playwright ; rapport téléchargeable dans les artefacts du run).
 
