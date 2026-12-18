@@ -1,4 +1,4 @@
-"""Choix du fournisseur de LLM (Ollama en local, Hugging Face en ligne), sans appeler aucun des deux."""
+"""Choix du fournisseur de LLM, sans appel réseau."""
 import pytest
 from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
@@ -9,7 +9,7 @@ from app.copilote.llm import HF_BASE_URL_PAR_DEFAUT, LLMNonConfigure, creer_chat
 @pytest.fixture(autouse=True)
 def env_vide(monkeypatch):
     for nom in ("LLM_FOURNISSEUR", "LLM_MODEL", "OLLAMA_URL", "LLM_NUM_CTX", "HF_TOKEN", "HUGGINGFACEHUB_API_TOKEN",
-                "HF_BASE_URL"):
+                "HF_BASE_URL", "GROQ_API_KEY", "LLM_REASONING_EFFORT"):
         monkeypatch.delenv(nom, raising=False)
 
 
@@ -36,6 +36,15 @@ def test_huggingface_exige_un_jeton(monkeypatch):
     assert isinstance(chat, ChatOpenAI)
     assert chat.model_name == "Qwen/Qwen4-35B-A3B"
     assert chat.openai_api_base == HF_BASE_URL_PAR_DEFAUT
+
+
+def test_groq_exige_une_cle(monkeypatch):
+    monkeypatch.setenv("LLM_FOURNISSEUR", "groq")
+    with pytest.raises(LLMNonConfigure, match="GROQ_API_KEY"):
+        creer_chat()
+    monkeypatch.setenv("GROQ_API_KEY", "groq_cle_de_test")
+    chat = creer_chat()
+    assert chat.model_name == "openai/gpt-oss-120b"
 
 
 def test_fournisseur_inconnu_refuse(monkeypatch):
