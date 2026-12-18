@@ -2,15 +2,51 @@
 
 [![CI](https://github.com/Mathis-TE/artisan-cowork/actions/workflows/ci.yml/badge.svg)](https://github.com/Mathis-TE/artisan-cowork/actions/workflows/ci.yml)
 
-Application web pour Bruno, artisan menuisier RGE des Ateliers Michel. Elle réunit ses affaires, ses devis, ses
-factures fournisseurs, sa comptabilité et son planning de poses. Un copilote répond à ses questions sur le
-référentiel (produits, règles RGE et TVA, accords fournisseurs) en citant ses sources, et prépare les devis à partir
-de ses notes de chantier : texte, photo ou message vocal. Aucun devis ne part sans la validation de Bruno.
+Application web qui aide Bruno, codirigeant des Ateliers Michel, à chiffrer ses devis et à piloter son activité.
 
-**Sommaire** · [Architecture](#architecture) · [Démarrage rapide](#démarrage-rapide-avec-docker) ·
+**Plateforme en ligne : https://frontend-production-a31b468e.up.railway.app** (accès protégé : demandez les
+identifiants à l'équipe).
+
+![Tableau de bord du Copilote Ateliers Michel : affaires en cours, devis, taux de signature, chiffre facturé et pipeline des affaires](docs/captures/tableau-de-bord.png)
+
+**Sommaire** · [Contexte](#contexte) · [Solution proposée](#solution-proposée) · [Architecture](#architecture) ·
+[Démarrage rapide](#démarrage-rapide-avec-docker) ·
 [Visite guidée](#visite-guidée) · [En cas de problème](#en-cas-de-problème) ·
 [Développement et tests](#développement-et-tests) · [Déployer en ligne](#déployer-en-ligne) ·
 [Documentation](#documentation)
+
+## Contexte
+
+Les Ateliers Michel sont une entreprise de menuiserie RGE installée à Angers. Ils établissent environ **1 100 devis
+par an**. Bruno, codirigeant et chiffreur, les rédige à la main, le soir, en **75 minutes en moyenne**. Pour chacun,
+il croise des sources dispersées et peu fiables :
+
+- des tableurs de suivi et de tarifs, avec doublons, formats de date mélangés et TVA ambiguë ;
+- un référentiel de produits, de règles RGE et TVA et d'accords fournisseurs ;
+- des notes de chantier écrites ou dictées, pleines d'abréviations et d'informations manquantes ;
+- d'anciens devis PDF aux mises en page variables, dont certains avec une TVA réduite sans attestation ;
+- des factures fournisseurs scannées et un export comptable.
+
+Le risque est double : du temps perdu chaque soir, et des erreurs coûteuses, comme une TVA à 5,5 % appliquée sans
+justificatif ou un accord fournisseur expiré sans que personne ne le voie.
+
+## Solution proposée
+
+Une seule application web, accessible par une URL, qui rassemble ces sources et prépare le travail de Bruno. Bruno
+garde la main : **aucun prix ni devis ne part sans sa validation**, et chaque calcul cite la règle ou la source
+appliquée.
+
+| Module | Ce qu'il apporte à Bruno |
+| :--- | :--- |
+| **Tableau de bord** | L'essentiel du jour : affaires à chiffrer, devis, taux de signature, chiffre facturé, alertes. |
+| **Affaires** | Un pipeline de type CRM, du premier contact à la signature, avec une fiche par client et ses notes de chantier. |
+| **Devis assisté** | À partir des notes (saisies, photographiées ou dictées), le copilote propose les lignes ; le moteur de calcul applique prix, pose, majorations et TVA ; Bruno vérifie chaque ligne et génère le PDF. |
+| **Question au référentiel** | Bruno pose une question en français (« ce volet peut-il passer à 5,5 % ? ») ; le copilote répond à partir du graphe de connaissances et cite ses sources : fichier, onglet, ligne, règle. |
+| **Factures fournisseurs** | Une facture scannée est lue par OCR ; chaque ligne est reliée au catalogue et comparée au prix négocié dans l'accord fournisseur, puis la facture passe au journal des achats. |
+| **Comptabilité** | Facturé, encaissé, achats, TVA et marge par chantier, à partir de l'export du cabinet comptable et des factures scannées. |
+| **Planning des poses** | Les poses créées à la signature, planifiées par Bruno, avec les heures prévues et réelles. |
+| **Référentiel & partenaires** | Catalogue et accords fournisseurs modifiables ; la base et le graphe du copilote restent alignés. |
+| **Alertes & brief** | Factures à traiter, devis sans réponse, dérives du planning, accords qui expirent. |
 
 ## Architecture
 
