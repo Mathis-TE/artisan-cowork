@@ -14,6 +14,9 @@ services:
       # Ollama tourne hors de Docker pour profiter du GPU (Metal sur Mac).
       LLM_FOURNISSEUR: ${LLM_FOURNISSEUR:-ollama}
       LLM_MODEL: ${LLM_MODEL:-}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-800}
+      LLM_NUM_CTX: ${LLM_NUM_CTX:-8192}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT-low}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       # Option en ligne : le jeton est lu dans le fichier .env (jamais commité)
       HF_TOKEN: ${HF_TOKEN:-}
@@ -25,6 +28,7 @@ services:
       STT_MODEL: ${STT_MODEL:-}
       DEVIS_LLM_FOURNISSEUR: ${DEVIS_LLM_FOURNISSEUR:-}
       DEVIS_LLM_MODEL: ${DEVIS_LLM_MODEL:-}
+      DEVIS_LLM_MAX_TOKENS: ${DEVIS_LLM_MAX_TOKENS:-4000}
       # Gemini (Google AI Studio) : la clé est lue dans le fichier .env (jamais commité)
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
