@@ -35,7 +35,6 @@ async def demarrage(app: FastAPI):
     Base.metadata.create_all(engine)
     ajouter_colonnes_manquantes(engine)
     normaliser_statuts(engine)  # anciens statuts de devis (« perdu », « à refaire ») réécrits
-    normaliser_statuts(engine)
     with SessionLocal() as db:
         ChargementInitial(db).executer()
     # le driver ne se connecte qu'à la première requête : l'API démarre même si Neo4j est absent
