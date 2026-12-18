@@ -1,7 +1,7 @@
-"""Tests d'acceptation des tâches encore à faire (colonne « À faire » du tableau GitHub Projects).
+"""Tests d'acceptation des tâches suivies dans le tableau GitHub Projects.
 
-Chaque test porte le numéro de son issue. Il est marqué xfail : la CI reste verte tant que la tâche
-n'est pas livrée, et le rapport pytest affiche « XPASS » dès qu'elle l'est. Quand c'est le cas,
+Les tests des tâches à faire sont marqués xfail : la CI reste verte tant que la tâche n'est pas
+livrée, et le rapport pytest affiche « XPASS » dès qu'elle l'est. Quand c'est le cas,
 retirer le marqueur pour que le test protège la fonction pour de bon (et ajuster le contrat si besoin).
 """
 import pytest
@@ -19,24 +19,37 @@ def test_fournisseur_mistral_accepte(monkeypatch):
     assert llm.fournisseur() == "mistral"
 
 
-@a_faire(23, "POST /api/notes/extraire")
+# Issue #23 : extraction NER via la route livrée, sans appel au LLM.
 def test_extraire_note_de_chantier(client):
-    r = client.post("/api/notes/extraire", json={"texte": "Mme Gaudin, maison de 1985 à Angers : remplacer la baie du salon."})
-    assert r.status_code == 200
-    assert {"client", "ouvrages"} <= r.json().keys()
+    r = client.post("/api/notes-chantier", json={
+        "contenu_brut": "Mme Gaudin, maison de 1985 à Angers : remplacer la baie 240 alu du salon.",
+        "utiliser_llm": False,
+    })
+    assert r.status_code == 201
+    assert {"client", "ouvrages"} <= r.json()["entites"].keys()
+    assert r.json()["pre_devis_propose"]["lignes"]
 
 
-@a_faire(24, "notes de chantier en base")
+# Issue #24 : les notes importées sont accessibles depuis la liste.
 def test_notes_de_chantier_en_base(client):
-    r = client.get("/api/notes")
-    assert r.status_code == 200 and len(r.json()) == 4
-
-
-@a_faire(25, "GET /api/dashboard")
-def test_dashboard_kpi(client):
-    r = client.get("/api/dashboard")
+    creation = client.post("/api/notes-chantier/upload", params={"utiliser_llm": False},
+                           files={"file": ("note_test.txt", "Maison de 1985 : baie alu 240.", "text/plain")})
+    assert creation.status_code == 201
+    note = creation.json()["note"]
+    r = client.get("/api/notes-chantier")
     assert r.status_code == 200
-    assert {"pipeline", "taux_signature"} <= r.json().keys()
+    assert r.json()["compteurs"]["total"] == 1
+    assert r.json()["notes"][0]["id"] == note["id"]
+    assert r.json()["notes"][0]["fichier"] == "note_test.txt"
+
+
+# Issue #25 : le tableau de bord gère aussi une base sans devis.
+def test_dashboard_kpi(client):
+    r = client.get("/api/crm/dashboard")
+    assert r.status_code == 200
+    assert r.json()["devis_total"] == 0
+    assert r.json()["taux_signature"] == 0
+    assert all(p["nombre"] == 0 for p in r.json()["pipeline"])
 
 
 @a_faire(26, "alertes CRM")
@@ -69,7 +82,10 @@ def test_brief_du_matin(client):
     assert r.status_code == 200 and r.json()
 
 
-@a_faire(34, "compta par mois")
+# Issue #34 : les douze mois sont renvoyés même sans mouvement.
 def test_compta_par_mois(client):
-    r = client.get("/api/compta")
-    assert r.status_code == 200 and r.json()
+    r = client.get("/api/comptabilite/synthese")
+    assert r.status_code == 200
+    mois = r.json()["serie_mensuelle"]
+    assert [m["mois_num"] for m in mois] == list(range(1, 13))
+    assert all(m["facture"] == m["encaisse"] == m["achats"] == 0 for m in mois)
