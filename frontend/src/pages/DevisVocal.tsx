@@ -132,7 +132,7 @@ export function DevisVocal() {
         {ETAPES.map((e, i) => {
           const etape = etapeDe(phase)
           return (
-            <li key={e} className={i < etape ? 'done' : i === etape ? 'current' : ''}>
+            <li key={e} aria-current={i === etape ? 'step' : undefined} className={i < etape ? 'done' : i === etape ? 'current' : ''}>
               <span className="stepper__dot">{i < etape ? <Check aria-hidden /> : i + 1}</span>
               {e}
             </li>
