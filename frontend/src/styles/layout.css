@@ -63,7 +63,6 @@
 .sidebar__cta .btn {
   width: 100%;
   justify-content: center;
-  height: 40px;
 }
 
 .nav {
@@ -434,13 +433,13 @@ a.topbar__pill:hover {
   }
   .grid--2-1,
   .grid--3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 900px) {
   .app {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .sidebar {
     position: static;
@@ -458,6 +457,9 @@ a.topbar__pill:hover {
   .nav {
     flex-direction: row;
   }
+  .nav a {
+    white-space: nowrap;
+  }
   .nav__label,
   .sidebar__foot,
   .sidebar__cta {
@@ -472,6 +474,6 @@ a.topbar__pill:hover {
 @media (max-width: 560px) {
   .grid--kpi,
   .grid--1-1 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
