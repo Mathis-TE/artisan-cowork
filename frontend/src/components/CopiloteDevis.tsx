@@ -3,7 +3,7 @@ import { MessageSquare, PlusCircle, Send } from 'lucide-react'
 import { Alert, Card, Source } from './ui'
 import { api, type MessageCopilote, type ReponseCopilote } from '../api/client'
 import { CHAMPS_CONTEXTE, libelleContexte, type Brouillon } from '../api/affaires'
-import { CheminGraphe, TexteReponse } from '../pages/Copilote'
+import { TexteReponse } from '../pages/Copilote'
 
 const LIMITE = 4000
 
@@ -86,7 +86,7 @@ export function CopiloteDevis({ brouillon, onAjouter }: { brouillon: Brouillon; 
                 <PlusCircle aria-hidden /> Ajouter au devis
               </button>
             </div>
-            {!e.reponse && !e.erreur && <div className="copilote__attente">Le copilote interroge le graphe…</div>}
+            {!e.reponse && !e.erreur && <div className="copilote__attente">Le copilote cherche la réponse…</div>}
             {e.erreur && <Alert tone="danger" title="Le copilote n'a pas pu répondre">{e.erreur}</Alert>}
             {e.reponse && (
               <div className="copilote__reponse">
@@ -101,7 +101,6 @@ export function CopiloteDevis({ brouillon, onAjouter }: { brouillon: Brouillon; 
                     ))}
                   </div>
                 )}
-                <CheminGraphe reponse={e.reponse} />
               </div>
             )}
           </div>
