@@ -4,8 +4,9 @@
 
 Application web qui aide Bruno, codirigeant des Ateliers Michel, à chiffrer ses devis et à piloter son activité.
 
-**Plateforme en ligne : https://frontend-production-a31b468e.up.railway.app** (accès protégé : demandez les
-identifiants à l'équipe).
+**Plateforme en ligne : https://frontend-production-a31b468e.up.railway.app** (accès protégé : les
+identifiants sont dans ce [dossier Drive privé](https://drive.google.com/drive/folders/1bVI-L4cth2U3rd-Dr7qQlLYncOQsIQOu),
+ouvert aux correcteurs).
 
 ![Tableau de bord du Copilote Ateliers Michel : affaires en cours, devis, taux de signature, chiffre facturé et pipeline des affaires](docs/captures/tableau-de-bord.png)
 
