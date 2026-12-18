@@ -12,9 +12,9 @@ test('Bruno valide le pré-devis puis ouvre le document client', async ({ page }
   await expect(valider).toBeEnabled()
   await valider.click()
 
-  await expect(page.getByRole('heading', { name: /Devis D2026-\d+ validé par Bruno/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Devis D\d{4}-\d+ validé par Bruno/ })).toBeVisible()
   await page.getByRole('link', { name: 'ouvrir le document client' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: /^DEVIS N° D2026-\d+$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^DEVIS N° D\d{4}-\d+$/ })).toBeVisible()
 })
 
 test("l'API refuse d'envoyer un devis non validé", async ({ request }) => {
