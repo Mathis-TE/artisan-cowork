@@ -412,6 +412,16 @@ a.list__item:hover {
   to { transform: scaleY(1.15); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .waveform__bars span {
+    transition: none;
+  }
+
+  .waveform--recording .waveform__bars span {
+    animation: none;
+  }
+}
+
 /* ---------- Comptabilité ---------- */
 
 .legend {
