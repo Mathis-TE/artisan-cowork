@@ -1,8 +1,10 @@
+/** Petits composants d'interface réutilisés partout : badges, cartes, indicateurs, en-têtes de page, messages. */
 import type { ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, Info, Link2, OctagonAlert } from 'lucide-react'
 import type { Tone } from '../lib/labels'
 import { formatTva } from '../lib/format'
 
+/** Pastille de statut colorée selon `tone`. */
 export function Badge({ tone = 'neutral', plain, children }: { tone?: Tone; plain?: boolean; children: ReactNode }) {
   const cls = ['badge', tone !== 'neutral' && `badge--${tone}`, plain && 'badge--plain'].filter(Boolean).join(' ')
   return <span className={cls}>{children}</span>
@@ -18,11 +20,13 @@ export function Source({ children, rule }: { children: ReactNode; rule?: boolean
   )
 }
 
+/** Taux de TVA affiché en badge. */
 export function Tva({ taux }: { taux: number }) {
   const cls = taux === 5.5 ? 'tva--5' : taux === 10 ? 'tva--10' : 'tva--20'
   return <span className={`tva ${cls}`}>{formatTva(taux)}</span>
 }
 
+/** Carte avec titre facultatif, actions et contenu. */
 export function Card({
   title,
   icon,
@@ -54,6 +58,7 @@ export function Card({
   )
 }
 
+/** Indicateur chiffré du tableau de bord : libellé, valeur, unité et note de bas. */
 export function Kpi({ label, value, unit, foot }: { label: string; value: ReactNode; unit?: string; foot?: ReactNode }) {
   return (
     <div className="card kpi">
@@ -67,6 +72,7 @@ export function Kpi({ label, value, unit, foot }: { label: string; value: ReactN
   )
 }
 
+/** En-tête commun des pages : surtitre, titre, description et actions. */
 export function PageHeader({
   eyebrow,
   title,
@@ -97,6 +103,7 @@ const alertIcons = {
   success: CheckCircle2,
 }
 
+/** Message encadré (information, avertissement, erreur). */
 export function Alert({
   tone,
   title,

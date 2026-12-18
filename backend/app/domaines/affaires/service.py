@@ -20,6 +20,7 @@ STATUTS_BLOQUANTS = {"envoye": "envoyé", "en_attente": "en attente", "relance":
 
 
 def affaire_out(a: Affaire) -> schemas.AffaireOut:
+    """Affaire au format de l'API, avec le numéro, le statut et le total de son dernier devis."""
     dernier = dernier_devis(a)
     return schemas.AffaireOut(
         id=a.id, client_id=a.client_id, client_nom=a.client.nom, titre=a.titre, adresse=a.adresse, ville=a.ville,
@@ -37,6 +38,7 @@ def appliquer_contexte(a: Affaire, entree: schemas.ContexteIn) -> None:
 
 
 class ServiceAffaires:
+    """Règles du pipeline des affaires et des fiches clients."""
     def __init__(self, db: Session):
         self.db = db
         self.affaires = DepotAffaires(db)
@@ -44,6 +46,7 @@ class ServiceAffaires:
         self.cycle = CycleAffaire(db)
 
     def lister(self) -> list[schemas.AffaireOut]:
+        """Toutes les affaires, les plus récentes d'abord."""
         return [affaire_out(a) for a in self.affaires.toutes()]
 
     def creer(self, entree: schemas.AffaireIn) -> schemas.AffaireOut:
@@ -55,6 +58,7 @@ class ServiceAffaires:
         return affaire_out(a)
 
     def detail(self, id: int) -> schemas.AffaireDetailOut:
+        """Une affaire avec ses notes et ses devis, du plus ancien au plus récent."""
         a = self.affaires.obtenir(id)
         return schemas.AffaireDetailOut(
             **affaire_out(a).model_dump(), notes=[schemas.NoteOut.model_validate(n) for n in a.notes],
@@ -70,6 +74,7 @@ class ServiceAffaires:
         return affaire_out(a)
 
     def modifier_contexte(self, id: int, entree: schemas.ContexteIn) -> schemas.AffaireOut:
+        """Enregistre le contexte du chantier saisi par Bruno."""
         a = self.affaires.obtenir(id)
         appliquer_contexte(a, entree)
         self.db.commit()
@@ -90,6 +95,7 @@ class ServiceAffaires:
         self.db.commit()
 
     def detail_client(self, id: int) -> schemas.ClientDetailOut:
+        """Fiche client et toutes ses affaires."""
         c = self.clients.obtenir(id)
         return schemas.ClientDetailOut(id=c.id, nom=c.nom, type_client=c.type_client, telephone=c.telephone,
                                        email=c.email, affaires=[affaire_out(a) for a in c.affaires])
@@ -107,6 +113,7 @@ class ServiceNotes:
         self.transcripteur = transcripteur
 
     def ajouter(self, affaire_id: int, entree: schemas.NoteIn) -> Note:
+        """Ajoute une note à l'affaire. Pour une photo ou un vocal, `fichier` garde le nom de l'original."""
         a = self.affaires.obtenir(affaire_id)
         n = Note(origine=entree.origine, texte=entree.texte.strip(), fichier=entree.fichier)
         a.notes.append(n)
@@ -114,23 +121,27 @@ class ServiceNotes:
         return n
 
     def modifier(self, id: int, texte: str) -> Note:
+        """Remplace le texte d'une note."""
         n = self.notes.obtenir(id)
         n.texte = texte.strip()
         self.db.commit()
         return n
 
     def supprimer(self, id: int) -> None:
+        """Supprime une note."""
         n = self.notes.obtenir(id)
         n.affaire.notes.remove(n)
         self.notes.supprimer(n)
         self.db.commit()
 
     async def lire_photo(self, affaire_id: int, fichier: UploadFile) -> schemas.TexteProposeOut:
+        """Conserve la photo, puis renvoie le texte lu par OCR, sans créer de note."""
         self.affaires.obtenir(affaire_id)
         recu = await self.stockage.recevoir(fichier, IMAGES, max_mo=10)
         return schemas.TexteProposeOut(texte=self.lecteur.lire(recu.contenu, recu.mime), fichier=recu.nom)
 
     async def lire_vocal(self, affaire_id: int, fichier: UploadFile) -> schemas.TexteProposeOut:
+        """Conserve le mémo vocal, puis renvoie sa transcription, sans créer de note."""
         self.affaires.obtenir(affaire_id)
         recu = await self.stockage.recevoir(fichier, AUDIOS, max_mo=25)
         texte = self.transcripteur.transcrire(recu.contenu, Path(recu.nom).name)

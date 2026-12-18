@@ -28,10 +28,12 @@ log = logging.getLogger(__name__)
 
 
 class LLMNonConfigure(RuntimeError):
+    """Le fournisseur choisi n'a pas sa clé, ou son nom est inconnu : le message dit quoi définir."""
     pass
 
 
 def fournisseur(nom: str | None = None) -> str:
+    """Nom du fournisseur de LLM à utiliser (argument, sinon LLM_FOURNISSEUR, sinon ollama), vérifié."""
     nom = (nom or os.getenv("LLM_FOURNISSEUR", "ollama")).strip().lower() or "ollama"
     if nom not in MODELES_PAR_DEFAUT:
         raise LLMNonConfigure(f"LLM_FOURNISSEUR inconnu : {nom!r} (attendu : ollama, huggingface, groq ou gemini).")

@@ -22,14 +22,17 @@ DUREE_SESSION_S = 12 * 3600
 
 
 def protection_active() -> bool:
+    """Vrai dès qu'un mot de passe est configuré : en local sans mot de passe, l'application reste ouverte."""
     return bool(os.getenv("AUTH_MOT_DE_PASSE", "").strip())
 
 
 def utilisateur_attendu() -> str:
+    """Identifiant attendu à la connexion (AUTH_UTILISATEUR, « bruno » par défaut)."""
     return os.getenv("AUTH_UTILISATEUR", "").strip() or "bruno"
 
 
 def cookie_securise() -> bool:
+    """Faux seulement si AUTH_COOKIE_SECURE=0 : les tests et le local tournent en HTTP."""
     return os.getenv("AUTH_COOKIE_SECURE", "1").strip() != "0"
 
 
@@ -45,6 +48,9 @@ def _signature(charge: str) -> str:
 
 
 def creer_jeton(utilisateur: str, maintenant: float | None = None) -> str:
+    """Jeton de session `charge.signature` : la charge (utilisateur, expiration) en base64, signée en HMAC-SHA256
+    avec AUTH_SECRET.
+    """
     expire = int((maintenant if maintenant is not None else time.time()) + DUREE_SESSION_S)
     charge = base64.urlsafe_b64encode(json.dumps({"u": utilisateur, "exp": expire}).encode()).decode().rstrip("=")
     return f"{charge}.{_signature(charge)}"
@@ -95,21 +101,25 @@ class LimiteurTentatives:
                 del self._echecs[ip]
 
     def bloque(self, ip: str) -> bool:
+        """Vrai si cette adresse a trop d'échecs récents, ou si le plafond global est atteint."""
         with self._verrou:
             self._purger(time.time())
             total = sum(len(t) for t in self._echecs.values())
             return len(self._echecs.get(ip, [])) >= self.max_echecs or total >= self.max_global
 
     def echec(self, ip: str) -> None:
+        """Note un mot de passe faux pour cette adresse."""
         with self._verrou:
             maintenant = time.time()
             self._purger(maintenant)
             self._echecs.setdefault(ip, []).append(maintenant)
 
     def reussite(self, ip: str) -> None:
+        """Une connexion réussie efface les échecs de l'adresse."""
         with self._verrou:
             self._echecs.pop(ip, None)
 
     def vider(self) -> None:
+        """Remet le compteur à zéro (utilisé par les tests)."""
         with self._verrou:
             self._echecs.clear()

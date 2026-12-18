@@ -38,6 +38,9 @@ def _nombre(v) -> float | None:
 
 
 def ligne_graphe(p: Produit) -> dict:
+    """Propriétés d'un nœud Produit à partir de la ligne de la base. La grandeur thermique (Uw, Ud ou Delta R)
+    dépend de la famille du produit : c'est elle que comparent les règles RGE.
+    """
     grandeur = GRANDEUR_PAR_FAMILLE.get(FAMILLE_PAR_CATEGORIE.get(p.categorie, ""))
     return {
         "categorie": p.categorie,

@@ -18,6 +18,7 @@ class ErreurMetier(Exception):
 
 
 class Introuvable(ErreurMetier):
+    """La ressource demandée n'existe pas (404)."""
     statut_http = 404
 
 
@@ -28,6 +29,7 @@ class Conflit(ErreurMetier):
 
 
 class DonneeInvalide(ErreurMetier):
+    """La donnée envoyée est cohérente en forme mais refusée par une règle métier (422)."""
     statut_http = 422
 
 
@@ -52,10 +54,14 @@ class ServiceIndisponible(ErreurMetier):
 
 
 class QuotaAtteint(ErreurMetier):
+    """Le fournisseur d'IA limite le nombre d'appels : réessayer plus tard (429)."""
     statut_http = 429
 
 
 def installer_gestionnaires(app: FastAPI) -> None:
+    """Branche sur l'application le gestionnaire unique qui transforme une ErreurMetier en réponse HTTP `{"detail":
+    message}`.
+    """
     @app.exception_handler(ErreurMetier)
     def erreur_metier(request: Request, exc: ErreurMetier) -> JSONResponse:
         return JSONResponse(status_code=exc.statut_http, content={"detail": exc.message})

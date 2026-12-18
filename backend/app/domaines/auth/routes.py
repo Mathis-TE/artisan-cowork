@@ -28,6 +28,7 @@ def adresse_client(request) -> str:
 
 @router.get("/session", response_model=schemas.SessionOut)
 def session(request: Request):
+    """État de la session, lu par le front au chargement : connecté ou non, et si une protection est active."""
     if not protection_active():
         return schemas.SessionOut(connecte=True, utilisateur=None, protection=False)
     utilisateur = lire_jeton(request.cookies.get(NOM_COOKIE))
@@ -36,6 +37,9 @@ def session(request: Request):
 
 @router.post("/connexion", status_code=204, responses={401: {}, 429: {}})
 def connexion(entree: schemas.ConnexionIn, request: Request):
+    """Vérifie les identifiants et pose le cookie de session. Après trop d'échecs, l'adresse est bloquée un moment
+    (429).
+    """
     limiteur = request.app.state.limiteur
     ip = adresse_client(request)
     if limiteur.bloque(ip):
@@ -52,6 +56,7 @@ def connexion(entree: schemas.ConnexionIn, request: Request):
 
 @router.post("/deconnexion", status_code=204)
 def deconnexion():
+    """Efface le cookie de session du navigateur."""
     reponse = Response(status_code=204)
     reponse.delete_cookie(NOM_COOKIE, path="/", httponly=True, samesite="lax", secure=cookie_securise())
     return reponse

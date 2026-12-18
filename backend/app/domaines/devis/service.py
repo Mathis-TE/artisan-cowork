@@ -38,6 +38,7 @@ class Numerotation:
         self.depot = depot
 
     def prochain(self, annee: int) -> str:
+        """Numéro suivant pour l'année : le plus grand suffixe + 1, en commençant à D{année}-101."""
         prefixe = f"D{annee}-"
         suffixes = [int(n.removeprefix(prefixe)) for n in self.depot.numeros_de_l_annee(annee)
                     if n.removeprefix(prefixe).isdigit()]
@@ -55,6 +56,11 @@ class Numerotation:
 
 
 class ServiceDevis:
+    """Règles du cycle de vie d'un devis.
+
+    Trois garde-fous : aucun envoi sans validation de Bruno (`valide_par_bruno`), un devis modifié perd sa
+    validation, et un devis parti chez le client ne se modifie plus et ne se supprime plus (traçabilité).
+    """
     def __init__(self, db: Session):
         self.db = db
         self.devis = DepotDevis(db)
@@ -64,9 +70,11 @@ class ServiceDevis:
 
     # ---------- Lecture ----------
     def lister(self, statut: str | None = None) -> list[Devis]:
+        """Devis du plus récent au plus ancien, éventuellement filtrés par statut."""
         return self.devis.lister(statut)
 
     def detail(self, numero: str) -> schemas.DevisDetailOut:
+        """Devis complet pour le document client, avec les montants tels qu'enregistrés."""
         d = self.devis.detail(numero) or self.devis.obtenir(numero)
         return self.moteur.detailler(d)
 
@@ -101,6 +109,7 @@ class ServiceDevis:
         return d
 
     def supprimer(self, numero: str) -> None:
+        """Supprime un devis jamais envoyé (brouillon ou refusé)."""
         d = self._modifiable(numero, "il ne se supprime pas (traçabilité). Passez-le en « refusé ».")
         self.devis.supprimer(d)
         self.db.commit()
@@ -113,6 +122,9 @@ class ServiceDevis:
         return d
 
     def changer_statut(self, numero: str, statut: str) -> Devis:
+        """Change le statut en respectant TRANSITIONS_STATUT, puis aligne l'affaire (et crée les poses si le devis
+        est signé).
+        """
         d = self.devis.obtenir(numero)
         if statut in STATUTS_ENVOYES and not d.valide_par_bruno:
             raise Conflit("Devis non validé par Bruno : envoi bloqué (garde-fou).")

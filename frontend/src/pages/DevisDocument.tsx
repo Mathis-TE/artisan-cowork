@@ -1,3 +1,7 @@
+/**
+ * Document de devis imprimable (route /devis/:numero), hors du menu de l'application. Les mentions légales
+ * (SIRET, RCS, TVA intracommunautaire, assureur…) viennent des variables VITE_* du build, avec une valeur par défaut.
+ */
 import { Fragment, useEffect, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Blinds, Columns2, DoorClosed, Library, Printer } from 'lucide-react'
@@ -509,6 +513,7 @@ function Historique({ d }: { d: DevisDetail }) {
   )
 }
 
+/** Devis prêt à imprimer ou à enregistrer en PDF depuis le navigateur. */
 export function DevisDocument() {
   const { numero = '' } = useParams()
   const { data, erreur, chargement, recharger } = useApi(() => api.devisDetail(numero), [numero])

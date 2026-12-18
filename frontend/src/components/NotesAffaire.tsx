@@ -1,3 +1,4 @@
+/** Bloc des notes d'une affaire, sur la fiche client. C'est de ces notes que le copilote tire le devis. */
 import { useState, type ChangeEvent } from 'react'
 import { Camera, FileText, Keyboard, Mic, Pencil, Trash2 } from 'lucide-react'
 import { Alert, Badge } from './ui'

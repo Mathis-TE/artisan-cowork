@@ -14,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def chemin_referentiel() -> Path:
+    """Chemin du référentiel Excel : REFERENTIEL_PATH, sinon data/ puis sujet/ à la racine du dépôt."""
     if os.getenv("REFERENTIEL_PATH"):
         return Path(os.environ["REFERENTIEL_PATH"])
     for p in [
@@ -38,11 +39,13 @@ def nombre_fr(valeur) -> float | None:
 
 
 def nom_fournisseur(brut: str) -> tuple[str, bool]:
+    """« Atelier (Fabrication) » -> (« Atelier », True) : la mention signale la fabrication interne."""
     interne = "fabrication" in brut.lower()
     return re.sub(r"\s*\(Fabrication\)", "", brut).strip(), interne
 
 
 def _fournisseur(db: Session, brut: str) -> Fournisseur:
+    """Le fournisseur de ce nom, créé s'il n'existe pas encore."""
     nom, interne = nom_fournisseur(brut)
     f = db.scalar(select(Fournisseur).where(Fournisseur.nom == nom))
     if not f:
@@ -53,6 +56,9 @@ def _fournisseur(db: Session, brut: str) -> Fournisseur:
 
 
 def seed_referentiel(db: Session, chemin: Path | None = None) -> bool:
+    """Importe les trois onglets du référentiel (tarifs, règles RGE, accords fournisseurs). Renvoie False si la base
+    était déjà remplie.
+    """
     if db.scalar(select(Produit.ref).limit(1)):
         return False
     wb = load_workbook(chemin or chemin_referentiel(), read_only=True, data_only=True)

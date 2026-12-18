@@ -1,3 +1,4 @@
+/** Formulaire d'ajout ou de modification d'une pose (page Planning). */
 import { useState, type FormEvent } from 'react'
 import { planning, versPoseIn, type FormulairePose } from '../api/planning'
 import { Alert, Card } from './ui'

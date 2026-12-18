@@ -14,6 +14,7 @@ SOURCE_SCAN = "scan"
 
 
 class JournalAchats:
+    """Passe les factures scannées au journal des achats, sans jamais doubler une écriture du cabinet."""
     def __init__(self, db: Session):
         self.mouvements = DepotMouvements(db)
 

@@ -44,6 +44,9 @@ def contexte_final(affaire: Affaire, e: Extraction) -> tuple[dict, dict]:
 
 
 def majorations_chantier(c: dict) -> list[str]:
+    """Codes de majoration de pose déduits du contexte du chantier : étage (2e ou plus) sans ascenseur ou accès
+    difficile, zone ABF, dépose intégrale.
+    """
     codes = []
     if (c["sans_ascenseur"] and (c["etage"] or 0) >= 2) or c["acces_difficile"]:
         codes.append("MAJ-CHNT-ACCES-08")
@@ -107,10 +110,19 @@ class AssistantDevis:
         return [a_moi[i] for i in ids]
 
     def catalogue_compact(self) -> list[dict]:
+        """Le catalogue réduit à ce dont le LLM a besoin pour reconnaître un produit (référence, désignation,
+        catégorie).
+        """
         return [{"ref": p.ref, "designation": p.designation, "categorie": p.categorie} for p in self.produits.lister()]
 
     def construire(self, affaire: Affaire, notes: list[Note], complement: str,
                    appeler: Appelant | None, jour: date, precedente: dict | None = None) -> schemas.BrouillonOut:
+        """Construit le brouillon de devis présenté à Bruno.
+
+        Étapes : extraction des notes (ou reprise de l'extraction précédente), contexte final, questions qui
+        bloquent la TVA, chiffrage par le moteur, puis sources affichées. Tant que l'âge du logement ou l'usage
+        professionnel est inconnu, la TVA est masquée (« À CONFIRMER ») au lieu d'être supposée.
+        """
         textes = [n.texte for n in notes] + ([complement.strip()] if complement.strip() else [])
         catalogue = self.catalogue_compact()
         e = recontroler(precedente, catalogue) if precedente else extraire(textes, catalogue, appeler, jour.year)

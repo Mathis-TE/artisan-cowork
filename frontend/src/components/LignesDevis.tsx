@@ -1,3 +1,4 @@
+/** Tableau des lignes d'un devis assisté (page DevisRevue) : vérification ligne à ligne, ou modification. */
 import { useState } from 'react'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Badge, Tva } from './ui'

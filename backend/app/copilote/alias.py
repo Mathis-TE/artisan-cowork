@@ -39,6 +39,9 @@ ALIAS_PRODUITS: dict[str, str] = {
 
 
 def normaliser(texte: str) -> str:
+    """Forme comparable d'une appellation : majuscules, sans accents, tirets et espaces ramenés à un espace (« fen-
+    pvc 2v » -> « FEN PVC 2V »).
+    """
     import re
     import unicodedata
 

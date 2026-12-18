@@ -1,3 +1,9 @@
+"""Connexion à la base SQLite (SQLAlchemy) et petites mises à niveau du schéma au démarrage.
+
+La base est un fichier SQLite : `backend/data/app.db` en local, `/app/data/app.db` dans le volume Docker ou
+Railway (variable DATABASE_URL). Il n'y a pas d'outil de migration : `main.demarrage` crée les tables manquantes,
+puis `ajouter_colonnes_manquantes` et `normaliser_statuts` remettent une base existante au niveau du code.
+"""
 import os
 from pathlib import Path
 
@@ -15,6 +21,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 class Base(DeclarativeBase):
+    """Classe mère de tous les modèles SQLAlchemy (voir models.py)."""
     pass
 
 
@@ -55,6 +62,7 @@ def normaliser_statuts(eng=None) -> None:
 
 
 def get_db():
+    """Dépendance FastAPI : une session par requête, refermée à la fin même en cas d'erreur."""
     db = SessionLocal()
     try:
         yield db

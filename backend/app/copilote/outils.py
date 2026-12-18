@@ -37,6 +37,9 @@ def _json_simple(valeur):
 
 
 class Outils:
+    """Exécute les outils du copilote sur le graphe, sans LLM. Chaque résultat porte ses `sources`, que le serveur
+    récolte pour les afficher sous la réponse.
+    """
     def __init__(self, driver: Driver, aujourdhui: date):
         self.driver = driver
         self.aujourdhui = aujourdhui

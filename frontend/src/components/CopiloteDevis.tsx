@@ -1,3 +1,4 @@
+/** Panneau du copilote dans l'éditeur de pré-devis : une question sur le devis en cours, réponse sourcée. */
 import { useState, type FormEvent } from 'react'
 import { MessageSquare, PlusCircle, Send } from 'lucide-react'
 import { Alert, Card, Source } from './ui'

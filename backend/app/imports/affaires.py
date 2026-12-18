@@ -21,6 +21,7 @@ AFFAIRES_NOTES = {
 
 
 def dossier_notes_defaut() -> Path | None:
+    """Dossier des notes de chantier, à côté du référentiel Excel, ou None s'il est introuvable."""
     try:
         return chemin_referentiel().parent / "05-Notes-de-chantier"
     except FileNotFoundError:
@@ -36,6 +37,9 @@ def texte_note(brut: str) -> str:
 
 
 def seed_affaires(db: Session, dossier_notes: Path | None = None) -> int:
+    """Crée une affaire, son client et sa note pour chaque fichier de AFFAIRES_NOTES. Renvoie le nombre d'affaires
+    créées.
+    """
     dossier = dossier_notes or dossier_notes_defaut()
     if dossier is None or not dossier.is_dir() or db.scalar(select(Affaire.id).limit(1)):
         return 0

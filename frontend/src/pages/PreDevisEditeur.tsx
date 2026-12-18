@@ -1,3 +1,7 @@
+/**
+ * Saisie manuelle d'un pré-devis (routes /pre-devis/nouveau et /pre-devis/:numero).
+ * Le front ne calcule aucun prix : chaque ligne est chiffrée par le moteur du backend.
+ */
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, ClipboardList, FileDown, Plus, Save, ScrollText, ShieldCheck, Trash2, UserRound, Wrench } from 'lucide-react'
@@ -33,6 +37,7 @@ const controles = [
 let prochainId = 1
 const nouvelleLigne = (): LigneSaisie => ({ id: prochainId++, ref: '', quantite: 1, majorations: [] })
 
+/** Crée ou modifie un devis : lignes du catalogue, majorations de chantier, contexte TVA. */
 export function PreDevisEditeur() {
   const { numero } = useParams()
   const navigate = useNavigate()

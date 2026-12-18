@@ -1,3 +1,4 @@
+/** Factures fournisseurs (route /factures) : scan d'une facture, contrôle du calcul et des prix négociés. */
 import { Fragment, useRef, useState, type ChangeEvent } from 'react'
 import { ChevronDown, ChevronRight, ReceiptText, ScanLine } from 'lucide-react'
 import { Alert, Badge, Card, EtatChargement, PageHeader } from '../components/ui'
@@ -8,6 +9,7 @@ import { statutPaiement } from '../lib/labels'
 
 const ecart = (pct: number | null) => (pct === null ? '—' : `${pct > 0 ? '+' : ''}${formatNombre(pct)} %`)
 
+/** Liste des factures scannées et envoi d'un nouveau scan. */
 export function Factures() {
   const liste = useApi(metier.factures)
   const [ouverte, setOuverte] = useState<number | null>(null)

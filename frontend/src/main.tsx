@@ -1,3 +1,4 @@
+/** Point d'entrée du front : monte <App /> dans #root et charge la feuille de style globale. */
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/open-sans'

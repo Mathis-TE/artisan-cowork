@@ -1,3 +1,4 @@
+"""Accès à la base pour les affaires, les clients et les notes."""
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
@@ -22,6 +23,7 @@ class DepotClients(Depot[Client]):
     libelle = "Client"
 
     def par_nom(self, nom: str) -> Client | None:
+        """Le client portant exactement ce nom, ou None (le nom est unique)."""
         return self.db.scalar(select(Client).where(Client.nom == nom))
 
 

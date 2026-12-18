@@ -1,3 +1,4 @@
+/** Formulaire d'ajout ou de modification d'un produit du catalogue (page Fournisseurs, accords et catalogue). */
 import { useState, type FormEvent } from 'react'
 import { catalogue, versProduitIn, type ChoixReferentiel, type FormulaireProduit } from '../api/referentiel'
 import { Alert, Card } from './ui'
