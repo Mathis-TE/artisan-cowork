@@ -1,6 +1,6 @@
 # Copilote — étape 3 : brancher le graphe
 
-Bruno pose une question en français dans la page **Question au référentiel**. Un LLM (en développement un modèle local servi par Ollama, en option Groq) la comprend, **appelle le graphe Neo4j comme un outil**, puis rédige la réponse. Le LLM ne décide d'aucun chiffre : tout taux, seuil, remise ou majoration vient du graphe.
+Bruno pose une question en français dans la page **Question au référentiel**. Un LLM (en développement un modèle local servi par Ollama, en ligne via Hugging Face, Groq ou Gemini) la comprend, **appelle le graphe Neo4j comme un outil**, puis rédige la réponse. Le LLM ne décide d'aucun chiffre : tout taux, seuil, remise ou majoration vient du graphe.
 
 C'est du **GraphRAG** : retrouver l'information utile dans le graphe, la donner au LLM, citer la source. L'agent est construit avec **LangChain et LangGraph**.
 
@@ -8,7 +8,7 @@ C'est du **GraphRAG** : retrouver l'information utile dans le graphe, la donner 
 
 | Brique LangChain | Fichier | Rôle |
 | :--- | :--- | :--- |
-| `ChatOllama` (`langchain-ollama`) ou `ChatGroq` (`langchain-groq`) | [llm.py](../backend/app/copilote/llm.py) | Le modèle de chat, choisi et configuré par variables d'environnement |
+| `ChatOllama`, `ChatOpenAI` via Hugging Face, `ChatGroq` ou `ChatGoogleGenerativeAI` | [llm.py](../backend/app/copilote/llm.py) | Le modèle de chat, choisi et configuré par variables d'environnement |
 | `StructuredTool` (`langchain-core`) | [outils.py](../backend/app/copilote/outils.py) | Les 7 outils. Chacun renvoie un contenu compact pour le LLM et le résultat complet en *artifact*, où le serveur récolte les sources. |
 | `StateGraph`, `ToolNode`, `tools_condition` (`langgraph`) | [agent.py](../backend/app/copilote/agent.py) | Le graphe d'exécution de l'agent : un nœud `modele`, un nœud `outils`, en boucle jusqu'à la réponse |
 | `Neo4jGraph` (`langchain-neo4j`) | [llm.py](../backend/app/copilote/llm.py) | Lit le schéma du graphe (labels, propriétés, relations) pour l'outil de requête Cypher libre |
@@ -29,7 +29,7 @@ sequenceDiagram
     actor Bruno
     participant Front as Front (page Question au référentiel)
     participant API as API FastAPI
-    participant LLM as LLM (Ollama ou Groq)
+    participant LLM as LLM (Ollama, Hugging Face, Groq ou Gemini)
     participant Graphe as Graphe Neo4j
 
     Bruno->>Front: « TVA pour la baie alu des Gaudin, maison de 1978 ? »
@@ -69,22 +69,26 @@ Le LLM ne voit ni l'Excel ni le graphe entier, seulement ce que ces outils renvo
 - **Le graphe est consulté avant toute réponse** : au premier tour, l'appel d'un outil est obligatoire (`tool_choice="required"`). Ollama ignore ce paramètre : si le modèle répond sans outil, l'agent le relance une fois avec un rappel, et le garde-fou signale tout chiffre resté sans appui.
 - **Garde-fou sur le texte du LLM**, vérifié par le serveur et non par le LLM. Un code de règle absent du graphe (par exemple « RGE-TVA-01 », inventé lors du premier banc) ou un pourcentage donné sans aucun résultat du graphe affiche un avertissement sous la réponse.
 - **Le nombre d'appels est borné** à 6 tours par question.
-- **Aucun secret dans le dépôt.** En local, aucune clé n'est nécessaire. Pour Groq, la clé est lue dans `GROQ_API_KEY`, depuis un fichier `.env` ignoré par git, ou depuis les variables de l'hébergeur.
+- **Aucun secret dans le dépôt.** En local, aucune clé n'est nécessaire. Les clés des fournisseurs en ligne (`HF_TOKEN`, `GROQ_API_KEY`, `GEMINI_API_KEY`) sont lues depuis un fichier `.env` ignoré par git, ou depuis les variables de l'hébergeur.
 - **Le chemin suivi est visible.** Chaque réponse affiche, dans « Chemin dans le graphe », les outils appelés et leurs arguments.
 
 ## Configuration
 
 | Variable | Défaut | Rôle |
 | :--- | :--- | :--- |
-| `LLM_FOURNISSEUR` | `ollama` | `ollama` (modèle local, développement) ou `groq` (en ligne, quota gratuit limité). |
-| `LLM_MODEL` | `qwen3:8b` (Ollama), `openai/gpt-oss-120b` (Groq) | Le modèle doit savoir appeler des outils. |
-| `LLM_MAX_TOKENS` | `800` | Plafond de chaque réponse du modèle. Groq le décompte du quota avant même de répondre. |
+| `LLM_FOURNISSEUR` | `ollama` | `ollama` (modèle local), `huggingface`, `groq` ou `gemini` (en ligne). |
+| `LLM_MODEL` | `qwen3:8b` (Ollama), `Qwen/Qwen4-35B-A3B` (Hugging Face), `openai/gpt-oss-120b` (Groq) | Le modèle doit savoir appeler des outils. Pour Gemini, utiliser `GEMINI_MODEL`. |
+| `LLM_MAX_TOKENS` | `800` | Plafond de chaque réponse du modèle. |
 | `OLLAMA_URL` | `http://localhost:11434` | Dans Docker : `http://host.docker.internal:11434` (réglé par `docker-compose.yml`). |
 | `LLM_NUM_CTX` | `8192` | Fenêtre de contexte d'Ollama : sa valeur par défaut est trop courte pour le prompt, les outils et leurs résultats. |
-| `GROQ_API_KEY` | — | Pour Groq seulement. Clé gratuite : https://console.groq.com/keys |
+| `HF_TOKEN` | — | Jeton pour Hugging Face, disponible sur https://huggingface.co/settings/tokens. |
+| `HF_BASE_URL` | `https://router.huggingface.co/v1` | URL du routeur Hugging Face compatible OpenAI. |
+| `GROQ_API_KEY` | — | Clé pour Groq : https://console.groq.com/keys |
 | `LLM_REASONING_EFFORT` | `low` | Groq seulement : réflexion interne des modèles gpt-oss. Laisser vide pour un autre modèle. |
+| `GEMINI_API_KEY` | — | Clé pour Gemini : https://aistudio.google.com/apikey |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Modèle Gemini pour le copilote. |
 
-**Pourquoi un modèle local en développement.** Le quota gratuit de Groq (100 requêtes par jour et par modèle sur ce compte) s'épuise en un ou deux bancs d'essai. Ollama n'a ni quota ni clé, et les données ne quittent pas la machine. En contrepartie, un modèle de 8 milliards de paramètres sur un portable est plus lent et moins fiable qu'un modèle de 120 milliards : le banc d'essai mesure l'écart.
+**Pourquoi un modèle local en développement.** Lors des premiers essais avec Groq, le quota disponible s'épuisait en un ou deux bancs d'essai. Ollama n'a ni quota ni clé, et les données restent sur la machine. Les résultats des essais historiques ci-dessous correspondent aux modèles utilisés à l'époque.
 
 ## Ce que les essais réels ont corrigé
 
@@ -109,7 +113,7 @@ Le kit demande de vérifier que le copilote « répond juste et cite sa source m
 
 ```bash
 docker compose exec -T backend python -m app.copilote.evaluer > docs/evaluation_copilote.md
-# avec un autre modèle : docker compose exec -T -e LLM_MODEL=openai/gpt-oss-20b backend python -m app.copilote.evaluer …
+# avec un autre modèle compatible avec le fournisseur configuré : définir LLM_MODEL
 ```
 
 Chaque question est posée deux fois, au même modèle :
@@ -145,7 +149,7 @@ La notation se fait par mots-clés (le bon taux est-il présent ? le code de la 
   - **100 requêtes par jour** : une question coûte 2 à 4 requêtes, soit **environ 30 questions par jour**. C'est la limite qui a bloqué nos essais ;
   - **8 000 jetons par minute** : une question coûte 2 500 à 5 000 jetons, soit environ 2 questions par minute.
 
-  Au-delà, l'interface affiche « quota atteint ». Pour la démo, il ne faut pas épuiser le quota en répétant le jour même. En secours, on peut basculer sur `openai/gpt-oss-20b` (`LLM_MODEL` dans `.env`), qui a son propre quota.
+  Au-delà, l'interface affiche « quota atteint ». Pour la démo, vérifiez le quota disponible pour le fournisseur et le modèle sélectionnés.
 - **Le mode tableur envoie tout l'Excel à chaque question.** C'est le scénario du prototype n8n : il consomme beaucoup plus de jetons que le mode graphe.
 - **Le catalogue est renvoyé en entier au LLM** (14 produits). Avec un vrai catalogue de plusieurs centaines de références, il faudrait un outil de recherche par mots-clés.
 - **Les réponses du LLM restent variables** d'une fois à l'autre, même avec `temperature=0`. Les chiffres, eux, ne varient pas : ils viennent du graphe.

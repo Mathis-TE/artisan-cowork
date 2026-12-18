@@ -41,7 +41,7 @@ uvicorn app.main:app --reload    # http://localhost:8000
 | POST | `/vocal/transcrire` | Mémo vocal (mp3, m4a, wav, webm, ogg ; 25 Mo max) transcrit par Whisper |
 | POST | `/vocal/devis` | Transcription -> pré-devis rédigé par un LLM -> chiffré par le moteur et enregistré en **brouillon** |
 | POST | `/vocal/audio-vers-devis` | Les deux étapes en un appel |
-| POST | `/copilote/question` | Question en français : agent LangChain/LangGraph (Ollama en local ou Groq) qui appelle le graphe comme outil (voir `docs/copilote.md`) |
+| POST | `/copilote/question` | Question en français : agent LangChain/LangGraph (Ollama, Hugging Face, Groq ou Gemini) qui appelle le graphe comme outil (voir `docs/copilote.md`) |
 
 Le paramètre optionnel `?aujourdhui=2026-12-15` permet de rejouer les alertes à une date donnée (démo).
 
@@ -71,7 +71,7 @@ app/
   routes.py       endpoints
   seed.py         chargement du référentiel Excel
   graph/          graphe Neo4j : ontologie.py (savoir explicité) · extraction.py (Excel -> nœuds) · charger.py (script de chargement) · deriver.py (éligibilités calculées) · raisonnement.py (décision TVA sourcée)
-  copilote/       outils.py (outils LangChain sur le graphe) · agent.py (agent LangGraph) · llm.py (ChatOllama ou ChatGroq, schéma Neo4jGraph) · evaluer.py (banc d'essai)
+  copilote/       outils.py (outils LangChain sur le graphe) · agent.py (agent LangGraph) · llm.py (modèles de chat et schéma Neo4jGraph) · evaluer.py (banc d'essai)
   routes_copilote.py  routes /graphe et /copilote
   vocal/          stt.py (transcription Whisper) · extraction.py (transcription -> pré-devis par LLM, garde-fou)
   routes_vocal.py routes /vocal (devis vocal)

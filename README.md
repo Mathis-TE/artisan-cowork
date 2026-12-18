@@ -13,11 +13,11 @@ Prérequis : Docker Desktop démarré. Pour le copilote (question au référenti
 
 ```bash
 ollama pull qwen3:8b              # environ 5 Go, une seule fois
-cp .env.example .env              # LLM_FOURNISSEUR=ollama par défaut ; huggingface + HF_TOKEN en option
+cp .env.example .env              # LLM_FOURNISSEUR=ollama par défaut
 docker compose up -d --build
 ```
 
-Sans clé, tout fonctionne sauf la page « Question au référentiel », qui l'indique.
+Avec Ollama, aucune clé API n'est nécessaire : le modèle local doit être lancé. Pour utiliser Hugging Face, Groq ou Gemini, sélectionnez le fournisseur et renseignez son jeton dans `.env` (voir `.env.example`).
 
 | Quoi | Adresse |
 | :--- | :--- |
@@ -71,7 +71,7 @@ Les tâches sont suivies dans le [tableau GitHub Projects](https://github.com/us
 ## Copilote et graphe de connaissances
 
 - Graphe Neo4j du référentiel et règles explicitées : [docs/ontologie_graphe.md](docs/ontologie_graphe.md)
-- Copilote (Ollama en local ou Groq, outils sur le graphe) et banc d'essai des 10 questions de Bruno : [docs/copilote.md](docs/copilote.md)
+- Copilote (Ollama, Hugging Face, Groq ou Gemini, outils sur le graphe) et banc d'essai des 10 questions de Bruno : [docs/copilote.md](docs/copilote.md)
 
 ## Données des fichiers sources
 
