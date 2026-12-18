@@ -8,6 +8,8 @@ Application web qui aide Bruno, codirigeant des Ateliers Michel, à chiffrer ses
 identifiants sont dans ce [dossier Drive privé](https://drive.google.com/drive/folders/1bVI-L4cth2U3rd-Dr7qQlLYncOQsIQOu),
 ouvert aux correcteurs).
 
+**Vidéo de démonstration** : elle est dans le même [dossier Drive privé](https://drive.google.com/drive/folders/1bVI-L4cth2U3rd-Dr7qQlLYncOQsIQOu).
+
 ![Tableau de bord du Copilote Ateliers Michel : affaires en cours, devis, taux de signature, chiffre facturé et pipeline des affaires](docs/captures/tableau-de-bord.png)
 
 **Sommaire** · [Contexte](#contexte) · [Solution proposée](#solution-proposée) · [Architecture](#architecture) ·
@@ -189,6 +191,7 @@ docker compose down && docker volume rm copilote-ateliers-michel_backend-data &&
 
 ## Visite guidée
 
+La vidéo de démonstration est dans le [dossier Drive privé](https://drive.google.com/drive/folders/1bVI-L4cth2U3rd-Dr7qQlLYncOQsIQOu).
 Le scénario complet, clic par clic, est dans [docs/demo/scenario-video.md](docs/demo/scenario-video.md). En bref :
 
 1. **Affaires** : le pipeline des affaires, de type CRM. Cliquez sur **Pasquier** pour ouvrir sa fiche client et
