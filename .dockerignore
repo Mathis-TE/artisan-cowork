@@ -4,8 +4,11 @@
 **/.venv
 **/__pycache__
 **/.pytest_cache
+**/.ruff_cache
 **/*.db
 **/.env
+**/.DS_Store
+backend/data/uploads
 sujet
 db
 docs
