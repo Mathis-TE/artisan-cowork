@@ -140,5 +140,3 @@ dépassement, l'application retente une fois, puis bascule sur l'extraction simp
   **Régénérer le devis**.
 - **« Lecture impossible » sur la photo ou le vocal** : vérifier que `GROQ_API_KEY` est bien chargé. Après
   modification du `.env`, lancer `docker compose up -d --build backend`.
-- **Mistral OCR** : il répond 402 tant que l'abonnement Mistral n'est pas activé. L'OCR bascule alors
-  automatiquement sur Groq, sans effet visible.

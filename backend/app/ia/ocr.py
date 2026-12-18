@@ -1,15 +1,11 @@
-"""Photo -> texte. Mistral OCR si son compte est actif (MISTRAL_API_KEY), sinon un modèle Qwen qui lit les images
-sur Groq (GROQ_API_KEY, la même clé que le copilote) ; Mistral en panne (402, quota) bascule sur Groq."""
+"""Photo -> texte : un modèle Qwen qui lit les images sur Groq (GROQ_API_KEY, la même clé que le copilote)."""
 import base64
-import logging
 import os
 import re
 from abc import ABC, abstractmethod
 
 from ..socle.erreurs import ServiceIndisponible
 from .base import proteger
-
-log = logging.getLogger(__name__)
 
 CONSIGNE = "Recopie fidèlement tout le texte de cette image, ligne par ligne, sans commentaire ni mise en forme."
 
@@ -29,20 +25,6 @@ class LecteurImage(ABC):
         ...
 
 
-class OcrMistral(LecteurImage):
-    MODELE = "mistral-ocr-latest"
-
-    def __init__(self, cle: str):
-        self.cle = cle
-
-    def lire_brut(self, contenu: bytes, mime: str) -> str:
-        from mistralai.client import Mistral
-
-        r = Mistral(api_key=self.cle).ocr.process(
-            model=self.MODELE, document={"type": "image_url", "image_url": url_image(contenu, mime)})
-        return "\n\n".join(p.markdown.strip() for p in r.pages if p.markdown)
-
-
 class VisionGroq(LecteurImage):
     def __init__(self, cle: str, modele: str | None = None):
         self.cle = cle
@@ -59,33 +41,11 @@ class VisionGroq(LecteurImage):
         return r.choices[0].message.content or ""
 
 
-class LecteurAvecRepli(LecteurImage):
-    """Essaie le lecteur principal ; à la moindre erreur, le lecteur de secours."""
-
-    def __init__(self, principal: LecteurImage, secours: LecteurImage):
-        self.principal = principal
-        self.secours = secours
-
-    def lire_brut(self, contenu: bytes, mime: str) -> str:
-        try:
-            return self.principal.lire_brut(contenu, mime)
-        except Exception as e:
-            log.warning("%s indisponible, bascule sur %s : %s",
-                        type(self.principal).__name__, type(self.secours).__name__, e)
-            return self.secours.lire_brut(contenu, mime)
-
-
 class OcrNonConfigure(LecteurImage):
     def lire_brut(self, contenu: bytes, mime: str) -> str:
-        raise ServiceIndisponible("OCR non configuré : ajoutez MISTRAL_API_KEY ou GROQ_API_KEY.")
+        raise ServiceIndisponible("OCR non configuré : ajoutez GROQ_API_KEY.")
 
 
 def lecteur_depuis_env() -> LecteurImage:
-    mistral, groq = os.getenv("MISTRAL_API_KEY"), os.getenv("GROQ_API_KEY")
-    if mistral and groq:
-        return LecteurAvecRepli(OcrMistral(mistral), VisionGroq(groq))
-    if mistral:
-        return OcrMistral(mistral)
-    if groq:
-        return VisionGroq(groq)
-    return OcrNonConfigure()
+    groq = os.getenv("GROQ_API_KEY")
+    return VisionGroq(groq) if groq else OcrNonConfigure()
