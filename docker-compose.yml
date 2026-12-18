@@ -20,7 +20,9 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       # Option en ligne : le jeton est lu dans le fichier .env (jamais commité)
       HF_TOKEN: ${HF_TOKEN:-}
+      HUGGINGFACEHUB_API_TOKEN: ${HUGGINGFACEHUB_API_TOKEN:-}
       HF_BASE_URL: ${HF_BASE_URL:-https://router.huggingface.co/v1}
+      HF_VISION_MODEL: ${HF_VISION_MODEL:-}
       # Option en ligne : la clé est lu dans le fichier .env (jamais commité)
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       # Devis vocal : transcription (Whisper) puis rédaction par un second modèle
