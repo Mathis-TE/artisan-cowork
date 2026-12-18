@@ -1,6 +1,6 @@
 # Copilote Ateliers Michel — Front-end
 
-Application web React + TypeScript + Vite : les 5 vues du CDCF et la charte graphique « Ardoise & Chêne ».
+Application web React + TypeScript + Vite : CRM, devis, copilote, référentiel, comptabilité, alertes et charte graphique.
 
 ## Démarrer
 
@@ -18,7 +18,13 @@ Node 20.12 suffit pour `dev` et `build`. Le linter (`npm run lint`, oxlint) dema
 | Route | Vue |
 | :--- | :--- |
 | `/` | Tableau de bord CRM (KPI, pipeline des devis, notes de chantier) |
-| `/pre-devis` | Copilote de pré-devis (note → chiffrage tracé → validation Bruno) |
+| `/pre-devis` | Liste et gestion des devis enregistrés |
+| `/pre-devis/note-01` | Copilote de pré-devis depuis les notes de chantier |
+| `/pre-devis/nouveau` | Création manuelle d'un pré-devis |
+| `/pre-devis/vocal` | Création d'un devis depuis un mémo vocal |
+| `/pre-devis/:numero` | Édition d'un devis enregistré |
+| `/devis/:numero` | Document client imprimable |
+| `/question` | Question au référentiel |
 | `/partenariats` | Accords fournisseurs (alertes J-60/J-30/J-7) et catalogue |
 | `/comptabilite` | Entrées / sorties d'argent, factures scannées |
 | `/alertes` | Alertes et brief du matin |
