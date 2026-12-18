@@ -48,6 +48,11 @@ appliquée.
 | **Référentiel & partenaires** | Catalogue et accords fournisseurs modifiables ; la base et le graphe du copilote restent alignés. |
 | **Alertes & brief** | Factures à traiter, devis sans réponse, dérives du planning, accords qui expirent. |
 
+Le pipeline des affaires : Bruno fait glisser une affaire d'une colonne à l'autre, et ouvre la fiche client pour
+ajouter des notes et générer le devis.
+
+![Pipeline des affaires en kanban : colonnes Premier contact, Visite, Devis à faire, Devis envoyé, Signé, Perdu](docs/captures/pipeline-affaires.png)
+
 ## Architecture
 
 ![Architecture du Copilote Ateliers Michel : interface React, API FastAPI, SQLite, Neo4j AuraDB et Groq](docs/architecture/architecture.png)
