@@ -46,14 +46,15 @@ src/
 
 ## Données : API ou démo
 
-Le client de l'API est dans `src/api/` (`client.ts` convertit les montants, renvoyés en texte par l'API, en nombres). Chaque bloc de l'interface affiche un badge **« Base de données »** (API) ou **« Fichiers sources »** (lu dans `/data` par `scripts/generer_donnees_demo.py`, faute de route API).
+Le client de l'API est dans `src/api/` (`client.ts` convertit les montants, renvoyés en texte par l'API, en nombres). Les données de démonstration de `src/data/demo.json` permettent notamment de continuer à afficher les informations du tableau de bord et de la comptabilité si l'API est indisponible.
 
-| Vient de l'API | Lu dans les fichiers sources (`data/demo.json`, généré), faute de route backend |
+| Vient de l'API | Données de démonstration dans `data/demo.json` |
 | :--- | :--- |
-| Catalogue produits, accords fournisseurs | Historique du suivi des devis, KPI et pipeline |
-| Chiffrage du pré-devis (moteur du backend) | Notes de chantier et extraction |
-| Enregistrement et validation d'un devis | Comptabilité et factures scannées |
-| Alertes accords et attestations | Alertes CRM, comptabilité, planning |
-| Devis enregistrés (en tête du tableau de bord) | Génération du PDF |
+| Catalogue, accords, calcul et gestion des devis | — |
+| CRM, KPI, pipeline, notes de chantier | Suivi des devis, KPI, pipeline, notes |
+| Alertes | Alertes des données sources ajoutées aux alertes API |
+| Comptabilité et factures fournisseurs | Comptabilité et factures de démonstration |
+
+Le document de devis utilise les données détaillées de l'API. L'impression du PDF est réalisée par le navigateur.
 
 Charte graphique détaillée : [`docs/charte_graphique.md`](../docs/charte_graphique.md).

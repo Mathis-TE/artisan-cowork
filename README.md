@@ -75,13 +75,13 @@ Les tâches sont suivies dans le [tableau GitHub Projects](https://github.com/us
 
 ## Données des fichiers sources
 
-Les pages qui n'ont pas encore de route API (suivi des devis, notes, comptabilité, factures, planning) lisent `frontend/src/data/demo.json`. Ce fichier est **généré** à partir de `data/`, sans saisie à la main :
+Les vues CRM, notes, comptabilité et factures utilisent désormais des routes API. Le fichier `frontend/src/data/demo.json` sert notamment de repli pour l'affichage du tableau de bord et de la comptabilité. Il est **généré** à partir de `data/`, sans saisie à la main :
 
 ```bash
 python scripts/generer_donnees_demo.py   # à relancer si un fichier de data/ change
 ```
 
-Les règles d'interprétation (statut « ok » = signé, dates sans année = 2026…) sont listées en tête du script. Les 6 factures scannées y sont transcrites depuis les images : il n'y a pas encore d'OCR automatique.
+Les règles d'interprétation (statut « ok » = signé, dates sans année = 2026…) sont listées en tête du script. Les 6 factures scannées y sont transcrites depuis les images. Pour les nouveaux imports, l'API propose également une extraction OCR via Hugging Face, avec un repli déterministe pour les scans connus.
 
 ## Lancer sans Docker (développement)
 
