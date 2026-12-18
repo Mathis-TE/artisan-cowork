@@ -187,6 +187,6 @@ export function EtatChargement({
         </Alert>
       </div>
     )
-  if (chargement) return <div className="empty">Chargement…</div>
+  if (chargement) return <div className="empty" role="status">Chargement…</div>
   return null
 }

@@ -207,7 +207,7 @@ export function DevisVocal() {
             icon={<AudioLines aria-hidden />}
           >
             {phase === 'transcription' ? (
-              <div className="empty">Transcription en cours…</div>
+              <div className="empty" role="status">Transcription en cours…</div>
             ) : transcription ? (
               <div className="stack">
                 <textarea
@@ -238,7 +238,7 @@ export function DevisVocal() {
             icon={<ScanSearch aria-hidden />}
             flush
           >
-            {phase === 'redaction' && <div className="empty">Rédaction du pré-devis…</div>}
+            {phase === 'redaction' && <div className="empty" role="status">Rédaction du pré-devis…</div>}
             {!resultat && phase !== 'redaction' && <div className="empty">—</div>}
             {resultat && phase !== 'redaction' && (
               <>

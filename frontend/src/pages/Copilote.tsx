@@ -127,7 +127,7 @@ export function Copilote() {
             <div key={i} className="copilote__echange">
               <div className="copilote__question">{e.question}</div>
               {!e.reponse && !e.erreur && (
-                <div className="copilote__attente">
+                <div className="copilote__attente" role="status">
                   <span className="ai-badge" aria-hidden>
                     <Sparkles />
                   </span>
