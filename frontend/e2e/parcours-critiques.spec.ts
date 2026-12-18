@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 
 const BASE_PRE_DEVIS_PAYLOAD = {
   lignes: [
@@ -215,12 +216,13 @@ test.describe('Parcours critiques CDCF §5.2 — Copilote Ateliers Michel', () =
     await expect(page.locator('table.table').last().locator('tbody tr').first()).toBeVisible()
 
     // 4. Test d'import d'un export comptable encodé en latin-1 (ISO-8859-1)
+    const piece = `E2E-${randomUUID()}`
     const csvLatin1 = [
       '# DONNÉES FICTIVES · test E2E latin-1',
       'JournalCode;EcritureDate;CompteNum;CompteLib;PieceRef;EcritureLib;Debit;Credit',
-      'VE;20261110;706000;Prestations de services;F2026-901;Fact M. Gaudin rénovation;;4250,50',
-      'BQ;20261115;512000;Banque;REL99;VIR CLIENT GAUDIN;4250,50;',
-      'AC;20261112;607000;Achats marchandises;FA9901;K-LINE fenêtre été;1890,00;',
+      `VE;20261110;706000;Prestations de services;${piece}-VE;Fact M. Gaudin rénovation;;4250,50`,
+      `BQ;20261115;512000;Banque;${piece}-BQ;VIR CLIENT GAUDIN;4250,50;`,
+      `AC;20261112;607000;Achats marchandises;${piece}-AC;K-LINE fenêtre été;1890,00;`,
     ].join('\n')
 
     const csvFilePayload = {
@@ -229,22 +231,14 @@ test.describe('Parcours critiques CDCF §5.2 — Copilote Ateliers Michel', () =
       buffer: Buffer.from(csvLatin1, 'latin1'),
     }
 
-    const fileInput = page.locator('input[type="file"][accept*="csv"], input[type="file"]').first()
-    if ((await fileInput.count()) > 0) {
-      await fileInput.setInputFiles(csvFilePayload)
-      // Laisse le temps à un éventuel POST /api/comptabilite/import-csv de se terminer
-      await page.waitForLoadState('networkidle')
-    } else {
-      const importBtn = page.getByRole('button', { name: /Importer l'export CSV/i })
-      await expect(importBtn).toBeVisible()
-      const chooserPromise = page.waitForEvent('filechooser', { timeout: 2_000 }).catch(() => null)
-      await importBtn.click()
-      const chooser = await chooserPromise
-      if (chooser) {
-        await chooser.setFiles(csvFilePayload)
-        await page.waitForLoadState('networkidle')
-      }
-    }
+    const importReponse = page.waitForResponse((r) =>
+      new URL(r.url()).pathname === '/api/comptabilite/import-csv' && r.request().method() === 'POST',
+    )
+    await page.locator('input[type="file"][accept*="csv"]').setInputFiles(csvFilePayload)
+    const reponse = await importReponse
+    expect(reponse.ok()).toBeTruthy()
+    expect((await reponse.json()).import.lignes_importees).toBe(3)
+    await expect(page.getByText('Export comptable importé')).toBeVisible()
 
     // 5. Le tableau de bord financier reste affiché proprement et sans erreur JS
     await expect(page.getByRole('heading', { name: /Flux mensuels/i })).toBeVisible()
